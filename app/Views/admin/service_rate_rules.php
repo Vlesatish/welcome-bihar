@@ -2,51 +2,42 @@
 
 <!-- Page Header -->
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
-    <div>
-        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-currency-rupee text-primary"></i>
-            <span>Block Rates</span>
-        </h1>
-        <div class="small text-muted" style="font-size: 0.74rem;">
-            Custom rates per District, Block, and Application Code prefix
-        </div>
-    </div>
+    <h1 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-currency-rupee text-primary"></i>
+        <span>Block Rates</span>
+    </h1>
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold shadow-2xs" data-bs-toggle="modal" data-bs-target="#customAppCodeModal" onclick="openCustomAppCodeModal()">
-            <i class="bi bi-tag-fill text-primary me-1"></i> Add App Code
+        <button type="button" class="btn btn-sm btn-outline-secondary px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#customAppCodeModal" onclick="openCustomAppCodeModal()">
+            <i class="bi bi-tag me-1"></i>App Code
         </button>
-        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold shadow-2xs" data-bs-toggle="modal" data-bs-target="#locationModal" onclick="openLocationModal()">
-            <i class="bi bi-geo-alt me-1"></i> Add Block
+        <button type="button" class="btn btn-sm btn-outline-dark px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#renameAppCodeModal" onclick="syncRenameCodeFields()">
+            <i class="bi bi-pencil me-1"></i>Rename Code
         </button>
-        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold shadow-2xs" data-bs-toggle="modal" data-bs-target="#rateRuleModal" onclick="resetRateRuleModal()">
-            <i class="bi bi-plus-lg me-1"></i> Add Rate
+        <button type="button" class="btn btn-sm btn-outline-primary px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#locationModal" onclick="openLocationModal()">
+            <i class="bi bi-geo-alt me-1"></i>Block
+        </button>
+        <button type="button" class="btn btn-sm btn-primary px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#rateRuleModal" onclick="resetRateRuleModal()">
+            <i class="bi bi-plus-lg me-1"></i>Add Rate
         </button>
     </div>
 </div>
 
 <!-- Compact Default Rates Section -->
-<div class="card border border-warning-subtle shadow-sm mb-3 rounded-3 bg-light">
-    <div class="card-body p-3">
-        <form method="POST" action="/admin/block-rates/save-fallbacks" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+<div class="card border mb-3 bg-white">
+    <div class="card-body py-2.5 px-3">
+        <form method="POST" action="/admin/block-rates/save-fallbacks" class="d-flex flex-wrap align-items-center justify-content-between gap-2">
             <?= csrf_field() ?>
-            <div>
-                <strong class="text-dark small"><i class="bi bi-gear-fill text-warning me-1"></i>Default Rates (When specific Block Rate is not set):</strong>
-                <div class="text-muted small mt-0.5" style="font-size: 0.75rem;">
-                    Standard default applied if no custom block rate matches the applicant location.
-                </div>
-            </div>
+            <strong class="text-dark small"><i class="bi bi-sliders text-warning me-1"></i>Default Rates</strong>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                <div class="input-group input-group-sm" style="width: 175px;">
-                    <span class="input-group-text bg-white small fw-bold">BICCO: ₹</span>
-                    <input type="number" step="0.01" name="fallback_rate_standard" class="form-control fw-bold text-center" value="<?= number_format($fallbackStandard, 2, '.', '') ?>" required title="Default for BICCO, BCCCO, BRCCO">
+                <div class="input-group input-group-sm" style="width: 165px;">
+                    <span class="input-group-text bg-light small fw-bold">BICCO ₹</span>
+                    <input type="number" step="0.01" name="fallback_rate_standard" class="form-control fw-bold text-center" value="<?= number_format($fallbackStandard, 2, '.', '') ?>" required>
                 </div>
-                <div class="input-group input-group-sm" style="width: 175px;">
-                    <span class="input-group-text bg-white small fw-bold">BOBC: ₹</span>
-                    <input type="number" step="0.01" name="fallback_rate_other" class="form-control fw-bold text-center" value="<?= number_format($fallbackOther, 2, '.', '') ?>" required title="Default for BOBC, NCLCO, OTHER">
+                <div class="input-group input-group-sm" style="width: 165px;">
+                    <span class="input-group-text bg-light small fw-bold">BOBC ₹</span>
+                    <input type="number" step="0.01" name="fallback_rate_other" class="form-control fw-bold text-center" value="<?= number_format($fallbackOther, 2, '.', '') ?>" required>
                 </div>
-                <button type="submit" class="btn btn-sm btn-warning fw-bold px-3">
-                    Save Defaults
-                </button>
+                <button type="submit" class="btn btn-sm btn-warning fw-semibold px-3">Save</button>
             </div>
         </form>
     </div>

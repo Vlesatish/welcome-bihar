@@ -1,18 +1,13 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Header -->
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-6">
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-arrow-left-right text-primary me-2"></i><?= e(__('reconciliation')) ?> & Payment Orders
-        </h1>
-        <p class="text-muted mb-0">Audit & reconcile top-up orders with UPI Scan & Pay records</p>
-    </div>
-    <div class="col-md-6 text-md-end">
-        <span class="badge bg-light text-dark border p-2">
-            <i class="bi bi-shield-check text-success me-1"></i> Provider: <strong><?= e($providerInfo['provider_name']) ?></strong> (<?= e($providerInfo['mode']) ?>)
-        </span>
-    </div>
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-arrow-left-right text-primary me-2"></i><?= e(__('reconciliation')) ?>
+    </h1>
+    <span class="badge bg-light text-dark border px-2.5 py-1.5">
+        <?= e($providerInfo['provider_name']) ?> &middot; <?= e($providerInfo['mode']) ?>
+    </span>
 </div>
 
 <!-- Summary Cards -->

@@ -1,23 +1,18 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Header -->
-<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-    <div>
-        <a href="/admin/data-types" class="btn btn-sm btn-outline-secondary mb-2">
-            <i class="bi bi-arrow-left me-1"></i> Back to Services
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+        <a href="/admin/data-types" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Services
         </a>
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-sliders text-primary me-2"></i>Form Builder: <?= e($dataType['name_en'] ?: $dataType['name_hi']) ?>
+        <h1 class="h4 fw-bold mb-0">
+            <?= e($dataType['name_en'] ?: $dataType['name_hi']) ?> Fields
         </h1>
-        <div class="text-muted small">
-            Configure dynamic fields, document uploads, validation rules, and input constraints for <?= e($dataType['name_en']) ?>
-        </div>
     </div>
-    <div>
-        <button type="button" class="btn btn-primary fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#fieldModal" onclick="resetFieldModal()">
-            <i class="bi bi-plus-circle-fill me-1"></i> Add Form Field
-        </button>
-    </div>
+    <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#fieldModal" onclick="resetFieldModal()">
+        <i class="bi bi-plus-lg me-1"></i>Add Field
+    </button>
 </div>
 
 <div class="wb-card">

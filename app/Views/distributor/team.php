@@ -1,23 +1,14 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-6">
-        <h1 class="h3 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-            <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 36px; height: 36px; background: rgba(37, 99, 235, 0.12); color: #2563eb;">
-                <i class="bi bi-people"></i>
-            </span>
-            <?= e(__('team_management')) ?>
-        </h1>
-        <p class="text-muted mb-0 small">Assigned Kiosk Operators, Cyber Cafes & Retailers in your network</p>
-    </div>
-    <div class="col-md-6 text-md-end d-flex align-items-center justify-content-md-end gap-2 flex-wrap">
-        <span class="badge bg-light text-secondary border font-monospace px-3 py-2" style="font-size: 0.8rem;">
-            <?= count($team) ?> Retailer<?= count($team) === 1 ? '' : 's' ?>
-        </span>
-        <a href="/distributor/retailers/new" class="btn btn-primary fw-bold shadow-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); border: none;">
-            <i class="bi bi-person-plus-fill"></i> Add New Retailer
-        </a>
-    </div>
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-people text-primary"></i>
+        <span>Team</span>
+        <span class="badge bg-light text-secondary border small"><?= count($team) ?></span>
+    </h1>
+    <a href="/distributor/retailers/new" class="btn btn-sm btn-primary fw-semibold">
+        <i class="bi bi-person-plus me-1"></i>Add Retailer
+    </a>
 </div>
 
 <div class="wb-card">

@@ -1,24 +1,19 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Distributor Header -->
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-7">
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-speedometer2 text-primary me-2"></i><?= e(__('dashboard')) ?> (Distributor Hub)
-        </h1>
-        <p class="text-muted mb-0">
-            Welcome, <strong><?= e($currentUser['name']) ?></strong> &bull; <?= e($currentUser['center_name'] ?: 'Regional Distributor') ?>
-        </p>
-    </div>
-    <div class="col-md-5 text-md-end d-flex gap-2 justify-content-md-end flex-wrap">
-        <a href="/distributor/retailers/new" class="btn btn-success fw-bold shadow-sm d-flex align-items-center gap-1.5" style="background: linear-gradient(135deg, #10b981, #059669); border: none;">
-            <i class="bi bi-person-plus-fill"></i> Add Retailer
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-speedometer2 text-primary me-2"></i><?= e(__('dashboard')) ?>
+    </h1>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/distributor/retailers/new" class="btn btn-sm btn-success fw-semibold">
+            <i class="bi bi-person-plus me-1"></i>Add Retailer
         </a>
-        <a href="/distributor/team" class="btn btn-outline-primary fw-semibold">
-            <i class="bi bi-people me-1"></i> <?= e(__('team_management')) ?>
+        <a href="/distributor/team" class="btn btn-sm btn-outline-primary fw-semibold">
+            <i class="bi bi-people me-1"></i>Team
         </a>
-        <a href="/distributor/applications" class="btn btn-primary fw-bold shadow-sm">
-            <i class="bi bi-folder2-open me-1"></i> Team Applications
+        <a href="/distributor/applications" class="btn btn-sm btn-primary fw-semibold">
+            <i class="bi bi-folder2-open me-1"></i>Applications
         </a>
     </div>
 </div>

@@ -40,18 +40,13 @@
 }
 </style>
 
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-7">
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-diagram-3-fill text-primary me-2"></i>Staff Application Code Routing
-        </h1>
-        <p class="text-muted mb-0">Route incoming block applications to designated Block Operators strictly by Application Code.</p>
-    </div>
-    <div class="col-md-5 text-md-end">
-        <button type="button" class="btn btn-primary fw-bold shadow-sm" onclick="openAssignModal()">
-            <i class="bi bi-plus-circle me-1"></i> Configure Staff Routing
-        </button>
-    </div>
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-diagram-3-fill text-primary me-2"></i>Staff Routing
+    </h1>
+    <button type="button" class="btn btn-sm btn-primary fw-semibold" onclick="openAssignModal()">
+        <i class="bi bi-plus-lg me-1"></i>Assign Staff
+    </button>
 </div>
 
 <!-- Filters Card -->

@@ -424,35 +424,35 @@ document.addEventListener('DOMContentLoaded', function () {
                                             );
                                         ?>
                                         <?php if ($isSmartPdsUserRow): ?>
-                                            <button type="button"
-                                                    class="btn btn-sm btn-warning text-dark fw-bold py-0.5 px-2 rounded-2 shadow-2xs text-nowrap"
-                                                    style="font-size: 0.72rem;"
-                                                    onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/applications/smartpds-track')"
-                                                    title="SmartPDS br.smartpds.nic.in se Live Ration Card Status Check karein">
-                                                <i class="bi bi-search me-1"></i>RC Status
-                                            </button>
-                                        <?php elseif (!empty($app['result_file'])): ?>
-                                            <a href="<?= e($app['result_file']) ?>" target="_blank" download
-                                               class="btn btn-sm btn-success fw-bold py-1 px-2.5 rounded-2 shadow-2xs text-nowrap"
-                                               style="font-size: 0.75rem;" title="Download RTPS Certificate">
-                                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download Certificate
+                                            <a href="/applications/view?id=<?= $app['id'] ?>#chat"
+                                               class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none"
+                                               title="Open Chat">
+                                                <i class="bi bi-chat-dots"></i>
                                             </a>
-                                        <?php elseif ($status === 'REJECTED' || $prog['is_rejected']): ?>
-                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="<?= e('Rejected: ' . ($prog['rejection_reason'] ?: 'Application rejected on portal')) ?>">
-                                                <i class="bi bi-x-circle me-1"></i>Rejected on Portal
-                                            </span>
-                                        <?php elseif ($status === 'IN_PROCESS'): ?>
-                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="Automatic RTPS Check Scheduled (Every 4 Hours / 7 AM)">
-                                                <i class="bi bi-clock-history me-1"></i>RTPS Check (4-Hr)
-                                            </span>
-                                        <?php endif; ?>
+                                        <?php else: ?>
+                                            <?php if (!empty($app['result_file'])): ?>
+                                                <a href="<?= e($app['result_file']) ?>" target="_blank" download
+                                                   class="btn btn-sm btn-success fw-bold py-1 px-2.5 rounded-2 shadow-2xs text-nowrap"
+                                                   style="font-size: 0.75rem;" title="Download RTPS Certificate">
+                                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download Certificate
+                                                </a>
+                                            <?php elseif ($status === 'REJECTED' || $prog['is_rejected']): ?>
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="<?= e('Rejected: ' . ($prog['rejection_reason'] ?: 'Application rejected on portal')) ?>">
+                                                    <i class="bi bi-x-circle me-1"></i>Rejected on Portal
+                                                </span>
+                                            <?php elseif ($status === 'IN_PROCESS'): ?>
+                                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="Automatic RTPS Check Scheduled (Every 4 Hours / 7 AM)">
+                                                    <i class="bi bi-clock-history me-1"></i>RTPS Check (4-Hr)
+                                                </span>
+                                            <?php endif; ?>
 
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-warning fw-bold py-0.5 px-2.5 rounded-2 shadow-2xs"
-                                                style="font-size: 0.75rem;"
-                                                onclick="openDetailsModal(<?= $app['id'] ?>)">
-                                            More Details
-                                        </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-warning fw-bold py-0.5 px-2.5 rounded-2 shadow-2xs"
+                                                    style="font-size: 0.75rem;"
+                                                    onclick="openDetailsModal(<?= $app['id'] ?>)">
+                                                More Details
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>

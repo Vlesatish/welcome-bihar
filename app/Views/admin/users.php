@@ -1,185 +1,129 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Page Title & Primary Actions -->
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-6">
-        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
-            <i class="bi bi-people-fill text-primary"></i>
-            <span>Users & Location Directory</span>
-        </h1>
-        <p class="text-muted mb-0">District & Block Directory of Kiosks, Retailers, Operators & Administrators</p>
-    </div>
-    <div class="col-md-6 text-md-end d-flex gap-2 justify-content-md-end flex-wrap">
-        <a href="/admin/users/location-report" class="btn btn-warning fw-bold shadow-sm text-dark">
-            <i class="bi bi-geo-alt-fill me-1"></i> Location Report
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0 d-flex align-items-center gap-2">
+        <i class="bi bi-people-fill text-primary"></i>
+        <span>Users</span>
+    </h1>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/admin/users/location-report" class="btn btn-sm btn-outline-secondary fw-semibold bg-white">
+            <i class="bi bi-geo-alt me-1"></i>Report
         </a>
-        <a href="/admin/users/export-csv?<?= e($queryString) ?>" class="btn btn-outline-success fw-bold shadow-sm bg-white">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+        <a href="/admin/users/export-csv?<?= e($queryString) ?>" class="btn btn-sm btn-outline-success fw-semibold bg-white">
+            <i class="bi bi-download me-1"></i>CSV
         </a>
-        <button type="button" class="btn btn-success fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#grantOperatorModal">
-            <i class="bi bi-person-gear me-1"></i> Grant Operator
+        <button type="button" class="btn btn-sm btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#grantOperatorModal">
+            <i class="bi bi-person-gear me-1"></i>Grant Op
         </button>
-        <button type="button" class="btn btn-primary fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#addOperatorModal">
-            <i class="bi bi-person-plus-fill me-1"></i> Add Operator
+        <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#addOperatorModal">
+            <i class="bi bi-person-plus me-1"></i>Add Op
         </button>
     </div>
 </div>
 
 <!-- Summary KPI Cards -->
-<div class="row g-3 mb-4">
-    <!-- Total Registered Users -->
+<div class="row g-2 mb-3">
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-muted small fw-semibold">Total Users</span>
-                    <span class="badge bg-primary-subtle text-primary rounded-circle p-1"><i class="bi bi-people fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-dark"><?= number_format($statTotal) ?></div>
-                <div class="small text-muted">Registered in Portal</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0">
+                <div class="text-muted small fw-semibold">Total</div>
+                <div class="fs-4 fw-bold text-dark lh-sm mt-1"><?= number_format($statTotal) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Location Set -->
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=SET" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'SET' ? 'border-success border-2' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-success small fw-semibold">Location Set</span>
-                    <span class="badge bg-success-subtle text-success rounded-circle p-1"><i class="bi bi-geo-alt-fill fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-success"><?= number_format($statLocationSet) ?></div>
-                <div class="small text-muted">Dist & Block Configured</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $locationStatus === 'SET' ? 'border-success border-2' : '' ?>">
+                <div class="text-success small fw-semibold">Location Set</div>
+                <div class="fs-4 fw-bold text-success lh-sm mt-1"><?= number_format($statLocationSet) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Location Not Set -->
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=NOT_SET" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'NOT_SET' ? 'border-warning border-2' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-warning-emphasis small fw-semibold">Location Missing</span>
-                    <span class="badge bg-warning-subtle text-warning-emphasis rounded-circle p-1"><i class="bi bi-exclamation-triangle-fill fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-warning-emphasis"><?= number_format($statLocationNotSet) ?></div>
-                <div class="small text-muted">Needs Location Setup</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $locationStatus === 'NOT_SET' ? 'border-warning border-2' : '' ?>">
+                <div class="text-warning-emphasis small fw-semibold">No Location</div>
+                <div class="fs-4 fw-bold text-warning-emphasis lh-sm mt-1"><?= number_format($statLocationNotSet) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Active Users -->
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?status=ACTIVE" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $status === 'ACTIVE' ? 'border-primary border-2' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-primary small fw-semibold">Active Users</span>
-                    <span class="badge bg-primary-subtle text-primary rounded-circle p-1"><i class="bi bi-check2-circle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-primary"><?= number_format($statActive) ?></div>
-                <div class="small text-muted">Enabled Accounts</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $status === 'ACTIVE' ? 'border-primary border-2' : '' ?>">
+                <div class="text-primary small fw-semibold">Active</div>
+                <div class="fs-4 fw-bold text-primary lh-sm mt-1"><?= number_format($statActive) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Inactive Users -->
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?status=INACTIVE" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $status === 'INACTIVE' ? 'border-danger border-2' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-danger small fw-semibold">Inactive / Blocked</span>
-                    <span class="badge bg-danger-subtle text-danger rounded-circle p-1"><i class="bi bi-slash-circle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-danger"><?= number_format($statInactive) ?></div>
-                <div class="small text-muted">Suspended Accounts</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $status === 'INACTIVE' ? 'border-danger border-2' : '' ?>">
+                <div class="text-danger small fw-semibold">Inactive</div>
+                <div class="fs-4 fw-bold text-danger lh-sm mt-1"><?= number_format($statInactive) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Invalid Location Flag (if any exists) -->
     <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=INVALID" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'INVALID' ? 'border-danger border-2' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-danger small fw-semibold">Invalid Pairs</span>
-                    <span class="badge bg-danger-subtle text-danger rounded-circle p-1"><i class="bi bi-shuffle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold <?= $statInvalid > 0 ? 'text-danger' : 'text-secondary' ?>"><?= number_format($statInvalid) ?></div>
-                <div class="small text-muted">Cross-Dist Blocks</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $locationStatus === 'INVALID' ? 'border-danger border-2' : '' ?>">
+                <div class="text-danger small fw-semibold">Invalid</div>
+                <div class="fs-4 fw-bold <?= $statInvalid > 0 ? 'text-danger' : 'text-secondary' ?> lh-sm mt-1"><?= number_format($statInvalid) ?></div>
             </div>
         </a>
     </div>
 </div>
 
 <?php if (!empty($locationMismatch)): ?>
-    <div class="alert alert-warning border shadow-xs d-flex align-items-center py-2 px-3 mb-4 rounded-3">
-        <i class="bi bi-exclamation-triangle-fill fs-5 text-warning me-2"></i>
-        <div>The selected Block does not belong to the selected District. The Block filter was automatically cleared to prevent invalid results.</div>
+    <div class="alert alert-warning py-2 px-3 mb-3 small">
+        Selected block does not belong to district — cleared.
     </div>
 <?php endif; ?>
 
-<!-- Compact Separate Filter Section -->
-<div class="wb-card mb-4 border rounded-3 bg-white shadow-2xs">
-    <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-funnel-fill text-primary"></i>
-            <span class="fw-bold small text-dark">Directory Filters & Search</span>
-        </div>
-        <div class="small text-muted">
-            Found <strong><?= number_format($totalRecords) ?></strong> matching user(s)
-        </div>
-    </div>
+<!-- Filter Section -->
+<div class="wb-card mb-3 border bg-white">
     <div class="card-body p-3">
         <form method="GET" action="/admin/users" id="userDirectoryFilterForm" class="row g-2 align-items-end">
-            <!-- Search -->
             <div class="col-md-3">
-                <label class="form-label small fw-semibold text-secondary mb-1">Search Keywords</label>
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" name="search" class="form-control border-start-0" placeholder="Name / Mobile / Email / Center..." value="<?= e($search) ?>">
-                </div>
+                <label class="form-label small fw-semibold text-secondary mb-1">Search</label>
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Name, mobile, shop..." value="<?= e($search) ?>">
             </div>
 
-            <!-- Role Filter -->
             <div class="col-6 col-sm-4 col-xl-2">
-                <label class="form-label small fw-semibold text-secondary mb-1">User Role</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">Role</label>
                 <select name="role" class="form-select form-select-sm">
-                    <option value="">-- All Roles --</option>
-                    <option value="USER" <?= $role === 'USER' ? 'selected' : '' ?>>Retailer / Kiosk</option>
-                    <option value="OPERATOR" <?= $role === 'OPERATOR' ? 'selected' : '' ?>>Block Operator</option>
+                    <option value="">All Roles</option>
+                    <option value="USER" <?= $role === 'USER' ? 'selected' : '' ?>>Retailer</option>
+                    <option value="OPERATOR" <?= $role === 'OPERATOR' ? 'selected' : '' ?>>Operator</option>
                     <option value="DISTRIBUTOR" <?= $role === 'DISTRIBUTOR' ? 'selected' : '' ?>>Distributor</option>
-                    <option value="ADMIN" <?= $role === 'ADMIN' ? 'selected' : '' ?>>Administrator</option>
+                    <option value="ADMIN" <?= $role === 'ADMIN' ? 'selected' : '' ?>>Admin</option>
                 </select>
             </div>
 
-            <!-- Status Filter -->
             <div class="col-6 col-md-1">
                 <label class="form-label small fw-semibold text-secondary mb-1">Status</label>
                 <select name="status" class="form-select form-select-sm">
-                    <option value="">-- All --</option>
-                    <option value="ACTIVE" <?= $status === 'ACTIVE' ? 'selected' : '' ?>>ACTIVE</option>
-                    <option value="INACTIVE" <?= $status === 'INACTIVE' ? 'selected' : '' ?>>INACTIVE</option>
-                    <option value="BLOCKED" <?= $status === 'BLOCKED' ? 'selected' : '' ?>>BLOCKED</option>
+                    <option value="">All</option>
+                    <option value="ACTIVE" <?= $status === 'ACTIVE' ? 'selected' : '' ?>>Active</option>
+                    <option value="INACTIVE" <?= $status === 'INACTIVE' ? 'selected' : '' ?>>Inactive</option>
+                    <option value="BLOCKED" <?= $status === 'BLOCKED' ? 'selected' : '' ?>>Blocked</option>
                 </select>
             </div>
 
-            <!-- Location Status Filter -->
             <div class="col-6 col-sm-4 col-xl-2">
-                <label class="form-label small fw-semibold text-secondary mb-1">Location Status</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">Location</label>
                 <select name="location_status" class="form-select form-select-sm">
-                    <option value="">-- All Locations --</option>
-                    <option value="SET" <?= $locationStatus === 'SET' ? 'selected' : '' ?>>Configured (Location Set)</option>
-                    <option value="NOT_SET" <?= $locationStatus === 'NOT_SET' ? 'selected' : '' ?>>Location Not Set</option>
-                    <option value="INVALID" <?= $locationStatus === 'INVALID' ? 'selected' : '' ?>>Invalid District/Block</option>
+                    <option value="">All</option>
+                    <option value="SET" <?= $locationStatus === 'SET' ? 'selected' : '' ?>>Set</option>
+                    <option value="NOT_SET" <?= $locationStatus === 'NOT_SET' ? 'selected' : '' ?>>Not Set</option>
+                    <option value="INVALID" <?= $locationStatus === 'INVALID' ? 'selected' : '' ?>>Invalid</option>
                 </select>
             </div>
 
-            <!-- District Dropdown -->
             <div class="col-6 col-sm-4 col-xl-2">
-                <label class="form-label small fw-semibold text-secondary mb-1">Profile District</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">District</label>
                 <select name="district_id" id="filter_district_id" class="form-select form-select-sm" onchange="onFilterDistrictChange(this.value)">
-                    <option value="">-- All Districts --</option>
+                    <option value="">All Districts</option>
                     <?php foreach ($districts as $d): ?>
                         <option value="<?= (int)$d['id'] ?>" <?= (int)$districtId === (int)$d['id'] ? 'selected' : '' ?>>
                             <?= e($d['name']) ?>
@@ -188,11 +132,10 @@
                 </select>
             </div>
 
-            <!-- Block Dropdown (Cascading) -->
             <div class="col-6 col-sm-4 col-xl-2">
-                <label class="form-label small fw-semibold text-secondary mb-1">Profile Block</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">Block</label>
                 <select name="block_id" id="filter_block_id" class="form-select form-select-sm" <?= empty($districtId) ? 'disabled' : '' ?>>
-                    <option value="">-- All Blocks --</option>
+                    <option value="">All Blocks</option>
                     <?php foreach ($availableFilterBlocks as $b): ?>
                         <option value="<?= (int)$b['id'] ?>" <?= (int)$blockId === (int)$b['id'] ? 'selected' : '' ?>>
                             <?= e($b['name']) ?>
@@ -201,9 +144,8 @@
                 </select>
             </div>
 
-            <!-- Registration Date Filter -->
             <div class="col-6 col-md-1">
-                <label class="form-label small fw-semibold text-secondary mb-1">Per Page</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">Show</label>
                 <select name="limit" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="25" <?= ($limit ?? 25) === 25 ? 'selected' : '' ?>>25</option>
                     <option value="50" <?= ($limit ?? 25) === 50 ? 'selected' : '' ?>>50</option>
@@ -213,24 +155,22 @@
                     <option value="ALL" <?= ($limit ?? 25) >= 5000 ? 'selected' : '' ?>>All</option>
                 </select>
             </div>
+
             <div class="col-6 col-sm-4 col-xl-2">
-                <label class="form-label small fw-semibold text-secondary mb-1">Registered Date</label>
+                <label class="form-label small fw-semibold text-secondary mb-1">Date</label>
                 <select name="date_filter" class="form-select form-select-sm">
                     <option value="ALL" <?= $dateFilter === 'ALL' ? 'selected' : '' ?>>All Time</option>
-                    <option value="TODAY" <?= $dateFilter === 'TODAY' ? 'selected' : '' ?>>Registered Today</option>
-                    <option value="WEEK" <?= $dateFilter === 'WEEK' ? 'selected' : '' ?>>Last 7 Days</option>
-                    <option value="MONTH" <?= $dateFilter === 'MONTH' ? 'selected' : '' ?>>Last 30 Days</option>
+                    <option value="TODAY" <?= $dateFilter === 'TODAY' ? 'selected' : '' ?>>Today</option>
+                    <option value="WEEK" <?= $dateFilter === 'WEEK' ? 'selected' : '' ?>>7 Days</option>
+                    <option value="MONTH" <?= $dateFilter === 'MONTH' ? 'selected' : '' ?>>30 Days</option>
                 </select>
             </div>
 
-            <!-- Filter & Reset Buttons -->
             <div class="col-12 col-md-3 d-flex gap-2 ms-auto">
                 <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
-                    <i class="bi bi-filter"></i> Apply Filter
+                    <i class="bi bi-funnel me-1"></i>Filter
                 </button>
-                <a href="/admin/users" class="btn btn-outline-secondary btn-sm px-3" title="Clear All Filters">
-                    <i class="bi bi-arrow-counterclockwise"></i> Reset
-                </a>
+                <a href="/admin/users" class="btn btn-outline-secondary btn-sm px-3">Reset</a>
             </div>
         </form>
     </div>
@@ -243,26 +183,26 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light border-bottom">
                     <tr class="small text-uppercase text-secondary">
-                        <th>User Name</th>
+                        <th>User</th>
                         <th>Mobile</th>
-                        <th>Center / Kiosk</th>
+                        <th>Shop</th>
                         <th>Role</th>
-                        <th>Profile District</th>
-                        <th>Profile Block</th>
+                        <th>District</th>
+                        <th>Block</th>
+                        <th class="text-end">Wallet</th>
                         <th>Status</th>
-                        <th>Registered Date</th>
-                        <th class="text-center">Applications</th>
+                        <th>Date</th>
+                        <th class="text-center">Apps</th>
                         <th class="text-end">Manage</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($users)): ?>
                         <tr>
-                            <td colspan="10" class="text-center py-5 text-muted">
-                                <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
-                                <span class="fw-semibold">No users or operators found matching the criteria.</span>
+                            <td colspan="11" class="text-center py-5 text-muted">
+                                <span class="fw-semibold">No users found</span>
                                 <div class="mt-2">
-                                    <a href="/admin/users" class="btn btn-sm btn-outline-primary">Reset Filters</a>
+                                    <a href="/admin/users" class="btn btn-sm btn-outline-primary">Reset</a>
                                 </div>
                             </td>
                         </tr>
@@ -331,24 +271,35 @@
                                 <!-- Profile District -->
                                 <td>
                                     <?php if (!empty($u['profile_district_name'])): ?>
-                                        <span class="fw-semibold text-dark">
-                                            <i class="bi bi-geo-alt-fill text-danger me-1 small"></i><?= e($u['profile_district_name']) ?>
+                                        <span class="fw-semibold text-dark small">
+                                            <?= e($u['profile_district_name']) ?>
                                         </span>
                                     <?php else: ?>
-                                        <span class="badge bg-secondary-subtle text-secondary border">Location Not Set</span>
+                                        <span class="badge bg-secondary-subtle text-secondary border">Not Set</span>
                                     <?php endif; ?>
                                 </td>
 
                                 <!-- Profile Block -->
                                 <td>
                                     <?php if (!empty($u['profile_block_name'])): ?>
-                                        <span class="badge bg-light text-dark border fw-bold"><?= e($u['profile_block_name']) ?></span>
+                                        <span class="badge bg-light text-dark border fw-semibold"><?= e($u['profile_block_name']) ?></span>
                                         <?php if (!empty($u['profile_district_id']) && !empty($u['block_actual_district_id']) && (int)$u['block_actual_district_id'] !== (int)$u['profile_district_id']): ?>
-                                            <span class="badge bg-danger-subtle text-danger border small" title="Block belongs to another district">Cross-Dist Mismatch</span>
+                                            <span class="badge bg-danger-subtle text-danger border small" title="Block belongs to another district">Mismatch</span>
                                         <?php endif; ?>
                                     <?php else: ?>
-                                        <span class="badge bg-secondary-subtle text-secondary border">Location Not Set</span>
+                                        <span class="badge bg-secondary-subtle text-secondary border">Not Set</span>
                                     <?php endif; ?>
+                                </td>
+
+                                <!-- Wallet Balance -->
+                                <td class="text-end text-nowrap">
+                                    <?php $uBal = (float)($u['balance'] ?? 0); ?>
+                                    <button type="button"
+                                            class="btn btn-link btn-sm p-0 text-decoration-none fw-bold <?= $uBal > 0 ? 'text-success' : 'text-muted' ?>"
+                                            onclick='openQuickWalletModal(<?= (int)$u["id"] ?>, <?= htmlspecialchars(json_encode((string)$u["name"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8") ?>, <?= json_encode($uBal) ?>)'
+                                            title="Credit / Debit Wallet">
+                                        ₹<?= number_format($uBal, 2) ?>
+                                    </button>
                                 </td>
 
                                 <!-- Status -->
@@ -377,13 +328,20 @@
                                 </td>
 
                                 <!-- Manage Actions -->
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
                                     <div class="btn-group btn-group-sm">
+                                        <!-- Quick Wallet Credit / Debit Button -->
+                                        <button type="button" class="btn btn-outline-success btn-sm"
+                                                onclick='openQuickWalletModal(<?= (int)$u["id"] ?>, <?= htmlspecialchars(json_encode((string)$u["name"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8") ?>, <?= json_encode((float)($u["balance"] ?? 0)) ?>)'
+                                                title="Wallet Credit / Debit">
+                                            <i class="bi bi-wallet2"></i> Wallet
+                                        </button>
+
                                         <!-- Quick Edit Profile Location Button -->
-                                        <button type="button" class="btn btn-outline-info btn-sm"
+                                        <button type="button" class="btn btn-outline-secondary btn-sm"
                                                 onclick="openEditLocationModal(<?= (int)$u['id'] ?>, '<?= htmlspecialchars($u['name'], ENT_QUOTES) ?>', '<?= htmlspecialchars($u['center_name'] ?? '', ENT_QUOTES) ?>', <?= (int)($u['profile_district_id'] ?? 0) ?>, <?= (int)($u['profile_block_id'] ?? 0) ?>, '<?= htmlspecialchars($u['center_address'] ?? '', ENT_QUOTES) ?>')"
-                                                title="Edit User Profile Location">
-                                            <i class="bi bi-geo-alt"></i> Location
+                                                title="Edit Location">
+                                            <i class="bi bi-geo-alt"></i>
                                         </button>
 
                                         <?php if ($u['role'] === 'OPERATOR'): ?>
@@ -1333,6 +1291,92 @@ function changeUsersPerPage(val) {
     url.searchParams.set('page', '1');
     window.location.href = url.toString();
 }
+
+function openQuickWalletModal(userId, userName, balance) {
+    document.getElementById('qw_user_id').value = userId;
+    document.getElementById('qw_user_name').textContent = userName || '';
+    document.getElementById('qw_balance').textContent = '₹' + Number(balance || 0).toFixed(2);
+    document.getElementById('qw_passbook_link').href = '/admin/users/detail?id=' + encodeURIComponent(userId) + '#tab-wallet';
+    document.getElementById('qw_amount').value = '';
+    document.getElementById('qw_reason').value = '';
+    document.getElementById('qw_dir_credit').checked = true;
+    syncQuickWalletBtn();
+    new bootstrap.Modal(document.getElementById('quickWalletModal')).show();
+}
+
+function syncQuickWalletBtn() {
+    const isDebit = document.getElementById('qw_dir_debit')?.checked;
+    const btn = document.getElementById('qw_submit_btn');
+    if (!btn) return;
+    btn.className = isDebit ? 'btn btn-sm btn-danger fw-semibold px-4' : 'btn btn-sm btn-success fw-semibold px-4';
+    btn.textContent = isDebit ? 'Debit ₹' : 'Credit ₹';
+}
+
+function confirmQuickWallet() {
+    const isDebit = document.getElementById('qw_dir_debit')?.checked;
+    const amt = document.getElementById('qw_amount')?.value || '0';
+    return confirm((isDebit ? 'Debit ₹' : 'Credit ₹') + amt + '?');
+}
 </script>
+
+<!-- Quick Wallet Modal -->
+<div class="modal fade" id="quickWalletModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm" style="max-width: 400px;">
+        <div class="modal-content border-0 shadow">
+            <form method="POST" action="/admin/users/wallet-adjust" onsubmit="return confirmQuickWallet()">
+                <?= csrf_field() ?>
+                <input type="hidden" name="user_id" id="qw_user_id" value="">
+                <input type="hidden" name="redirect" value="users">
+
+                <div class="modal-header py-3 px-4">
+                    <h5 class="modal-title fw-bold fs-6"><i class="bi bi-wallet2 text-success me-2"></i>Wallet</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="d-flex justify-content-between align-items-center bg-light border rounded p-2 px-3 mb-3 small">
+                        <strong id="qw_user_name" class="text-dark text-truncate me-2">--</strong>
+                        <strong id="qw_balance" class="text-success text-nowrap">₹0.00</strong>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="direction" id="qw_dir_credit" value="CREDIT" checked onchange="syncQuickWalletBtn()">
+                            <label class="btn btn-sm btn-outline-success w-100 fw-semibold" for="qw_dir_credit">+ Credit</label>
+                        </div>
+                        <div class="col-6">
+                            <input type="radio" class="btn-check" name="direction" id="qw_dir_debit" value="DEBIT" onchange="syncQuickWalletBtn()">
+                            <label class="btn btn-sm btn-outline-danger w-100 fw-semibold" for="qw_dir_debit">- Debit</label>
+                        </div>
+                    </div>
+
+                    <div class="input-group input-group-sm mb-2">
+                        <span class="input-group-text bg-light fw-bold">₹</span>
+                        <input type="number" name="amount" id="qw_amount" min="1" max="100000" step="0.01" class="form-control fw-bold" placeholder="Amount" required>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        <?php foreach ([100, 500, 1000, 2000, 5000] as $pAmt): ?>
+                            <button type="button" class="btn btn-xs btn-light border px-2 py-0.5 small fw-semibold"
+                                    onclick="document.getElementById('qw_amount').value='<?= $pAmt ?>'">
+                                ₹<?= number_format($pAmt) ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <input type="text" name="reason" id="qw_reason" class="form-control form-control-sm" placeholder="Remark" required>
+                </div>
+
+                <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between">
+                    <a href="#" id="qw_passbook_link" class="small text-decoration-none fw-semibold">Passbook &rarr;</a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" id="qw_submit_btn" class="btn btn-sm btn-success fw-semibold px-4">Credit ₹</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

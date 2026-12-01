@@ -2,20 +2,15 @@
 
 <!-- Page Header -->
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
-    <div>
-        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-whatsapp text-success"></i>
-            <span>WhatsApp Delivery Log</span>
-        </h1>
-        <div class="small text-muted" style="font-size: 0.74rem;">
-            Real-time delivery status, WBAPI provider responses, and automated operator alerts
-        </div>
-    </div>
+    <h1 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-whatsapp text-success"></i>
+        <span>WhatsApp Logs</span>
+    </h1>
     <div class="d-flex align-items-center gap-2">
-        <a href="/admin/settings#whatsapp-settings" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-bold" style="font-size: 0.76rem;">
-            <i class="bi bi-gear-fill me-1"></i>WhatsApp Settings
+        <a href="/admin/settings#whatsapp-settings" class="btn btn-sm btn-outline-primary px-3 fw-semibold">
+            <i class="bi bi-gear me-1"></i>Settings
         </a>
-        <a href="/admin/whatsapp/logs" class="btn btn-sm btn-light border rounded-pill px-3 py-1 fw-bold" style="font-size: 0.76rem;">
+        <a href="/admin/whatsapp/logs" class="btn btn-sm btn-light border px-3 fw-semibold">
             <i class="bi bi-arrow-clockwise me-1"></i>Refresh
         </a>
     </div>

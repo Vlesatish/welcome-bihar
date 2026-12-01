@@ -405,39 +405,41 @@ window.filterByStatus = function (st) {
                                     ?>
                                     <?php if ($isSmartPdsDashRow): ?>
                                         <button type="button"
-                                                class="btn btn-xs btn-warning text-dark fw-bold rounded-2 px-2 shadow-2xs text-nowrap"
-                                                onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/applications/smartpds-track')"
-                                                title="SmartPDS br.smartpds.nic.in se Live Ration Card Status Check karein">
-                                            <i class="bi bi-search me-1"></i>RC Status
+                                                class="btn btn-xs btn-outline-primary btn-chat-icon rounded-2 shadow-2xs"
+                                                title="Chat with Operator"
+                                                onclick="openChatModal(<?= $app['id'] ?>)">
+                                            <i class="bi bi-chat-dots-fill"></i>
                                         </button>
-                                    <?php elseif (!empty($app['result_file'])): ?>
-                                        <a href="<?= e($app['result_file']) ?>" target="_blank" download
-                                           class="btn btn-xs btn-success fw-bold rounded-2 px-2 shadow-2xs text-nowrap"
-                                           title="Download RTPS Certificate">
-                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download Certificate
-                                        </a>
-                                    <?php elseif ($st === 'REJECTED' || $prog['is_rejected']): ?>
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="<?= e('Rejected: ' . ($prog['rejection_reason'] ?: 'Application rejected on portal')) ?>">
-                                            <i class="bi bi-x-circle me-1"></i>Rejected on Portal
-                                        </span>
-                                    <?php elseif ($app['status'] === 'IN_PROCESS'): ?>
-                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="Automatic RTPS Check Scheduled (Every 4 Hours / 7 AM)">
-                                            <i class="bi bi-clock-history me-1"></i>RTPS Check (4-Hr)
-                                        </span>
+                                    <?php else: ?>
+                                        <?php if (!empty($app['result_file'])): ?>
+                                            <a href="<?= e($app['result_file']) ?>" target="_blank" download
+                                               class="btn btn-xs btn-success fw-bold rounded-2 px-2 shadow-2xs text-nowrap"
+                                               title="Download RTPS Certificate">
+                                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download Certificate
+                                            </a>
+                                        <?php elseif ($st === 'REJECTED' || $prog['is_rejected']): ?>
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="<?= e('Rejected: ' . ($prog['rejection_reason'] ?: 'Application rejected on portal')) ?>">
+                                                <i class="bi bi-x-circle me-1"></i>Rejected on Portal
+                                            </span>
+                                        <?php elseif ($app['status'] === 'IN_PROCESS'): ?>
+                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-1.5 text-nowrap" style="font-size: 0.68rem;" title="Automatic RTPS Check Scheduled (Every 4 Hours / 7 AM)">
+                                                <i class="bi bi-clock-history me-1"></i>RTPS Check (4-Hr)
+                                            </span>
+                                        <?php endif; ?>
+
+                                        <button type="button"
+                                                class="btn btn-xs btn-more-details fw-bold rounded-2 px-2.5 shadow-2xs"
+                                                onclick="openDetailsModal(<?= $app['id'] ?>)">
+                                            More Details
+                                        </button>
+
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline-primary btn-chat-icon rounded-2 shadow-2xs"
+                                                title="Chat with Operator"
+                                                onclick="openChatModal(<?= $app['id'] ?>)">
+                                            <i class="bi bi-chat-dots-fill"></i>
+                                        </button>
                                     <?php endif; ?>
-
-                                    <button type="button"
-                                            class="btn btn-xs btn-more-details fw-bold rounded-2 px-2.5 shadow-2xs"
-                                            onclick="openDetailsModal(<?= $app['id'] ?>)">
-                                        More Details
-                                    </button>
-
-                                    <button type="button"
-                                            class="btn btn-xs btn-outline-primary btn-chat-icon rounded-2 shadow-2xs"
-                                            title="Chat with Operator"
-                                            onclick="openChatModal(<?= $app['id'] ?>)">
-                                        <i class="bi bi-chat-dots-fill"></i>
-                                    </button>
                                 </div>
                             </td>
                         </tr>

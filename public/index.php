@@ -595,6 +595,12 @@ try {
             $ctrl->addCustomAppCode();
             break;
 
+        case '/admin/data-types/rate-rules/rename-app-code':
+        case '/admin/block-rates/rename-app-code':
+            $ctrl = new \App\Controllers\DataTypeController();
+            $ctrl->renameAppCode();
+            break;
+
         case '/admin/data-types/fields':
             $ctrl = new \App\Controllers\DataTypeController();
             $ctrl->fields();

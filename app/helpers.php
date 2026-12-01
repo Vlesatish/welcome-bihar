@@ -48,7 +48,17 @@ if (!function_exists('get_application_progress')) {
         $lastMsg = (string)($app['last_status_message'] ?? '');
         $hasResult = !empty($app['result_file']);
 
-        $blob = strtolower($status . ' ' . $rawRejectionReason . ' ' . $remarks . ' ' . $portalStatus . ' ' . $lastMsg);
+        $pdsData = null;
+        $pdsStatusText = '';
+        if (!empty($app['portal_tracking_json'])) {
+            $decodedPds = json_decode((string)$app['portal_tracking_json'], true);
+            if (is_array($decodedPds)) {
+                $pdsData = $decodedPds;
+                $pdsStatusText = trim((string)($decodedPds['application_status'] ?? $decodedPds['status_display'] ?? ''));
+            }
+        }
+
+        $blob = strtolower($status . ' ' . $rawRejectionReason . ' ' . $remarks . ' ' . $portalStatus . ' ' . $lastMsg . ' ' . $pdsStatusText);
         $isRejected = ($status === 'REJECTED' || str_contains($blob, 'reject') || str_contains($blob, 'अस्वीकृत'));
 
         // Detect Ration Card / SmartPDS
@@ -88,34 +98,108 @@ if (!function_exists('get_application_progress')) {
         $step = 1;
         $rejectedStep = 3;
 
-        if ($status === 'COMPLETED' || $status === 'APPROVED' || $status === 'ATTACHED' || $hasResult || !empty($app['certificate_path']) || !empty($app['certificate_file']) || (str_contains($blob, 'delivered') && !str_contains($blob, 'not available'))) {
+        if ($isRation) {
+            $timeline = (is_array($pdsData) && !empty($pdsData['timeline']) && is_array($pdsData['timeline']))
+                ? $pdsData['timeline']
+                : [];
+            $pdsNorm = strtoupper(trim((string)($pdsData['normalized_status'] ?? '')));
+            $pdsLower = strtolower($pdsStatusText . ' ' . $remarks);
+
+            $submittedDone = false;
+            $inspectorDone = false;
+            $sdoDone = false;
+            $approvedDone = false;
+            $hasSdoInTimeline = false;
+            $hasInspectorInTimeline = false;
+            $hasEkycPending = false;
+
+            foreach ($timeline as $tStep) {
+                $tStatus = strtolower(trim((string)($tStep['status'] ?? '')));
+                $tState = strtolower(trim((string)($tStep['state'] ?? '')));
+                $tOffice = strtolower(trim((string)($tStep['office'] ?? '')));
+                $isStepCompleted = ($tState === 'completed');
+
+                if (str_contains($tStatus, 'e-kyc') || str_contains($tStatus, 'ekyc') || $tStatus === 'draft') {
+                    if (!$isStepCompleted) {
+                        $hasEkycPending = true;
+                    }
+                }
+                if (str_contains($tStatus, 'submitted') && $isStepCompleted) {
+                    $submittedDone = true;
+                }
+                if (str_contains($tStatus, 'inspector') || str_contains($tOffice, 'mo ') || str_contains($tOffice, 'bso') || str_contains($tOffice, 'si /')) {
+                    $hasInspectorInTimeline = true;
+                    if ($isStepCompleted && !str_contains($tStatus, 'pending')) {
+                        $inspectorDone = true;
+                    }
+                }
+                if (str_contains($tStatus, 'sdo') || str_contains($tStatus, 'dfso') || str_contains($tOffice, 'sdo') || str_contains($tOffice, 'dfso')) {
+                    $hasSdoInTimeline = true;
+                    if ($isStepCompleted && !str_contains($tStatus, 'pending')) {
+                        $sdoDone = true;
+                    }
+                }
+                if ((str_contains($tStatus, 'approved') || str_contains($tStatus, 'printed')) && $isStepCompleted) {
+                    $approvedDone = true;
+                }
+            }
+
+            if ($status === 'COMPLETED' || $status === 'APPROVED' || $status === 'ATTACHED' || $pdsNorm === 'APPROVED' || $approvedDone || $hasResult) {
+                $step = 4;
+            } elseif ($isRejected) {
+                if ($hasSdoInTimeline || str_contains($pdsLower, 'sdo') || str_contains($pdsLower, 'dfso')) {
+                    $rejectedStep = 3;
+                } elseif ($hasInspectorInTimeline || $submittedDone || str_contains($pdsLower, 'inspector')) {
+                    $rejectedStep = 2;
+                } else {
+                    $rejectedStep = 1;
+                }
+                $step = $rejectedStep;
+            } elseif (!empty($timeline)) {
+                // Exact 1-to-1 mapping with official br.smartpds.nic.in timeline steps
+                if ($sdoDone) {
+                    $step = 3; // Submitted + MO/Inspector + SDO completed -> Approved In Progress
+                } elseif ($inspectorDone || $hasSdoInTimeline) {
+                    $step = 2; // Submitted + MO/Inspector completed -> SDO In Progress
+                } elseif ($submittedDone) {
+                    $step = 1; // Submitted completed -> MO/Inspector In Progress
+                } elseif ($hasEkycPending) {
+                    $step = 0; // E-KYC Pending -> Submitted In Progress
+                } else {
+                    $step = 1;
+                }
+            } else {
+                // Fallback when portal_tracking_json timeline is not yet populated
+                if (str_contains($pdsLower, 'e-kyc') || str_contains($pdsLower, 'ekyc') || str_contains($pdsLower, 'draft')) {
+                    $step = 0;
+                } elseif (str_contains($pdsLower, 'processed by sdo') || str_contains($pdsLower, 'approved by sdo')) {
+                    $step = 3;
+                } elseif (str_contains($pdsLower, 'sdo') || str_contains($pdsLower, 'dfso') || str_contains($pdsLower, 'sub-divisional') || str_contains($pdsLower, 'processed by inspector')) {
+                    $step = 2;
+                } else {
+                    $step = 1; // Submitted -> MO / Inspector In Progress
+                }
+            }
+        } elseif ($status === 'COMPLETED' || $status === 'APPROVED' || $status === 'ATTACHED' || $hasResult || !empty($app['certificate_path']) || !empty($app['certificate_file']) || (str_contains($blob, 'delivered') && !str_contains($blob, 'not available'))) {
             $step = 4;
         } elseif ($isRejected) {
-            if ($isRation) {
-                $rejectedStep = (str_contains($blob, 'sdo') || str_contains($blob, 'dfso')) ? 3 : 2;
-            } else {
-                $rejectedStep = 3;
-            }
+            $rejectedStep = 3;
             $step = $rejectedStep;
         } elseif ($status === 'IN_PROCESS' || $status === 'UNDER_REVIEW' || $status === 'UNAVAILABLE' || $status === 'CHECKING' || !empty($portalStatus)) {
-            if ($isRation) {
-                $step = (str_contains($blob, 'sdo') || str_contains($blob, 'dfso')) ? 3 : 2;
+            if (
+                str_contains($blob, 'sign pending') ||
+                str_contains($blob, 'forwarded to ro/co') ||
+                str_contains($blob, 'forwarded to ro') ||
+                str_contains($blob, 'forwarded to co') ||
+                str_contains($blob, 'field verification: forwarded') ||
+                str_contains($blob, 'field verification') ||
+                str_contains($blob, 'forwarded') ||
+                str_contains($blob, 'digital signature pending') ||
+                str_contains($blob, 'sign baki hai')
+            ) {
+                $step = 3;
             } else {
-                if (
-                    str_contains($blob, 'sign pending') ||
-                    str_contains($blob, 'forwarded to ro/co') ||
-                    str_contains($blob, 'forwarded to ro') ||
-                    str_contains($blob, 'forwarded to co') ||
-                    str_contains($blob, 'field verification: forwarded') ||
-                    str_contains($blob, 'field verification') ||
-                    str_contains($blob, 'forwarded') ||
-                    str_contains($blob, 'digital signature pending') ||
-                    str_contains($blob, 'sign baki hai')
-                ) {
-                    $step = 3;
-                } else {
-                    $step = 2;
-                }
+                $step = 2;
             }
         } else { // PENDING
             $step = 1;
@@ -226,10 +310,10 @@ if (!function_exists('render_status_stepper_bar')) {
         $cardTitle = $isRation ? 'Ration Card Tracking' : 'Application Tracking';
         $iconClass = $isRation ? 'bi-card-checklist' : 'bi-diagram-3-fill';
 
-        $progressPercent = ($curr - 1) / 3 * 100;
+        $progressPercent = max(0, ($curr - 1) / 3 * 100);
         if ($curr === 4 && !$isRej) $progressPercent = 100;
         if ($isRej) {
-            $progressPercent = $rejStep === 2 ? 33 : 66;
+            $progressPercent = $rejStep <= 1 ? 0 : ($rejStep === 2 ? 33 : 66);
         }
 
         $badgeClass = $isRej ? 'bg-danger' : ($curr === 4 ? 'bg-success' : 'bg-primary');

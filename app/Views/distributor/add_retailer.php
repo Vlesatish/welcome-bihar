@@ -1,52 +1,18 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<!-- Breadcrumbs & Heading -->
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-8">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-1 small">
-                <li class="breadcrumb-item"><a href="/distributor/dashboard" class="text-decoration-none">Dashboard</a></li>
-                <li class="breadcrumb-item"><a href="/distributor/team" class="text-decoration-none"><?= e(__('team_management')) ?></a></li>
-                <li class="breadcrumb-item active" aria-current="page">Add New Retailer</li>
-            </ol>
-        </nav>
-        <h1 class="h3 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-            <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 36px; height: 36px; background: rgba(37, 99, 235, 0.12); color: #2563eb;">
-                <i class="bi bi-person-plus-fill"></i>
-            </span>
-            Add New Retailer
-        </h1>
-        <p class="text-muted mb-0 small">
-            Register and onboard a new Kiosk Operator / CSC Center under your distributor network.
-        </p>
-    </div>
-    <div class="col-md-4 text-md-end">
-        <a href="/distributor/team" class="btn btn-outline-secondary rounded-pill px-3 py-1.5 fw-semibold small">
-            <i class="bi bi-arrow-left me-1"></i> Back to Team
+<!-- Heading -->
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <a href="/distributor/team" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Team
         </a>
+        <h1 class="h4 fw-bold mb-0 text-dark">Add Retailer</h1>
     </div>
+    <span class="small text-muted">Distributor: <strong class="text-dark"><?= e($currentUser['name']) ?></strong></span>
 </div>
 
 <div class="row justify-content-center">
     <div class="col-lg-9 col-xl-8">
-        
-        <!-- Distributor Network Context Alert -->
-        <div class="card border-0 shadow-sm rounded-4 mb-4" style="background: linear-gradient(135deg, rgba(239, 246, 255, 0.9) 0%, rgba(219, 234, 254, 0.6) 100%); border: 1px solid rgba(191, 219, 254, 0.8) !important;">
-            <div class="card-body p-3.5 d-flex align-items-center gap-3">
-                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; background: rgba(37, 99, 235, 0.15); color: #1d4ed8;">
-                    <i class="bi bi-diagram-3-fill fs-5"></i>
-                </div>
-                <div>
-                    <div class="fw-bold text-dark small">Supervising Distributor</div>
-                    <div class="small text-secondary">
-                        <strong><?= e($currentUser['name']) ?></strong> &bull; <?= e($currentUser['center_name'] ?: 'Regional Distributor') ?> &bull; <span class="font-monospace"><?= e($currentUser['mobile']) ?></span>
-                    </div>
-                    <div class="small text-primary mt-0.5" style="font-size: 0.73rem;">
-                        <i class="bi bi-shield-check me-1"></i> All applications submitted by this retailer will be linked to your distributor commission.
-                    </div>
-                </div>
-            </div>
-        </div>
 
         <!-- Add Retailer Form Card -->
         <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-md-5">

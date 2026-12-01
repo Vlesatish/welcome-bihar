@@ -1,26 +1,23 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Page Header with Action Buttons -->
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div>
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-geo-alt-fill text-danger me-2"></i><?= e(__('locations_manager', 'Districts & Blocks')) ?>
-        </h1>
-        <p class="text-muted small mb-0">Manage Bihar Districts and Administrative Blocks</p>
-    </div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-geo-alt-fill text-danger me-2"></i><?= e(__('locations_manager', 'Districts & Blocks')) ?>
+    </h1>
     <div class="d-flex gap-2 flex-wrap">
         <a href="/admin/service-availability" class="btn btn-outline-success fw-semibold btn-sm">
-            <i class="bi bi-toggle-on me-1"></i> Service Availability
+            <i class="bi bi-toggle-on me-1"></i>Availability
         </a>
         <a href="/admin/locations/export-csv" class="btn btn-outline-secondary fw-semibold btn-sm">
-            <i class="bi bi-download me-1"></i> Export Location CSV
+            <i class="bi bi-download me-1"></i>CSV
         </a>
         <button type="button" class="btn btn-outline-primary fw-semibold btn-sm" data-bs-toggle="modal" data-bs-target="#importCsvModal">
-            <i class="bi bi-upload me-1"></i> Import CSV
+            <i class="bi bi-upload me-1"></i>Import
         </button>
-        <button type="button" class="btn btn-primary fw-bold btn-sm shadow-xs" onclick="openAddDistrictModal()">
-            <i class="bi bi-plus-circle me-1"></i> Add District
-        </a>
+        <button type="button" class="btn btn-primary fw-semibold btn-sm" onclick="openAddDistrictModal()">
+            <i class="bi bi-plus-lg me-1"></i>Add District
+        </button>
     </div>
 </div>
 

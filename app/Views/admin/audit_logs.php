@@ -62,24 +62,16 @@ function getAuditActionBadge(string $action): array {
 ?>
 
 <!-- Header -->
-<div class="d-flex flex-wrap align-items-center justify-content-between mb-4 g-3">
-    <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <div class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-3" style="width: 42px; height: 42px;">
-                <i class="bi bi-shield-check fs-4"></i>
-            </div>
-            <div>
-                <h1 class="h4 fw-bold text-dark mb-0">Audit Trail</h1>
-                <p class="text-muted small mb-0">Immutable Security, Administrative & Transaction Event Logs</p>
-            </div>
-        </div>
-    </div>
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+    <h1 class="h4 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-primary"></i>
+        <span>Audit Trail</span>
+    </h1>
     <div class="d-flex align-items-center gap-2">
-        <span class="badge bg-light text-dark border px-3 py-2 fw-semibold" style="font-size: 0.82rem;">
-            <i class="bi bi-list-check me-1 text-primary"></i>
-            <?= number_format(count($logs)) ?> Records <?= isset($totalCount) && $totalCount > count($logs) ? "(of {$totalCount})" : '' ?>
+        <span class="badge bg-light text-dark border px-2.5 py-1.5 fw-semibold">
+            <?= number_format(count($logs)) ?><?= isset($totalCount) && $totalCount > count($logs) ? " / {$totalCount}" : '' ?>
         </span>
-        <a href="/admin/audit-logs" class="btn btn-outline-secondary btn-sm px-2.5 py-1.5 fw-semibold" title="Refresh Logs">
+        <a href="/admin/audit-logs" class="btn btn-outline-secondary btn-sm" title="Refresh">
             <i class="bi bi-arrow-clockwise"></i>
         </a>
     </div>

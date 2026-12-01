@@ -19,9 +19,9 @@
     --wb-text: #1e293b;
     --wb-text-muted: #64748b;
     --wb-border: #e2e8f0;
-    --wb-radius: 12px;
-    --wb-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-    --wb-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+    --wb-radius: 8px;
+    --wb-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    --wb-shadow-lg: 0 4px 10px rgba(15, 23, 42, 0.07);
 }
 
 html {
@@ -958,4 +958,65 @@ footer:not(.bg-white) a:hover {
 @keyframes rtpsCirclePulse {
     0%, 100% { box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); }
     50% { box-shadow: 0 0 0 6px rgba(59, 130, 246, 0.4); }
+}
+
+/* ========================================================
+   CLEAN, CRISP GLOBAL UI POLISH (LESS BUBBLY, MORE SHARP)
+   ======================================================== */
+.wb-main-wrapper .wb-card,
+.wb-main-wrapper .card {
+    border-radius: 8px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.wb-main-wrapper .wb-card:hover {
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+}
+.wb-main-wrapper .rounded-4 {
+    border-radius: 8px !important;
+}
+.wb-main-wrapper .btn.rounded-pill,
+.wb-main-wrapper .badge.rounded-pill {
+    border-radius: 6px !important;
+}
+.wb-main-wrapper .btn {
+    border-radius: 6px;
+}
+.wb-main-wrapper .badge {
+    border-radius: 5px;
+    font-weight: 600;
+}
+.wb-main-wrapper .form-control,
+.wb-main-wrapper .form-select,
+.wb-main-wrapper .input-group-text {
+    border-radius: 6px;
+}
+.wb-main-wrapper .input-group > :not(:first-child) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.wb-main-wrapper .input-group > :not(:last-child) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.wb-main-wrapper .table thead th {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #475569;
+    background-color: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.wb-main-wrapper .table td {
+    vertical-align: middle;
+}
+.modal-content {
+    border-radius: 10px !important;
+}
+.modal-header.rounded-top-4 {
+    border-top-left-radius: 10px !important;
+    border-top-right-radius: 10px !important;
+}
+.modal-footer.rounded-bottom-4 {
+    border-bottom-left-radius: 10px !important;
+    border-bottom-right-radius: 10px !important;
 }

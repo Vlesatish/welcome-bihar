@@ -444,3 +444,60 @@
     </div>
 </div>
 
+<!-- MODAL: SAFE RENAME APPLICATION CODE / DISPLAY NAME -->
+<div class="modal fade" id="renameAppCodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <form method="POST" action="/admin/block-rates/rename-app-code" class="modal-content border-0 shadow"
+              onsubmit="return confirm('Rename this code across all rates, forms, staff & applications?')">
+            <?= csrf_field() ?>
+            <input type="hidden" name="data_type_id" value="<?= (int)($dataType['id'] ?? 4) ?>">
+
+            <div class="modal-header py-3 px-4">
+                <h5 class="modal-title fw-bold fs-6"><i class="bi bi-pencil text-primary me-2"></i>Rename App Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Select Code</label>
+                    <select name="old_code" id="rename_old_code" class="form-select form-select-sm" onchange="syncRenameCodeFields()" required>
+                        <?php foreach (($appCodes ?? []) as $cKey => $cLbl): ?>
+                            <option value="<?= e($cKey) ?>" data-label="<?= e($cLbl) ?>">
+                                <?= e($cKey) ?> — <?= e($cLbl) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">New Code</label>
+                    <input type="text" name="new_code" id="rename_new_code" class="form-control form-control-sm font-monospace text-uppercase fw-bold"
+                           maxlength="40" required oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9_]/g,'')">
+                </div>
+
+                <div>
+                    <label class="form-label small fw-semibold text-secondary mb-1">Display Name</label>
+                    <input type="text" name="new_label_en" id="rename_new_label" class="form-control form-control-sm" placeholder="Display Name" required>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light py-2 px-4">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-sm btn-primary fw-semibold px-4">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function syncRenameCodeFields() {
+    const sel = document.getElementById('rename_old_code');
+    const codeInp = document.getElementById('rename_new_code');
+    const lblInp = document.getElementById('rename_new_label');
+    if (!sel || !codeInp || !lblInp) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt) return;
+    codeInp.value = opt.value || '';
+    lblInp.value = opt.getAttribute('data-label') || opt.value || '';
+}
+</script>
+

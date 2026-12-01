@@ -365,6 +365,9 @@
                                     <?php endif; ?>
                                     <?= $statusLabel ?>
                                 </span>
+                                <div class="mt-1">
+                                    <?= render_status_stepper_dots($r) ?>
+                                </div>
                                 <?php if (!empty($r['is_refunded'])): ?>
                                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-block mt-1 font-monospace" style="font-size: 0.62rem; width: fit-content;">
                                         Refunded
@@ -379,55 +382,68 @@
                             </td>
 
                             <!-- 7. Actions: 1-Click Update, Upload, Details, Chat -->
+                            <?php
+                                $isSmartPdsDashAdminRow = \App\Services\SmartPdsService::isRationCardApplication(
+                                    (string)($r['applicant_identifier'] ?? ''),
+                                    (string)($r['application_code'] ?? '')
+                                );
+                            ?>
                             <td class="text-end pe-3" id="row-action-col-<?= $r['id'] ?>">
                                 <div class="d-flex gap-1 justify-content-end align-items-center flex-wrap">
-                                    <?php if ($st === 'PENDING'): ?>
-                                        <button type="button" class="btn btn-xs btn-primary fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'IN_PROCESS', this)" title="1-Click: Mark In Process">
-                                            <i class="bi bi-lightning-charge-fill me-0.5"></i>Process
+                                    <?php if ($isSmartPdsDashAdminRow): ?>
+                                        <!-- Ration Card rows track cleanly via auto-check 4-dot stepper -->
+                                        <button type="button" class="btn btn-xs btn-light border py-1 px-1.5 rounded-2 text-primary btn-chat-icon" title="Retailer Chat" onclick="adminOpenChat(<?= $r['id'] ?>)">
+                                            <i class="bi bi-chat-dots-fill"></i>
                                         </button>
-                                        <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'APPROVED', this)" title="1-Click: Approve">
-                                            <i class="bi bi-check-circle-fill me-0.5"></i>Approve
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $r['id'] ?>)" title="Reject Application">
-                                            <i class="bi bi-x-circle"></i>
-                                        </button>
-                                    <?php elseif ($st === 'IN_PROCESS'): ?>
-                                        <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2.5 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'APPROVED', this)" title="1-Click: Approve">
-                                            <i class="bi bi-check-circle-fill me-0.5"></i>Approve
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-outline-primary fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadResultModal(<?= $r['id'] ?>)" title="Upload File & Approve">
-                                            <i class="bi bi-cloud-arrow-up"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="openRejectModal(<?= $r['id'] ?>)" title="Reject Application">
-                                            Reject
-                                        </button>
-                                    <?php elseif ($st === 'APPROVED' || $st === 'COMPLETED'): ?>
-                                        <?php if (!empty($r['result_file'])): ?>
-                                            <button type="button" class="btn btn-xs btn-outline-success fw-bold rounded-2 px-2 py-1" onclick="viewResultFile('<?= e($r['result_file']) ?>', '<?= e($r['app_ref'] ?: ('WB-' . $r['id'])) ?>')" title="View Result Document">
-                                                <i class="bi bi-file-earmark-check me-0.5"></i>Result
+                                    <?php else: ?>
+                                        <?php if ($st === 'PENDING'): ?>
+                                            <button type="button" class="btn btn-xs btn-primary fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'IN_PROCESS', this)" title="1-Click: Mark In Process">
+                                                <i class="bi bi-lightning-charge-fill me-0.5"></i>Process
                                             </button>
-                                            <a href="<?= e($r['result_file']) ?>" target="_blank" download class="btn btn-xs btn-success fw-semibold rounded-2 px-1.5 py-1" title="Download Result">
-                                                <i class="bi bi-download"></i>
-                                            </a>
+                                            <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'APPROVED', this)" title="1-Click: Approve">
+                                                <i class="bi bi-check-circle-fill me-0.5"></i>Approve
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $r['id'] ?>)" title="Reject Application">
+                                                <i class="bi bi-x-circle"></i>
+                                            </button>
+                                        <?php elseif ($st === 'IN_PROCESS'): ?>
+                                            <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2.5 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $r['id'] ?>, 'APPROVED', this)" title="1-Click: Approve">
+                                                <i class="bi bi-check-circle-fill me-0.5"></i>Approve
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-outline-primary fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadResultModal(<?= $r['id'] ?>)" title="Upload File & Approve">
+                                                <i class="bi bi-cloud-arrow-up"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="openRejectModal(<?= $r['id'] ?>)" title="Reject Application">
+                                                Reject
+                                            </button>
+                                        <?php elseif ($st === 'APPROVED' || $st === 'COMPLETED'): ?>
+                                            <?php if (!empty($r['result_file'])): ?>
+                                                <button type="button" class="btn btn-xs btn-outline-success fw-bold rounded-2 px-2 py-1" onclick="viewResultFile('<?= e($r['result_file']) ?>', '<?= e($r['app_ref'] ?: ('WB-' . $r['id'])) ?>')" title="View Result Document">
+                                                    <i class="bi bi-file-earmark-check me-0.5"></i>Result
+                                                </button>
+                                                <a href="<?= e($r['result_file']) ?>" target="_blank" download class="btn btn-xs btn-success fw-semibold rounded-2 px-1.5 py-1" title="Download Result">
+                                                    <i class="bi bi-download"></i>
+                                                </a>
+                                            <?php endif; ?>
+                                            <button type="button" class="btn btn-xs btn-light border fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadResultModal(<?= $r['id'] ?>)" title="Upload or Replace Certificate">
+                                                <i class="bi bi-cloud-arrow-up text-primary"></i>
+                                            </button>
+                                        <?php elseif ($st === 'REJECTED'): ?>
+                                            <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="viewRejectionReason(<?= $r['id'] ?>)" title="View Rejection Reason">
+                                                Reason
+                                            </button>
                                         <?php endif; ?>
-                                        <button type="button" class="btn btn-xs btn-light border fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadResultModal(<?= $r['id'] ?>)" title="Upload or Replace Certificate">
-                                            <i class="bi bi-cloud-arrow-up text-primary"></i>
+
+                                        <!-- Details Button (Matching Operator View) -->
+                                        <button type="button" class="btn btn-xs btn-outline-warning fw-semibold rounded-2 px-2.5 py-1 text-decoration-none btn-more-details" onclick="openDetailsModal(<?= $r['id'] ?>)">
+                                            More Details
                                         </button>
-                                    <?php elseif ($st === 'REJECTED'): ?>
-                                        <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="viewRejectionReason(<?= $r['id'] ?>)" title="View Rejection Reason">
-                                            Reason
+
+                                        <!-- Chat Button -->
+                                        <button type="button" class="btn btn-xs btn-light border py-1 px-1.5 rounded-2 text-primary btn-chat-icon" title="Retailer Chat" onclick="adminOpenChat(<?= $r['id'] ?>)">
+                                            <i class="bi bi-chat-dots-fill"></i>
                                         </button>
                                     <?php endif; ?>
-
-                                    <!-- Details Button (Matching Operator View) -->
-                                    <button type="button" class="btn btn-xs btn-outline-warning fw-semibold rounded-2 px-2.5 py-1 text-decoration-none btn-more-details" onclick="openDetailsModal(<?= $r['id'] ?>)">
-                                        More Details
-                                    </button>
-
-                                    <!-- Chat Button -->
-                                    <button type="button" class="btn btn-xs btn-light border py-1 px-1.5 rounded-2 text-primary btn-chat-icon" title="Retailer Chat" onclick="adminOpenChat(<?= $r['id'] ?>)">
-                                        <i class="bi bi-chat-dots-fill"></i>
-                                    </button>
                                 </div>
                             </td>
                         </tr>

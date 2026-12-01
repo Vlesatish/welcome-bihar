@@ -1,109 +1,73 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Breadcrumb / Header -->
-<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-    <div>
-        <a href="/admin/users" class="btn btn-sm btn-outline-secondary mb-2 rounded-pill px-3 shadow-2xs">
-            <i class="bi bi-arrow-left me-1"></i> Back to Users Directory
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+        <a href="/admin/users" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Users
         </a>
-        <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+        <h1 class="h4 fw-bold mb-0 d-flex align-items-center gap-2">
             <i class="bi bi-geo-alt-fill text-warning"></i>
-            <span>District & Block Location Directory Report</span>
+            <span>Location Report</span>
         </h1>
-        <p class="text-muted mb-0">Geographic breakdown of registered users, active kiosks, and citizen service application volume across Bihar</p>
     </div>
-    <div class="text-end d-flex align-items-center gap-2">
-        <a href="/admin/users/location-report/export-csv?<?= e($queryString) ?>" class="btn btn-outline-success fw-bold shadow-sm bg-white">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export Report CSV
+    <div class="d-flex align-items-center gap-2">
+        <a href="/admin/users/location-report/export-csv?<?= e($queryString) ?>" class="btn btn-sm btn-outline-success fw-semibold bg-white">
+            <i class="bi bi-download me-1"></i>CSV
         </a>
-        <a href="/admin/users" class="btn btn-primary fw-bold shadow-sm">
-            <i class="bi bi-people-fill me-1"></i> Users Directory
+        <a href="/admin/users" class="btn btn-sm btn-primary fw-semibold">
+            <i class="bi bi-people me-1"></i>Users
         </a>
     </div>
 </div>
 
 <!-- Summary KPI Cards -->
-<div class="row g-3 mb-4">
-    <!-- Total Registered Users -->
+<div class="row g-2 mb-3">
     <div class="col-6 col-md-2">
         <a href="/admin/users" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-muted small fw-semibold">Total Users</span>
-                    <span class="badge bg-primary-subtle text-primary rounded-circle p-1"><i class="bi bi-people fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-dark"><?= number_format($statTotal) ?></div>
-                <div class="small text-muted">Portal Accounts</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0">
+                <div class="text-muted small fw-semibold">Total</div>
+                <div class="fs-4 fw-bold text-dark lh-sm mt-1"><?= number_format($statTotal) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Location Configured -->
     <div class="col-6 col-md-2">
         <a href="/admin/users?location_status=SET" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-success small fw-semibold">Location Configured</span>
-                    <span class="badge bg-success-subtle text-success rounded-circle p-1"><i class="bi bi-check2-circle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-success"><?= number_format($statLocationSet) ?></div>
-                <div class="small text-muted">Dist & Block Set</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0">
+                <div class="text-success small fw-semibold">Location Set</div>
+                <div class="fs-4 fw-bold text-success lh-sm mt-1"><?= number_format($statLocationSet) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Location Missing -->
     <div class="col-6 col-md-2">
         <a href="/admin/users?location_status=NOT_SET" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $statLocationNotSet > 0 ? 'border-warning' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-warning-emphasis small fw-semibold">Location Missing</span>
-                    <span class="badge bg-warning-subtle text-warning-emphasis rounded-circle p-1"><i class="bi bi-exclamation-triangle-fill fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-warning-emphasis"><?= number_format($statLocationNotSet) ?></div>
-                <div class="small text-muted">Needs Location Setup</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $statLocationNotSet > 0 ? 'border-warning' : '' ?>">
+                <div class="text-warning-emphasis small fw-semibold">No Location</div>
+                <div class="fs-4 fw-bold text-warning-emphasis lh-sm mt-1"><?= number_format($statLocationNotSet) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Active Users -->
     <div class="col-6 col-md-2">
         <a href="/admin/users?status=ACTIVE" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-primary small fw-semibold">Active Users</span>
-                    <span class="badge bg-primary-subtle text-primary rounded-circle p-1"><i class="bi bi-shield-check fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-primary"><?= number_format($statActive) ?></div>
-                <div class="small text-muted">Active Kiosks</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0">
+                <div class="text-primary small fw-semibold">Active</div>
+                <div class="fs-4 fw-bold text-primary lh-sm mt-1"><?= number_format($statActive) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Inactive Users -->
     <div class="col-6 col-md-2">
         <a href="/admin/users?status=INACTIVE" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-danger small fw-semibold">Inactive Users</span>
-                    <span class="badge bg-danger-subtle text-danger rounded-circle p-1"><i class="bi bi-slash-circle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold text-danger"><?= number_format($statInactive) ?></div>
-                <div class="small text-muted">Suspended / Pending</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0">
+                <div class="text-danger small fw-semibold">Inactive</div>
+                <div class="fs-4 fw-bold text-danger lh-sm mt-1"><?= number_format($statInactive) ?></div>
             </div>
         </a>
     </div>
-
-    <!-- Invalid Cross-District Pairings -->
     <div class="col-6 col-md-2">
         <a href="/admin/users?location_status=INVALID" class="text-decoration-none">
-            <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $statInvalid > 0 ? 'border-danger' : '' ?>">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="text-danger small fw-semibold">Invalid Pairings</span>
-                    <span class="badge bg-danger-subtle text-danger rounded-circle p-1"><i class="bi bi-shuffle fs-6"></i></span>
-                </div>
-                <div class="fs-4 fw-bold <?= $statInvalid > 0 ? 'text-danger' : 'text-secondary' ?>"><?= number_format($statInvalid) ?></div>
-                <div class="small text-muted">Cross-Dist Mismatch</div>
+            <div class="wb-card h-100 p-2.5 px-3 border bg-white mb-0 <?= $statInvalid > 0 ? 'border-danger' : '' ?>">
+                <div class="text-danger small fw-semibold">Invalid</div>
+                <div class="fs-4 fw-bold <?= $statInvalid > 0 ? 'text-danger' : 'text-secondary' ?> lh-sm mt-1"><?= number_format($statInvalid) ?></div>
             </div>
         </a>
     </div>

@@ -58,7 +58,10 @@ class SmartPdsService
             return true;
         }
 
-        if (in_array($code, ['EPDS', 'RATION', 'RATION_CARD', 'RATIONCARD', 'RATIONCARDCOREETION', 'RATIONCARDCORRECTION', 'RC', 'SMARTPDS'], true)) {
+        if (
+            in_array($code, ['EPDS', 'RATION', 'RATION_CARD', 'RATIONCARD', 'RATIONCARDCOREETION', 'RATIONCARDCORRECTION', 'RC', 'SMARTPDS'], true)
+            || ($code !== '' && str_contains($code, 'RATION'))
+        ) {
             return true;
         }
 

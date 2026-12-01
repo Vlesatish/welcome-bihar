@@ -1,25 +1,19 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<!-- Page Header with Navigation Tabs -->
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <h1 class="h3 fw-bold mb-0">
-                <i class="bi bi-toggle-on text-success me-2"></i>Service Availability
-            </h1>
-            <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace px-2 py-1">srv_block_app</span>
-        </div>
-        <p class="text-muted small mb-0">Control block-level public service availability for application submission</p>
-    </div>
+<!-- Page Header -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-toggle-on text-success me-2"></i>Service Availability
+    </h1>
     <div class="d-flex gap-2 flex-wrap">
         <a href="/admin/locations" class="btn btn-outline-secondary fw-semibold btn-sm">
-            <i class="bi bi-geo-alt me-1"></i> Districts & Blocks Master
+            <i class="bi bi-geo-alt me-1"></i>Locations
         </a>
         <a href="/admin/block-rates" class="btn btn-outline-warning fw-semibold btn-sm text-dark">
-            <i class="bi bi-currency-rupee me-1"></i> Block Rates
+            <i class="bi bi-currency-rupee me-1"></i>Rates
         </a>
-        <button type="button" class="btn btn-primary fw-bold btn-sm shadow-xs" data-bs-toggle="modal" data-bs-target="#quickActivateModal">
-            <i class="bi bi-lightning-charge-fill me-1"></i> Quick Activate Block
+        <button type="button" class="btn btn-primary fw-semibold btn-sm" data-bs-toggle="modal" data-bs-target="#quickActivateModal">
+            <i class="bi bi-lightning-charge me-1"></i>Activate Block
         </button>
     </div>
 </div>

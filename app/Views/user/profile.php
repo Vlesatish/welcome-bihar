@@ -38,14 +38,9 @@
 
                     <!-- Permanent Center / Shop Location -->
                     <div class="mb-4">
-                        <h6 class="fw-bold text-dark border-bottom pb-2 mb-2 d-flex align-items-center justify-content-between">
-                            <span><i class="bi bi-geo-alt me-1 text-primary"></i> Center Permanent Location</span>
-                            <span class="badge bg-info-subtle text-info-emphasis border small fw-normal" style="font-size: 0.72rem;">Shop & Kiosk Address</span>
+                        <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
+                            <i class="bi bi-geo-alt me-1 text-primary"></i>Shop Location
                         </h6>
-                        <div class="alert alert-light border small text-muted py-2 px-3 mb-3 rounded-2">
-                            <i class="bi bi-info-circle text-primary me-1"></i>
-                            Your permanent center location is used for shop identification and reports. You can submit applications for <strong>any active District and Block</strong> across Bihar.
-                        </div>
 
                         <div class="row g-3">
                             <div class="col-md-4">

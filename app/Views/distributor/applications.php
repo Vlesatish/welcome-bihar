@@ -1,23 +1,12 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<div class="row align-items-center mb-4 g-3">
-    <div class="col-md-6">
-        <h1 class="h3 fw-bold mb-1">
-            <i class="bi bi-folder2-open text-primary me-2"></i>Team Applications
-        </h1>
-        <p class="text-muted mb-0">Applications submitted by your assigned kiosk operators</p>
-    </div>
-    <div class="col-md-6 text-md-end">
-        <?php if ($reviewEnabled): ?>
-            <span class="badge bg-success-subtle text-success border border-success p-2">
-                <i class="bi bi-check-circle-fill me-1"></i> Distributor Review Enabled
-            </span>
-        <?php else: ?>
-            <span class="badge bg-secondary-subtle text-secondary border p-2">
-                <i class="bi bi-info-circle me-1"></i> Distributor Review Disabled by Admin
-            </span>
-        <?php endif; ?>
-    </div>
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0">
+        <i class="bi bi-folder2-open text-primary me-2"></i>Team Applications
+    </h1>
+    <span class="badge <?= $reviewEnabled ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?> px-2.5 py-1.5">
+        <?= $reviewEnabled ? 'Review On' : 'Review Off' ?>
+    </span>
 </div>
 
 <!-- Filters Card -->

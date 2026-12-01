@@ -3,18 +3,14 @@
 <!-- Modern Clean Styles for Passbook -->
 <style>
 .dash-glass-card {
-    border-radius: 16px;
-    padding: 1.15rem 1.35rem;
-    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
     position: relative;
     overflow: hidden;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
 }
 .card-glass-blue {
-    background: linear-gradient(135deg, rgba(239, 246, 255, 0.88) 0%, rgba(219, 234, 254, 0.6) 100%);
-    border: 1px solid rgba(191, 219, 254, 0.85);
-    box-shadow: 0 10px 24px -4px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
 }
 .stat-icon-glass {
     width: 40px;

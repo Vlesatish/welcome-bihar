@@ -2,15 +2,10 @@
 
 <!-- Page Header -->
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
-    <div>
-        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-credit-card-2-front text-primary"></i>
-            <span>Payment Settings</span>
-        </h1>
-        <div class="small text-muted" style="font-size: 0.74rem;">
-            Automatic UPI QR gateway, merchant credentials, and callback configuration
-        </div>
-    </div>
+    <h1 class="h4 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-gear text-primary"></i>
+        <span>Settings</span>
+    </h1>
 </div>
 
 <form method="POST" action="/admin/settings">

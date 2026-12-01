@@ -1535,9 +1535,13 @@ public function manualWalletAdjustment(): void
         $amount = (float)($_POST['amount'] ?? 0);
         $reason = trim((string)($_POST['reason'] ?? ''));
 
+        $redirectBack = (trim((string)($_POST['redirect'] ?? '')) === 'users')
+            ? '/admin/users'
+            : ('/admin/users/detail?id=' . $userId);
+
         if ($userId <= 0 || !in_array($direction, ['CREDIT', 'DEBIT'], true) || $amount <= 0 || empty($reason)) {
-            $_SESSION['flash_error'] = 'Valid user, direction (CREDIT/DEBIT), positive amount, and mandatory adjustment reason are required.';
-            header('Location: /admin/users' . ($userId > 0 ? '/detail?id=' . $userId : ''));
+            $_SESSION['flash_error'] = 'Valid user, direction, amount, and remark are required.';
+            header('Location: ' . ($userId > 0 ? $redirectBack : '/admin/users'));
             exit;
         }
 
@@ -1585,7 +1589,7 @@ public function manualWalletAdjustment(): void
             $_SESSION['flash_error'] = $e->getMessage();
         }
 
-        header('Location: /admin/users/detail?id=' . $userId);
+        header('Location: ' . $redirectBack);
         exit;
     }
 
@@ -1756,10 +1760,18 @@ public function userDetail(): void
         $db = Database::getConnection();
 
         $stmt = $db->prepare("
-            SELECT u.*, p.name as distributor_name, w.balance, w.total_credited, w.total_debited
+            SELECT u.*,
+                   p.name as distributor_name,
+                   w.balance, w.total_credited, w.total_debited,
+                   pd.name as profile_district_name,
+                   pd.name_hi as profile_district_name_hi,
+                   pb.name as profile_block_name,
+                   pb.name_hi as profile_block_name_hi
             FROM users u
             LEFT JOIN users p ON u.parent_distributor_id = p.id
             LEFT JOIN wallets w ON u.id = w.user_id
+            LEFT JOIN districts pd ON u.profile_district_id = pd.id
+            LEFT JOIN blocks pb ON u.profile_block_id = pb.id
             WHERE u.id = ?
         ");
         $stmt->execute([$userId]);
@@ -1836,11 +1848,50 @@ public function userDetail(): void
         }
 
         // Recent user transactions
-        $passbook = WalletService::getPassbook($userId, 10, 0);
+        $passbook = WalletService::getPassbook($userId, 15, 0);
 
-        // District list for adding permission / operator block
-        $districts = $db->query("SELECT id, name, name_hi FROM districts WHERE is_active = 1 ORDER BY name ASC")->fetchAll();
-        $distributors = $db->query("SELECT id, name FROM users WHERE role = 'DISTRIBUTOR' AND status = 'ACTIVE' ORDER BY name ASC")->fetchAll();
+        // User's submitted application stats & recent applications
+        $appStatsStmt = $db->prepare("
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN status IN ('IN_PROCESS', 'UNDER_REVIEW') THEN 1 ELSE 0 END) AS processing,
+                SUM(CASE WHEN status IN ('APPROVED', 'COMPLETED') THEN 1 ELSE 0 END) AS approved,
+                SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) AS rejected
+            FROM applications
+            WHERE user_id = ?
+        ");
+        $appStatsStmt->execute([$userId]);
+        $appStats = $appStatsStmt->fetch(PDO::FETCH_ASSOC) ?: [
+            'total' => 0, 'pending' => 0, 'processing' => 0, 'approved' => 0, 'rejected' => 0
+        ];
+
+        $recentAppsStmt = $db->prepare("
+            SELECT a.id, a.app_ref, a.application_code, a.applicant_name, a.applicant_mobile,
+                   a.applicant_identifier, a.fee_debited, a.status, a.created_at,
+                   d.name AS district_name, b.name AS block_name
+            FROM applications a
+            LEFT JOIN districts d ON a.district_id = d.id
+            LEFT JOIN blocks b ON a.block_id = b.id
+            WHERE a.user_id = ?
+            ORDER BY a.id DESC
+            LIMIT 15
+        ");
+        $recentAppsStmt->execute([$userId]);
+        $recentApplications = $recentAppsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // District & grouped blocks list for Edit Location modal and Operator Block assignment
+        $districts = $db->query("SELECT id, name, name_hi FROM districts WHERE is_active = 1 ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $allBlocksGrouped = [];
+        $blocksRows = $db->query("SELECT id, name, name_hi, district_id FROM blocks WHERE is_active = 1 ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($blocksRows as $br) {
+            $allBlocksGrouped[$br['district_id']][] = [
+                'id' => (int)$br['id'],
+                'name' => $br['name'],
+                'name_hi' => $br['name_hi'] ?? ''
+            ];
+        }
+        $distributors = $db->query("SELECT id, name FROM users WHERE role = 'DISTRIBUTOR' AND status = 'ACTIVE' ORDER BY name ASC")->fetchAll(PDO::FETCH_ASSOC);
 
         require dirname(__DIR__) . '/Views/admin/user_detail.php';
     }

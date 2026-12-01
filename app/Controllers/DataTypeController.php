@@ -826,6 +826,193 @@ class DataTypeController
         }
     }
 
+    /**
+     * Safely rename an Application Code and/or its Display Name atomically across all tables.
+     */
+    public function renameAppCode(): void
+    {
+        if (!AuthService::isAdmin()) {
+            $_SESSION['flash_error'] = 'Admin access required.';
+            header('Location: /login');
+            exit;
+        }
+
+        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $_SESSION['flash_error'] = 'Invalid CSRF token.';
+            header('Location: /admin/block-rates');
+            exit;
+        }
+
+        $dataTypeId = (int)($_POST['data_type_id'] ?? 4);
+        $oldCode = strtoupper(preg_replace('/[^A-Za-z0-9_]/', '', trim((string)($_POST['old_code'] ?? ''))));
+        $newCode = strtoupper(preg_replace('/[^A-Za-z0-9_]/', '', trim((string)($_POST['new_code'] ?? ''))));
+        $newLabelEn = trim((string)($_POST['new_label_en'] ?? ''));
+        $newLabelHi = trim((string)($_POST['new_label_hi'] ?? '')) ?: $newLabelEn;
+
+        if ($oldCode === '') {
+            $_SESSION['flash_error'] = 'Select an existing application code.';
+            header("Location: /admin/block-rates?id={$dataTypeId}");
+            exit;
+        }
+
+        if ($newCode === '') {
+            $newCode = $oldCode;
+        }
+
+        if (strlen($newCode) < 2 || strlen($newCode) > 40) {
+            $_SESSION['flash_error'] = 'New code must be 2–40 characters (A-Z, 0-9, _).';
+            header("Location: /admin/block-rates?id={$dataTypeId}");
+            exit;
+        }
+
+        $isCodeChanging = ($newCode !== $oldCode);
+        if (!$isCodeChanging && $newLabelEn === '') {
+            $_SESSION['flash_error'] = 'Provide a new code or display name.';
+            header("Location: /admin/block-rates?id={$dataTypeId}");
+            exit;
+        }
+
+        $db = Database::getConnection();
+
+        try {
+            $db->beginTransaction();
+
+            // Prevent accidental collision with an already-existing different code
+            if ($isCodeChanging) {
+                $collisionTables = [
+                    'service_rate_rules',
+                    'operator_application_code_assignments',
+                    'application_code_fields',
+                    'applications',
+                ];
+                foreach ($collisionTables as $tbl) {
+                    $chk = $db->prepare("SELECT COUNT(*) FROM `{$tbl}` WHERE application_code = ?");
+                    $chk->execute([$newCode]);
+                    if ((int)$chk->fetchColumn() > 0) {
+                        throw new Exception("Code '{$newCode}' already exists in {$tbl}. Choose a different code.");
+                    }
+                }
+            }
+
+            // 1. Update data_type_fields.options_json (value, label_en, label_hi)
+            $oldLabel = '';
+            $dtfStmt = $db->prepare("SELECT id, options_json FROM data_type_fields WHERE field_name = 'application_code'");
+            $dtfStmt->execute();
+            foreach ($dtfStmt->fetchAll(PDO::FETCH_ASSOC) as $field) {
+                $opts = !empty($field['options_json']) ? json_decode($field['options_json'], true) : [];
+                if (!is_array($opts)) {
+                    $opts = [];
+                }
+
+                if ($isCodeChanging) {
+                    foreach ($opts as $op) {
+                        if (isset($op['value']) && strcasecmp((string)$op['value'], $newCode) === 0) {
+                            throw new Exception("Code '{$newCode}' already exists in form options.");
+                        }
+                    }
+                }
+
+                $found = false;
+                foreach ($opts as &$op) {
+                    if (isset($op['value']) && strcasecmp((string)$op['value'], $oldCode) === 0) {
+                        $oldLabel = (string)($op['label_en'] ?? '');
+                        $op['value'] = $newCode;
+                        if ($newLabelEn !== '') {
+                            $op['label_en'] = $newLabelEn;
+                            $op['label_hi'] = $newLabelHi;
+                        }
+                        $found = true;
+                        break;
+                    }
+                }
+                unset($op);
+
+                if (!$found) {
+                    $opts[] = [
+                        'value' => $newCode,
+                        'label_en' => $newLabelEn !== '' ? $newLabelEn : $newCode,
+                        'label_hi' => $newLabelHi !== '' ? $newLabelHi : $newCode,
+                    ];
+                }
+
+                $updDtf = $db->prepare("UPDATE data_type_fields SET options_json = ? WHERE id = ?");
+                $updDtf->execute([json_encode($opts, JSON_UNESCAPED_UNICODE), $field['id']]);
+            }
+
+            $updatedCounts = [];
+
+            // 2. Update all relational tables atomically when code changes
+            if ($isCodeChanging) {
+                $tablesToUpdate = [
+                    'service_rate_rules',
+                    'operator_application_code_assignments',
+                    'application_code_fields',
+                    'applications',
+                    'application_assignment_history',
+                    'rtps_certificate_queue',
+                ];
+
+                foreach ($tablesToUpdate as $tbl) {
+                    try {
+                        $uStmt = $db->prepare("UPDATE `{$tbl}` SET application_code = ? WHERE application_code = ?");
+                        $uStmt->execute([$newCode, $oldCode]);
+                        $updatedCounts[$tbl] = $uStmt->rowCount();
+                    } catch (\Throwable $tblErr) {
+                        // Re-throw for core tables, skip only if an optional table doesn't exist
+                        if (!str_contains($tblErr->getMessage(), "doesn't exist")) {
+                            throw $tblErr;
+                        }
+                    }
+                }
+
+                // Also update application_field_values linked to application_code field (if any)
+                try {
+                    $afvStmt = $db->prepare("
+                        UPDATE application_field_values afv
+                        INNER JOIN data_type_fields dtf ON afv.field_id = dtf.id
+                        SET afv.field_value = ?
+                        WHERE dtf.field_name = 'application_code' AND afv.field_value = ?
+                    ");
+                    $afvStmt->execute([$newCode, $oldCode]);
+                    $updatedCounts['application_field_values'] = $afvStmt->rowCount();
+                } catch (\Throwable $ignore) {}
+            }
+
+            // 3. Update rule_label in service_rate_rules so display label stays in sync
+            if ($newLabelEn !== '') {
+                $lblStmt = $db->prepare("UPDATE service_rate_rules SET rule_label = ? WHERE application_code = ?");
+                $lblStmt->execute([$newLabelEn, $newCode]);
+                $updatedCounts['rule_labels'] = $lblStmt->rowCount();
+            } elseif ($isCodeChanging) {
+                $lblStmt = $db->prepare("UPDATE service_rate_rules SET rule_label = REPLACE(rule_label, ?, ?) WHERE application_code = ? AND rule_label LIKE ?");
+                $lblStmt->execute([$oldCode, $newCode, $newCode, '%' . $oldCode . '%']);
+            }
+
+            AuditService::log('APP_CODE_RENAMED', 'service_rate_rules', $dataTypeId, [
+                'old_code' => $oldCode,
+                'new_code' => $newCode,
+                'old_label' => $oldLabel,
+                'new_label_en' => $newLabelEn,
+                'updated' => $updatedCounts,
+            ]);
+
+            $db->commit();
+
+            $msg = $isCodeChanging
+                ? "Renamed '{$oldCode}' → '{$newCode}' safely across all records."
+                : "Display name for '{$oldCode}' updated to '{$newLabelEn}'.";
+            $_SESSION['flash_success'] = $msg;
+        } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $_SESSION['flash_error'] = 'Rename failed: ' . $e->getMessage();
+        }
+
+        header("Location: /admin/block-rates?id={$dataTypeId}");
+        exit;
+    }
+
     public function saveRateRule(): void
     {
         if (!AuthService::isAdmin()) {

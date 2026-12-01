@@ -47,6 +47,40 @@ require __DIR__ . '/../layouts/header.php';
     .wb-pan-processor-wrap.is-fullscreen .scc-app {
         min-height: 100vh;
     }
+    /* All-pages vertical scroll PDF viewer */
+    .wb-pan-processor-wrap .scc-canvas-stage.scc-all-pages-scroll {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 18px !important;
+        padding: 16px !important;
+        overflow-y: auto !important;
+        overflow-x: auto !important;
+        max-height: calc(100vh - 115px) !important;
+        background: #cbd5e1 !important;
+    }
+    .wb-pan-processor-wrap.is-fullscreen .scc-canvas-stage.scc-all-pages-scroll {
+        max-height: calc(100vh - 28px) !important;
+    }
+    .wb-pan-processor-wrap .scc-scroll-page {
+        background: #ffffff;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+        border-radius: 4px;
+    }
+    .wb-pan-processor-wrap .scc-page-corner-badge {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 40;
+        background: rgba(15, 23, 42, 0.78);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 999px;
+        pointer-events: none;
+    }
 </style>
 
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">

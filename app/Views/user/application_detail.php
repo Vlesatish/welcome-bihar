@@ -1,25 +1,20 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
 <!-- Top Action Header -->
-<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-    <div>
-        <a href="/applications" class="btn btn-sm btn-outline-secondary mb-2">
-            <i class="bi bi-arrow-left me-1"></i> Back to Applications List
+<div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="/applications" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back
         </a>
-        <h1 class="h3 fw-bold mb-1">
-            <?= e(__('app_reference')) ?>: <span class="text-primary font-monospace"><?= e($app['app_ref']) ?></span>
-        </h1>
-        <div class="text-muted small">
-            Submitted on <?= date('d M Y, h:i A', strtotime($app['created_at'])) ?> &bull; Service: <strong><?= e($app['dt_name_en']) ?></strong>
-        </div>
+        <h1 class="h4 fw-bold mb-0 font-monospace text-primary"><?= e($app['app_ref']) ?></h1>
+        <span class="text-muted small"><?= e($app['dt_name_en']) ?> &middot; <?= date('d M Y', strtotime($app['created_at'])) ?></span>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="badge-status badge-<?= strtolower($app['status']) ?> fs-6 py-2 px-3">
-            <i class="bi bi-circle-fill fs-7 me-1"></i>
+        <span class="badge-status badge-<?= strtolower($app['status']) ?> py-1 px-2.5">
             <?= e(__('status_' . strtolower($app['status']))) ?>
         </span>
-        <?= render_status_stepper_dots($app, true, 'fs-6 ms-1') ?>
-        <button class="btn btn-outline-dark btn-sm btn-copy-clipboard" data-copy="<?= e($app['app_ref']) ?>" title="Copy Reference">
+        <?= render_status_stepper_dots($app, true, 'ms-1') ?>
+        <button class="btn btn-outline-dark btn-sm btn-copy-clipboard" data-copy="<?= e($app['app_ref']) ?>" title="Copy">
             <i class="bi bi-copy"></i>
         </button>
     </div>
@@ -29,37 +24,26 @@
 <?= render_status_stepper_bar($app) ?>
 
 <?php if (\App\Services\SmartPdsService::isRationCardApplication((string)($app['applicant_identifier'] ?? ''), (string)($app['application_code'] ?? ''))): ?>
-    <div id="appDetailSmartPdsContainer" class="mb-4"></div>
+    <div id="appDetailSmartPdsContainer" class="mb-3"></div>
 <?php endif; ?>
 
 <!-- Completed / Result File Banner for User -->
 <?php if (in_array($app['status'], ['COMPLETED', 'APPROVED'], true) || !empty($app['result_file'])): ?>
-    <div class="alert alert-success p-3 mb-4 rounded-3 shadow-sm border-success">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <div class="p-3 bg-success text-white rounded-circle">
-                    <i class="bi bi-check2-circle fs-3"></i>
-                </div>
-                <div>
-                    <h5 class="fw-bold mb-1 text-success">Application Approved Successfully!</h5>
-                    <div class="text-dark small">
-                        <?= !empty($app['result_file']) ? 'The requested service certificate / acknowledgement slip has been generated and approved.' : 'Your application has been approved by administration.' ?>
-                    </div>
-                    <?php if (!empty($app['admin_remarks'])): ?>
-                        <div class="small mt-1 text-secondary">
-                            <strong>Official Remarks:</strong> <?= e($app['admin_remarks']) ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
+    <div class="alert alert-success py-2.5 px-3 mb-3 border-success d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-check-circle-fill text-success fs-5"></i>
+            <div>
+                <strong class="text-success">Approved</strong>
+                <?php if (!empty($app['admin_remarks'])): ?>
+                    <span class="small text-dark ms-2"><?= e($app['admin_remarks']) ?></span>
+                <?php endif; ?>
             </div>
-            <?php if (!empty($app['result_file'])): ?>
-                <div>
-                    <a href="<?= e($app['result_file']) ?>" target="_blank" download class="btn btn-success fw-bold shadow-sm px-4 py-2">
-                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download Certificate
-                    </a>
-                </div>
-            <?php endif; ?>
         </div>
+        <?php if (!empty($app['result_file'])): ?>
+            <a href="<?= e($app['result_file']) ?>" target="_blank" download class="btn btn-sm btn-success fw-semibold px-3">
+                <i class="bi bi-download me-1"></i>Download PDF
+            </a>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

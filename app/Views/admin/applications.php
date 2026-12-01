@@ -118,9 +118,6 @@
         </div>
 
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button type="button" class="btn btn-sm btn-warning text-dark rounded-pill px-3 py-1 fw-bold shadow-sm d-flex align-items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#modalSmartPdsQuickTrack" title="Track Bihar Ration Card (RC2026) directly from br.smartpds.nic.in">
-                <i class="bi bi-card-checklist"></i> <span>Track Ration Card (RC2026)</span>
-            </button>
             <?php if (\App\Services\AuthService::isAdmin()): ?>
                 <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold shadow-sm d-flex align-items-center gap-1.5" id="btnAdminTriggerAutoCheck" onclick="runAdminBatchRtpsCheck(this)" title="Bihar RTPS / SmartPDS portal se sabhi pending applications check karein">
                     <i class="bi bi-magic"></i> <span>Auto Check &amp; Attach (RTPS)</span>
@@ -460,82 +457,74 @@
                                                 );
                                             ?>
 
-                                            <?php if ($status === 'PENDING'): ?>
-                                                <?php if ($isSmartPdsRow): ?>
-                                                    <button type="button" class="btn btn-xs btn-warning text-dark fw-bold rounded-2 px-2 py-1 shadow-2xs text-nowrap" onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/admin/applications/smartpds-track')" title="SmartPDS br.smartpds.nic.in se Live Ration Card Status Check karein">
-                                                        <i class="bi bi-search me-0.5"></i> RC Status
+                                            <?php if ($isSmartPdsRow): ?>
+                                                <?php if (!$isOperator): ?>
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary fw-semibold rounded-2 px-1.5 py-1" onclick="openReassignModal(<?= (int)$app['id'] ?>, <?= (int)($app['district_id'] ?? 0) ?>, <?= (int)($app['block_id'] ?? 0) ?>, '<?= e(addslashes($app['applicant_identifier'] ?: $app['app_ref'])) ?>', <?= (int)($app['assigned_operator_id'] ?? 0) ?>)" title="Reassign Staff Operator">
+                                                        <i class="bi bi-person-gear"></i> Reassign
                                                     </button>
                                                 <?php endif; ?>
-                                                <button type="button" class="btn btn-xs btn-primary fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'IN_PROCESS', this)" title="Start Process">
-                                                    <i class="bi bi-lightning-charge-fill me-0.5"></i> Process
-                                                </button>
-                                                <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'APPROVED', this)" title="Approve Application">
-                                                    <i class="bi bi-check-circle-fill me-0.5"></i> Approve
-                                                </button>
-                                                <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $app['id'] ?>)" title="Reject Application">
-                                                    <i class="bi bi-x-circle"></i>
-                                                </button>
 
-                                            <?php elseif ($status === 'IN_PROCESS' || $status === 'UNDER_REVIEW'): ?>
-                                                <?php if ($isSmartPdsRow): ?>
-                                                    <button type="button" class="btn btn-xs btn-warning text-dark fw-bold rounded-2 px-2 py-1 shadow-2xs text-nowrap" onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/admin/applications/smartpds-track')" title="SmartPDS br.smartpds.nic.in se Live Ration Card Status Check &amp; Sync karein">
-                                                        <i class="bi bi-arrow-repeat me-1"></i> Live RC Status
+                                                <!-- Chat Trigger -->
+                                                <a href="/applications/view?id=<?= $app['id'] ?>#chat" class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none" title="Open Chat">
+                                                    <i class="bi bi-chat-dots"></i>
+                                                </a>
+                                            <?php else: ?>
+                                                <?php if ($status === 'PENDING'): ?>
+                                                    <button type="button" class="btn btn-xs btn-primary fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'IN_PROCESS', this)" title="Start Process">
+                                                        <i class="bi bi-lightning-charge-fill me-0.5"></i> Process
                                                     </button>
-                                                <?php else: ?>
+                                                    <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'APPROVED', this)" title="Approve Application">
+                                                        <i class="bi bi-check-circle-fill me-0.5"></i> Approve
+                                                    </button>
+                                                    <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $app['id'] ?>)" title="Reject Application">
+                                                        <i class="bi bi-x-circle"></i>
+                                                    </button>
+
+                                                <?php elseif ($status === 'IN_PROCESS' || $status === 'UNDER_REVIEW'): ?>
                                                     <button type="button" class="btn btn-xs btn-primary fw-bold rounded-2 px-2 py-1 shadow-2xs text-nowrap" onclick="autoFetchAndAttachRtps(<?= $app['id'] ?>, this)" title="Bihar RTPS Portal se 1-Click Download & Attach PDF">
                                                         <i class="bi bi-cloud-arrow-down-fill me-1"></i> Auto Attach
                                                     </button>
-                                                <?php endif; ?>
-                                                <button type="button" class="btn btn-xs btn-outline-primary fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadApproveModal(<?= $app['id'] ?>)" title="Upload Certificate Manually">
-                                                    <i class="bi bi-cloud-arrow-up"></i>
-                                                </button>
+                                                    <button type="button" class="btn btn-xs btn-outline-primary fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadApproveModal(<?= $app['id'] ?>)" title="Upload Certificate Manually">
+                                                        <i class="bi bi-cloud-arrow-up"></i>
+                                                    </button>
 
-                                                <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'APPROVED', this)" title="Direct Approve Application">
-                                                    <i class="bi bi-check-circle-fill me-0.5"></i> Approve
-                                                </button>
-                                                <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $app['id'] ?>)" title="Reject Application">
-                                                    <i class="bi bi-x-circle"></i>
-                                                </button>
+                                                    <button type="button" class="btn btn-xs btn-success fw-bold rounded-2 px-2 py-1 shadow-2xs" onclick="quickUpdateStatus(<?= $app['id'] ?>, 'APPROVED', this)" title="Direct Approve Application">
+                                                        <i class="bi bi-check-circle-fill me-0.5"></i> Approve
+                                                    </button>
+                                                    <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-1.5 py-1" onclick="openRejectModal(<?= $app['id'] ?>)" title="Reject Application">
+                                                        <i class="bi bi-x-circle"></i>
+                                                    </button>
 
-                                            <?php elseif ($status === 'APPROVED' || $status === 'COMPLETED'): ?>
-                                                <?php if ($isSmartPdsRow): ?>
-                                                    <button type="button" class="btn btn-xs btn-outline-primary fw-bold rounded-2 px-2 py-1 text-nowrap" onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/admin/applications/smartpds-track')" title="Refresh Live SmartPDS Timeline">
-                                                        <i class="bi bi-arrow-repeat me-0.5"></i> RC Timeline
+                                                <?php elseif ($status === 'APPROVED' || $status === 'COMPLETED'): ?>
+                                                    <?php if (!empty($app['result_file'])): ?>
+                                                        <button type="button" class="btn btn-xs btn-outline-success fw-bold rounded-2 px-2 py-1" onclick="openResultLightbox('<?= e($app['result_file']) ?>')" title="View Output File">
+                                                            <i class="bi bi-file-earmark-check me-0.5"></i> Result
+                                                        </button>
+                                                    <?php endif; ?>
+                                                    <button type="button" class="btn btn-xs btn-light border fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadApproveModal(<?= $app['id'] ?>)" title="Upload or Replace Certificate">
+                                                        <i class="bi bi-cloud-arrow-up text-primary"></i>
+                                                    </button>
+
+                                                <?php elseif ($status === 'REJECTED'): ?>
+                                                    <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="openDetailsModal(<?= $app['id'] ?>)" title="<?= e('Official portal rejection remarks: ' . ($prog['rejection_reason'] ?: 'Rejected')) ?>">
+                                                        Reason
                                                     </button>
                                                 <?php endif; ?>
-                                                <?php if (!empty($app['result_file'])): ?>
-                                                    <button type="button" class="btn btn-xs btn-outline-success fw-bold rounded-2 px-2 py-1" onclick="openResultLightbox('<?= e($app['result_file']) ?>')" title="View Output File">
-                                                        <i class="bi bi-file-earmark-check me-0.5"></i> Result
-                                                    </button>
-                                                <?php endif; ?>
-                                                <button type="button" class="btn btn-xs btn-light border fw-semibold rounded-2 px-1.5 py-1" onclick="openUploadApproveModal(<?= $app['id'] ?>)" title="Upload or Replace Certificate">
-                                                    <i class="bi bi-cloud-arrow-up text-primary"></i>
-                                                </button>
 
-                                            <?php elseif ($status === 'REJECTED'): ?>
-                                                <?php if ($isSmartPdsRow): ?>
-                                                    <button type="button" class="btn btn-xs btn-outline-primary fw-bold rounded-2 px-2 py-1 text-nowrap" onclick="checkSmartPdsStatus(<?= $app['id'] ?>, this, '/admin/applications/smartpds-track')" title="Refresh Live SmartPDS Timeline">
-                                                        <i class="bi bi-arrow-repeat me-0.5"></i> RC Timeline
+                                                <button type="button" class="btn btn-xs btn-outline-warning fw-semibold rounded-2 px-2.5 py-1 text-decoration-none" style="font-size: 0.72rem; color: #b45309; border-color: #fde68a; background: #fffdf7;" onclick="openDetailsModal(<?= $app['id'] ?>)" title="More Details">
+                                                    Details
+                                                </button>
+                                                <?php if (!$isOperator): ?>
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary fw-semibold rounded-2 px-1.5 py-1" onclick="openReassignModal(<?= (int)$app['id'] ?>, <?= (int)($app['district_id'] ?? 0) ?>, <?= (int)($app['block_id'] ?? 0) ?>, '<?= e(addslashes($app['applicant_identifier'] ?: $app['app_ref'])) ?>', <?= (int)($app['assigned_operator_id'] ?? 0) ?>)" title="Reassign Staff Operator">
+                                                        <i class="bi bi-person-gear"></i> Reassign
                                                     </button>
                                                 <?php endif; ?>
-                                                <button type="button" class="btn btn-xs btn-outline-danger fw-semibold rounded-2 px-2 py-1" onclick="openDetailsModal(<?= $app['id'] ?>)" title="<?= e('Official portal rejection remarks: ' . ($prog['rejection_reason'] ?: 'Rejected')) ?>">
-                                                    Reason
-                                                </button>
+
+                                                <!-- Chat Trigger -->
+                                                <a href="/applications/view?id=<?= $app['id'] ?>#chat" class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none" title="Open Chat">
+                                                    <i class="bi bi-chat-dots"></i>
+                                                </a>
                                             <?php endif; ?>
-
-                                            <button type="button" class="btn btn-xs btn-outline-warning fw-semibold rounded-2 px-2.5 py-1 text-decoration-none" style="font-size: 0.72rem; color: #b45309; border-color: #fde68a; background: #fffdf7;" onclick="openDetailsModal(<?= $app['id'] ?>)" title="More Details">
-                                                Details
-                                            </button>
-                                            <?php if (!$isOperator): ?>
-                                                <button type="button" class="btn btn-xs btn-outline-secondary fw-semibold rounded-2 px-1.5 py-1" onclick="openReassignModal(<?= (int)$app['id'] ?>, <?= (int)($app['district_id'] ?? 0) ?>, <?= (int)($app['block_id'] ?? 0) ?>, '<?= e(addslashes($app['applicant_identifier'] ?: $app['app_ref'])) ?>', <?= (int)($app['assigned_operator_id'] ?? 0) ?>)" title="Reassign Staff Operator">
-                                                    <i class="bi bi-person-gear"></i> Reassign
-                                                </button>
-                                            <?php endif; ?>
-
-                                            <!-- Chat Trigger -->
-                                            <a href="/applications/view?id=<?= $app['id'] ?>#chat" class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none" title="Open Chat">
-                                                <i class="bi bi-chat-dots"></i>
-                                            </a>
                                         </div>
                                     </td>
                                 </tr>

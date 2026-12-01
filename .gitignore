@@ -5,6 +5,7 @@
 
 # Temporary, Backup and Log files
 storage/logs/*.log
+storage/logs/.schema_version
 storage/uploads/*
 storage/backups/*
 storage/locks/*
