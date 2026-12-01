@@ -654,24 +654,39 @@ class ApplicationController
             $canReview = true;
         } elseif ($role === 'DISTRIBUTOR') {
             $revSet = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'distributor_review_required'")->fetchColumn();
-            $canReview = ((int)($revSet ?: 1) === 1);
+            $canReview = ($revSet === false ? 1 : (int)$revSet) === 1;
         }
 
         require dirname(__DIR__) . '/Views/user/application_detail.php';
     }
 
+    private function sanitizeSafeAssetUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        if (str_starts_with($url, '/uploads/') && !str_contains($url, '..') && !str_contains($url, '\\')) {
+            return $url;
+        }
+        $scheme = strtolower((string)(parse_url($url, PHP_URL_SCHEME) ?? ''));
+        if ($scheme === 'https' && filter_var($url, FILTER_VALIDATE_URL)) {
+            return $url;
+        }
+        return '';
+    }
+
     public function updateStatus(): void
     {
-        $redirect = !empty($_POST['redirect_to']) ? (string)$_POST['redirect_to'] : ('/applications/view?id=' . $appId);
-
         if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $_SESSION['flash_error'] = 'Invalid CSRF token.';
-            header('Location: ' . (!empty($_POST['redirect_to']) ? (string)$_POST['redirect_to'] : '/applications'));
+            $fallbackRedirect = AuthController::sanitizeSameSiteRedirect((string)($_POST['redirect_to'] ?? ''), '/applications');
+            header('Location: ' . $fallbackRedirect);
             exit;
         }
 
         $appId = (int)($_POST['application_id'] ?? 0);
-        $redirect = !empty($_POST['redirect_to']) ? (string)$_POST['redirect_to'] : ('/applications/view?id=' . $appId);
+        $redirect = AuthController::sanitizeSameSiteRedirect((string)($_POST['redirect_to'] ?? ''), '/applications/view?id=' . $appId);
         $newStatus = trim($_POST['status'] ?? '');
         $remarks = trim($_POST['remarks'] ?? '');
         $adminRemarks = trim($_POST['admin_remarks'] ?? '');
@@ -751,22 +766,11 @@ class ApplicationController
                 exit;
             }
 
-            $resDir = dirname(dirname(__DIR__)) . '/public/uploads/results';
-            $safeResDir = 'C:/Users/satis/welcome_bihar_uploads/results';
-            if (!is_dir($safeResDir)) @mkdir($safeResDir, 0777, true);
+            $resDir = dirname(dirname(__DIR__)) . '/storage/uploads/results';
             if (!is_dir($resDir)) @mkdir($resDir, 0755, true);
 
             $safeFileName = 'res_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-            $saved = false;
-            if (@copy($file['tmp_name'], $safeResDir . '/' . $safeFileName)) {
-                $saved = true;
-            }
             if (@move_uploaded_file($file['tmp_name'], $resDir . '/' . $safeFileName)) {
-                $saved = true;
-            } elseif ($saved) {
-                @copy($safeResDir . '/' . $safeFileName, $resDir . '/' . $safeFileName);
-            }
-            if ($saved) {
                 $resultFilePath = '/uploads/results/' . $safeFileName;
             }
         }
@@ -776,32 +780,32 @@ class ApplicationController
             $base64 = trim($_POST['result_file_base64']);
             if (preg_match('/^data:image\/(png|jpeg|jpg);base64,(.+)$/', $base64, $matches)) {
                 $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
-                $data = base64_decode($matches[2]);
+                $data = base64_decode($matches[2], true);
                 if ($data !== false && strlen($data) <= 10 * 1024 * 1024) {
-                    $resDir = dirname(dirname(__DIR__)) . '/public/uploads/results';
-                    $safeResDir = 'C:/Users/satis/welcome_bihar_uploads/results';
-                    if (!is_dir($safeResDir)) @mkdir($safeResDir, 0777, true);
-                    if (!is_dir($resDir)) @mkdir($resDir, 0755, true);
-                    $safeFileName = 'res_paste_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-                    $saved = false;
-                    if (@file_put_contents($safeResDir . '/' . $safeFileName, $data) !== false) {
-                        $saved = true;
+                    $mimeOk = true;
+                    if (function_exists('finfo_open')) {
+                        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                        $det = $finfo ? strtolower((string)finfo_buffer($finfo, $data)) : '';
+                        if ($finfo) finfo_close($finfo);
+                        $mimeOk = in_array($det, ['image/jpeg', 'image/png'], true);
                     }
-                    if (@file_put_contents($resDir . '/' . $safeFileName, $data) !== false) {
-                        $saved = true;
-                    }
-                    if ($saved) {
-                        $resultFilePath = '/uploads/results/' . $safeFileName;
+                    if ($mimeOk) {
+                        $resDir = dirname(dirname(__DIR__)) . '/storage/uploads/results';
+                        if (!is_dir($resDir)) @mkdir($resDir, 0755, true);
+                        $safeFileName = 'res_paste_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+                        if (@file_put_contents($resDir . '/' . $safeFileName, $data) !== false) {
+                            $resultFilePath = '/uploads/results/' . $safeFileName;
+                        }
                     }
                 }
             }
         }
 
-        // Handle Direct URL input if provided
+        // Handle Direct URL input if provided (block javascript: / data: URIs)
         if (empty($resultFilePath) && !empty($_POST['result_file_url'])) {
-            $directUrl = trim((string)$_POST['result_file_url']);
-            if (str_starts_with($directUrl, '/uploads/') || filter_var($directUrl, FILTER_VALIDATE_URL)) {
-                $resultFilePath = $directUrl;
+            $safeDirectUrl = $this->sanitizeSafeAssetUrl((string)$_POST['result_file_url']);
+            if ($safeDirectUrl !== '') {
+                $resultFilePath = $safeDirectUrl;
             }
         }
 
@@ -923,6 +927,31 @@ class ApplicationController
         ";
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
+        $rawRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $headers = [
+            'App Ref', 'Service', 'District', 'Block',
+            'Applicant Name', 'Mobile', 'Application Number',
+            'Fee Debited (INR)', 'Commission (INR)', 'Status',
+            'Submitted By', 'Rejection Reason', 'Created At'
+        ];
+        $rows = [];
+        foreach ($rawRows as $r) {
+            $rows[] = [
+                $r['app_ref'] ?? '',
+                $r['data_type'] ?? '',
+                $r['district'] ?? '',
+                $r['block'] ?? '',
+                $r['applicant_name'] ?? '',
+                $r['applicant_mobile'] ?? '',
+                $r['applicant_identifier'] ?? '',
+                $r['fee_debited'] ?? '0.00',
+                $r['commission_credited'] ?? '0.00',
+                $r['status'] ?? '',
+                $r['operator_name'] ?? '',
+                $r['rejection_reason'] ?? '',
+                $r['created_at'] ?? ''
+            ];
+        }
         CsvService::streamCsv('welcome_bihar_applications_' . date('Ymd_His') . '.csv', $headers, $rows);
     }
 
@@ -1468,6 +1497,12 @@ public function apiGetRequests(): void
         $rawInput = file_get_contents('php://input');
         $jsonData = json_decode($rawInput, true);
 
+        if (!AuthService::validateRequestCsrf(is_array($jsonData) ? $jsonData : null)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Invalid or missing CSRF token. Please refresh the page and try again.']);
+            exit;
+        }
+
         // If batch payload submitted to /api/requests, dispatch to apiSubmitBatch
         if (($jsonData && (!empty($jsonData['items']) || !empty($jsonData['batch']))) || !empty($_POST['items']) || !empty($_POST['batch'])) {
             $this->apiSubmitBatch();
@@ -1607,6 +1642,12 @@ public function apiGetRequests(): void
         $rawInput = file_get_contents('php://input');
         $jsonData = json_decode($rawInput, true) ?: [];
 
+        if (!AuthService::validateRequestCsrf($jsonData)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Invalid or missing CSRF token. Please refresh the page and try again.']);
+            exit;
+        }
+
         $items = $jsonData['items'] ?? $jsonData['batch'] ?? ($_POST['items'] ?? $_POST['batch'] ?? []);
         if (is_string($items)) {
             $items = json_decode($items, true) ?: [];
@@ -1685,11 +1726,17 @@ public function apiGetRequests(): void
         $rawInput = file_get_contents('php://input');
         $jsonData = json_decode($rawInput, true) ?: [];
 
+        if (!AuthService::validateRequestCsrf($jsonData)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Invalid or missing CSRF token. Please refresh the page and try again.']);
+            exit;
+        }
+
         $appId = (int)($_POST['application_id'] ?? $_POST['id'] ?? $jsonData['id'] ?? $jsonData['application_id'] ?? ($_GET['id'] ?? 0));
         $newStatus = trim((string)($_POST['status'] ?? $jsonData['status'] ?? ''));
         $adminRemarks = trim((string)($_POST['adminRemarks'] ?? $_POST['admin_remarks'] ?? $jsonData['adminRemarks'] ?? $jsonData['admin_remarks'] ?? ''));
         $rejectionReason = trim((string)($_POST['rejectionReason'] ?? $_POST['rejection_reason'] ?? $jsonData['rejectionReason'] ?? $jsonData['rejection_reason'] ?? ''));
-        $outputUrl = trim((string)($_POST['outputAttachmentUrl'] ?? $jsonData['outputAttachmentUrl'] ?? ''));
+        $outputUrl = $this->sanitizeSafeAssetUrl((string)($_POST['outputAttachmentUrl'] ?? $jsonData['outputAttachmentUrl'] ?? ''));
 
         // Handle uploaded file if present
         if (!empty($_FILES['result_file']['name']) && $_FILES['result_file']['error'] === UPLOAD_ERR_OK) {
@@ -1792,7 +1839,7 @@ public function apiGetRequests(): void
         }
 
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT a.id, a.user_id, a.assigned_operator_id, dt.enable_chat FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ?");
+        $stmt = $db->prepare("SELECT a.id, a.user_id, a.distributor_id, a.assigned_operator_id, dt.enable_chat FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ?");
         $stmt->execute([$appId]);
         $app = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -1811,7 +1858,7 @@ public function apiGetRequests(): void
             $effectiveRole = 'USER';
         }
 
-        // Operator authorization check
+        // Strict RBAC authorization check (Operator, Distributor, Retailer)
         if ($effectiveRole === 'OPERATOR') {
             if ((int)$app['user_id'] === (int)$user['id']) {
                 http_response_code(403);
@@ -1823,6 +1870,10 @@ public function apiGetRequests(): void
                 echo json_encode(['error' => 'Forbidden: You do not have permission to view chats for applications outside your assigned District and Block.']);
                 exit;
             }
+        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id']) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Forbidden: You can only view chats for applications belonging to your distributor team.']);
+            exit;
         } elseif ($effectiveRole === 'USER' && (int)$app['user_id'] !== (int)$user['id']) {
             http_response_code(403);
             echo json_encode(['error' => 'Unauthorized: You do not have permission to view chats for this application.']);
@@ -1850,9 +1901,15 @@ public function apiGetRequests(): void
         $rawInput = file_get_contents('php://input');
         $jsonData = json_decode($rawInput, true) ?: [];
 
+        if (!AuthService::validateRequestCsrf($jsonData)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Invalid or missing CSRF token.']);
+            exit;
+        }
+
         $appId = (int)($_POST['application_id'] ?? $jsonData['application_id'] ?? ($_GET['id'] ?? 0));
         $message = trim((string)($_POST['message'] ?? $jsonData['message'] ?? ''));
-        $attachmentUrl = trim((string)($_POST['attachment_url'] ?? $jsonData['attachment_url'] ?? ''));
+        $attachmentUrl = $this->sanitizeSafeAssetUrl((string)($_POST['attachment_url'] ?? $jsonData['attachment_url'] ?? ''));
 
         if ($appId <= 0 || empty($message)) {
             http_response_code(422);
@@ -1861,7 +1918,7 @@ public function apiGetRequests(): void
         }
 
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT a.id, a.user_id, a.assigned_operator_id, dt.enable_chat FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ?");
+        $stmt = $db->prepare("SELECT a.id, a.user_id, a.distributor_id, a.assigned_operator_id, dt.enable_chat FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ?");
         $stmt->execute([$appId]);
         $app = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -1880,7 +1937,7 @@ public function apiGetRequests(): void
             $effectiveRole = 'USER';
         }
 
-        // Operator authorization check
+        // Strict RBAC authorization check
         if ($effectiveRole === 'OPERATOR') {
             if ((int)$app['user_id'] === (int)$user['id']) {
                 http_response_code(403);
@@ -1892,6 +1949,10 @@ public function apiGetRequests(): void
                 echo json_encode(['error' => 'Forbidden: You do not have permission to send chat messages for applications outside your assigned District and Block.']);
                 exit;
             }
+        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id']) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Forbidden: You can only send chat messages for applications belonging to your distributor team.']);
+            exit;
         }
 
         // Check if chat is enabled
@@ -1935,6 +1996,11 @@ public function apiGetRequests(): void
         if (!AuthService::check()) {
             http_response_code(401);
             echo json_encode(['error' => 'Unauthenticated']);
+            exit;
+        }
+        if (!AuthService::validateRequestCsrf()) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Invalid or missing CSRF token.']);
             exit;
         }
 
@@ -2039,6 +2105,12 @@ public function apiGetRequests(): void
             http_response_code(401);
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Please log in to track applications.']);
+            exit;
+        }
+        if (!AuthService::validateRequestCsrf()) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid or missing CSRF token.']);
             exit;
         }
 
@@ -2224,6 +2296,12 @@ public function apiGetRequests(): void
             echo json_encode(['success' => false, 'message' => 'Please log in to track Ration Card status.']);
             exit;
         }
+        if (!AuthService::validateRequestCsrf()) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid or missing CSRF token.']);
+            exit;
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
@@ -2237,7 +2315,7 @@ public function apiGetRequests(): void
         }
 
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT id, user_id FROM applications WHERE id = ? LIMIT 1");
+        $stmt = $db->prepare("SELECT id, user_id, distributor_id FROM applications WHERE id = ? LIMIT 1");
         $stmt->execute([$appId]);
         $app = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -2248,10 +2326,24 @@ public function apiGetRequests(): void
         }
 
         $currentUserId = (int)AuthService::id();
-        if ((int)$app['user_id'] !== $currentUserId && !AuthService::isStaffOrAdmin()) {
-            http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Access denied.']);
-            exit;
+        if (!AuthService::isAdmin()) {
+            if (AuthService::isOperator()) {
+                if (!AuthService::canOperatorAccessApplication($currentUserId, $appId)) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Access denied: Application is outside your assigned District/Block.']);
+                    exit;
+                }
+            } elseif (AuthService::role() === 'DISTRIBUTOR') {
+                if ((int)$app['distributor_id'] !== $currentUserId) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Access denied.']);
+                    exit;
+                }
+            } elseif ((int)$app['user_id'] !== $currentUserId) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Access denied.']);
+                exit;
+            }
         }
 
         try {

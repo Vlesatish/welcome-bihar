@@ -323,36 +323,50 @@ class ApplicationCodeFieldService
                         }
                     }
 
-                    // If still no file object, check if it is a pre-uploaded server path
+                    // If still no file object, check if it is a safe pre-uploaded server path strictly inside uploads/
                     if (empty($file) && !empty($rawVal) && !str_starts_with($rawVal, 'data:')) {
                         $baseDir = dirname(__DIR__, 2);
-                        $cleanRel = ltrim($rawVal, '/\\');
-                        $candPub = $baseDir . '/public/' . $cleanRel;
-                        $candStor = $baseDir . '/storage/' . $cleanRel;
-                        $candPubDoc = $baseDir . '/public/uploads/documents/' . basename($cleanRel);
+                        $cleanRel = ltrim(rawurldecode($rawVal), '/\\');
 
-                        $foundFile = false;
-                        if (file_exists($candPub) && is_file($candPub)) {
-                            $foundFile = true;
-                        } elseif (file_exists($candStor) && is_file($candStor)) {
-                            $foundFile = true;
-                        } elseif (file_exists($candPubDoc) && is_file($candPubDoc)) {
-                            $cleanRel = 'uploads/documents/' . basename($cleanRel);
-                            $foundFile = true;
-                        } elseif (str_starts_with($cleanRel, 'uploads/') && preg_match('#^uploads/[a-zA-Z0-9_\-\./]+\.(pdf|jpg|jpeg|png|webp)$#i', $cleanRel)) {
-                            $foundFile = true;
-                        }
+                        // Reject traversal attempts, backslashes, or non-uploads paths
+                        if (!str_contains($cleanRel, '..') && !str_contains($cleanRel, '\\') && !str_contains($cleanRel, "\0") && str_starts_with($cleanRel, 'uploads/')) {
+                            $subPath = substr($cleanRel, strlen('uploads/'));
+                            $pubUploadsBase = realpath($baseDir . '/public/uploads');
+                            $storUploadsBase = realpath($baseDir . '/storage/uploads');
+                            $foundFile = false;
 
-                        if ($foundFile) {
-                            $validatedData[] = [
-                                'code_field_id' => $field['id'],
-                                'field_name' => $fName,
-                                'field_label' => $fLabel,
-                                'field_type' => $fType,
-                                'field_value' => '/' . $cleanRel,
-                                'is_unique' => (int)$field['is_unique']
-                            ];
-                            continue;
+                            if ($storUploadsBase !== false) {
+                                $realStor = realpath($storUploadsBase . DIRECTORY_SEPARATOR . $subPath);
+                                if ($realStor !== false && str_starts_with($realStor, $storUploadsBase . DIRECTORY_SEPARATOR) && is_file($realStor)) {
+                                    $foundFile = true;
+                                }
+                            }
+                            if (!$foundFile && $pubUploadsBase !== false) {
+                                $realPub = realpath($pubUploadsBase . DIRECTORY_SEPARATOR . $subPath);
+                                if ($realPub !== false && str_starts_with($realPub, $pubUploadsBase . DIRECTORY_SEPARATOR) && is_file($realPub)) {
+                                    $foundFile = true;
+                                }
+                            }
+                            if (!$foundFile && $pubUploadsBase !== false) {
+                                $docName = basename($cleanRel);
+                                $realDoc = realpath($pubUploadsBase . DIRECTORY_SEPARATOR . 'documents' . DIRECTORY_SEPARATOR . $docName);
+                                if ($realDoc !== false && str_starts_with($realDoc, $pubUploadsBase . DIRECTORY_SEPARATOR . 'documents' . DIRECTORY_SEPARATOR) && is_file($realDoc)) {
+                                    $cleanRel = 'uploads/documents/' . $docName;
+                                    $foundFile = true;
+                                }
+                            }
+
+                            if ($foundFile && preg_match('#^uploads/[a-zA-Z0-9_\-./]+\.(pdf|jpg|jpeg|png|webp)$#i', $cleanRel)) {
+                                $validatedData[] = [
+                                    'code_field_id' => $field['id'],
+                                    'field_name' => $fName,
+                                    'field_label' => $fLabel,
+                                    'field_type' => $fType,
+                                    'field_value' => '/' . $cleanRel,
+                                    'is_unique' => (int)$field['is_unique']
+                                ];
+                                continue;
+                            }
                         }
                     }
                 }

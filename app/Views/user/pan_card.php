@@ -670,7 +670,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         <option value="Andhra Pradesh">Andhra Pradesh</option>
                         <option value="Arunachal Pradesh">Arunachal Pradesh</option>
                         <option value="Assam">Assam</option>
-                        <option value="Bihar">Bihar</option>
+                        <option value="Bihar" selected>Bihar</option>
                         <option value="Chandigarh">Chandigarh</option>
                         <option value="Chhattisgarh">Chhattisgarh</option>
                         <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
@@ -761,7 +761,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 
                 <!-- 14. DISTRICT NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
-                    <label class="pan-label" for="district_name">DISTRIC NAME <span class="req-star">*</span></label>
+                    <label class="pan-label" for="district_name">DISTRICT NAME <span class="req-star">*</span></label>
                     <input type="text" class="pan-input" id="district_name" name="district_name" placeholder="Enter District Name" required>
                 </div>
 
@@ -935,6 +935,19 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 </div>
             </div>
         </form>
+    </div>
+    <?php else: ?>
+    <div class="card border-0 shadow-sm rounded-3 my-4">
+        <div class="card-body p-4 text-center">
+            <div class="mb-3">
+                <i class="bi bi-person-badge text-primary" style="font-size: 2.5rem;"></i>
+            </div>
+            <h5 class="fw-bold text-dark mb-2">Staff / Admin PAN Management View</h5>
+            <p class="text-muted small mb-3">New PAN Card applications are submitted by Retailer (VLE) accounts. You can view and process incoming PAN requests from the PAN Request List.</p>
+            <a href="/services/pan-card/list" class="btn btn-primary rounded-pill px-4 fw-semibold">
+                <i class="bi bi-list-check me-1"></i> Open PAN Card Request List
+            </a>
+        </div>
     </div>
     <?php endif; ?>
 </div>

@@ -219,14 +219,23 @@ async function closeAllIdleUtiTabs(options = {}) {
 
 function getConfig() {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['portalUrl', 'autoPollEnabled'], (res) => {
+    chrome.storage.local.get(['portalUrl', 'workerApiKey', 'autoPollEnabled'], (res) => {
       const rawUrl = (res && res.portalUrl ? res.portalUrl : DEFAULT_PORTAL_URL).trim().replace(/\/+$/, '');
       resolve({
         portalUrl: rawUrl || DEFAULT_PORTAL_URL,
+        workerApiKey: (res && res.workerApiKey ? String(res.workerApiKey) : '').trim(),
         autoPollEnabled: res.autoPollEnabled !== false
       });
     });
   });
+}
+
+function buildPortalHeaders(cfg, extra = {}) {
+  const headers = { ...extra };
+  if (cfg && cfg.workerApiKey) {
+    headers['X-Worker-Key'] = cfg.workerApiKey;
+  }
+  return headers;
 }
 
 function getVleHomeTabs() {
@@ -447,7 +456,7 @@ async function checkQueueAndLaunch(forceRestart = false) {
   try {
     const res = await fetch(`${cfg.portalUrl}/api/pan-card/queue`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' },
+      headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
       cache: 'no-store'
     });
     if (!res.ok) {
@@ -628,7 +637,7 @@ async function postPortalAction(endpoint, payload) {
   const cfg = await getConfig();
   const res = await fetch(`${cfg.portalUrl}${endpoint}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildPortalHeaders(cfg, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload || {})
   });
   return res.json();
@@ -903,7 +912,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
         }
 
-        const fetchOpts = isAsset ? {} : { cache: 'no-cache' };
+        const cfg = await getConfig();
+        const fetchOpts = isAsset ? {} : { cache: 'no-cache', headers: buildPortalHeaders(cfg) };
         const res = await fetch(cleanUrl, fetchOpts);
         if (!res.ok) throw new Error(`HTTP ${res.status} when fetching ${cleanUrl}`);
 
@@ -1644,7 +1654,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   });
 });
 
-chrome.alarms.create(QUEUE_ALARM_NAME, { periodInMinutes: 0.25 });
+chrome.alarms.create(QUEUE_ALARM_NAME, { periodInMinutes: 0.5 });
 chrome.alarms.create(VLE_STANDBY_REFRESH_ALARM, { periodInMinutes: 10 });
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === QUEUE_ALARM_NAME) {

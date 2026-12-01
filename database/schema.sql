@@ -185,9 +185,12 @@ CREATE TABLE IF NOT EXISTS `applications` (
   `remarks` TEXT NULL,
   `admin_remarks` TEXT NULL,
   `result_file` VARCHAR(255) NULL,
+  `portal_tracking_json` LONGTEXT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_apps_user` (`user_id`),
+  INDEX `idx_apps_user_status_created` (`user_id`, `status`, `created_at`),
+  INDEX `idx_apps_dt_status_updated` (`data_type_id`, `status`, `updated_at`),
   INDEX `idx_apps_distributor` (`distributor_id`),
   INDEX `idx_apps_assigned_operator` (`assigned_operator_id`),
   INDEX `idx_apps_batch_ref` (`batch_ref`),
@@ -248,6 +251,7 @@ CREATE TABLE IF NOT EXISTS `application_field_values` (
   `field_value` LONGTEXT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_app_fvalues_app` (`application_id`),
+  INDEX `idx_app_fvalues_app_name` (`application_id`, `field_name`),
   INDEX `idx_app_fvalues_field` (`field_id`),
   INDEX `idx_app_fvalues_code_field` (`code_field_id`),
   CONSTRAINT `fk_app_fvalues_app` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE,
@@ -442,7 +446,7 @@ CREATE TABLE IF NOT EXISTS `whatsapp_notification_outbox` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `event_key` VARCHAR(191) NOT NULL UNIQUE,
   `event_type` VARCHAR(64) NOT NULL,
-  `application_id` INT NOT NULL,
+  `application_id` INT NULL,
   `recipient_user_id` INT NULL,
   `recipient_mobile` VARCHAR(20) NOT NULL,
   `message_body` TEXT NOT NULL,
@@ -551,6 +555,60 @@ CREATE TABLE IF NOT EXISTS `operator_application_code_assignments` (
   CONSTRAINT `fk_oaca_operator` FOREIGN KEY (`operator_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_oaca_district` FOREIGN KEY (`district_id`) REFERENCES `districts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_oaca_block` FOREIGN KEY (`block_id`) REFERENCES `blocks` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 24. APPLICATION CHATS (Retailer <-> Operator/Admin Communication)
+CREATE TABLE IF NOT EXISTS `application_chats` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `application_id` INT NOT NULL,
+  `sender_id` INT NOT NULL,
+  `sender_name` VARCHAR(150) NOT NULL,
+  `sender_role` VARCHAR(50) NOT NULL,
+  `message` TEXT NOT NULL,
+  `attachment_url` VARCHAR(255) NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_chat_app_id` (`application_id`),
+  INDEX `idx_chat_created_at` (`created_at`),
+  CONSTRAINT `fk_chat_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 25. RTPS & SMARTPDS CERTIFICATE SYNC QUEUE
+CREATE TABLE IF NOT EXISTS `rtps_certificate_queue` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `application_id` INT NOT NULL,
+  `application_code` VARCHAR(64) NULL,
+  `application_number` VARCHAR(100) NULL,
+  `applicant_name` VARCHAR(191) NULL,
+  `district_id` INT NULL,
+  `block_id` INT NULL,
+  `service_type` VARCHAR(32) NOT NULL DEFAULT 'RTPS',
+  `portal_url` VARCHAR(255) NULL,
+  `status` VARCHAR(32) NOT NULL DEFAULT 'QUEUED',
+  `attempts` INT NOT NULL DEFAULT 0,
+  `last_checked_at` DATETIME NULL,
+  `next_check_at` DATETIME NULL,
+  `last_status_message` TEXT NULL,
+  `certificate_file` VARCHAR(255) NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY `uk_rtps_queue_app` (`application_id`),
+  INDEX `idx_rtps_status_next` (`status`, `next_check_at`),
+  CONSTRAINT `fk_rtps_queue_app` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 26. APPLICATION ASSIGNMENT HISTORY (Immutable Staff Routing Audit Trail)
+CREATE TABLE IF NOT EXISTS `application_assignment_history` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `application_id` INT NOT NULL,
+  `operator_user_id` INT NULL,
+  `application_code` VARCHAR(64) NULL,
+  `assignment_type` VARCHAR(32) NOT NULL DEFAULT 'AUTO',
+  `assigned_by` INT NULL,
+  `reason` TEXT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_aah_app` (`application_id`),
+  INDEX `idx_aah_operator` (`operator_user_id`),
+  CONSTRAINT `fk_aah_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

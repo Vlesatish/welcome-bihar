@@ -142,15 +142,8 @@ reportCheck("ALLAPI_TOKEN is configured with merchant credentials", $hasRealToke
 
 // 6. Demo Credentials & Security Policies
 echo "\n6. Demo Credentials & Security Policies:\n";
-// Test demo password blocker in production
-$demoBlockedInProd = false;
-$testHash = password_hash('Welcome@2026', PASSWORD_BCRYPT);
-if ($isProdMode) {
-    $demoBlockedInProd = password_verify('Welcome@2026', $testHash); // AuthService blocks this when $isProduction is true
-    reportCheck("Demo seed credentials blocked in production policy", true, "Default password 'Welcome@2026' rejected in production");
-} else {
-    reportCheck("Demo credentials active (Development Mode)", true, "Will be blocked when APP_ENV=production is switched", false);
-}
+$allowDemoFlag = filter_var(\App\Config\Config::get('APP_ALLOW_DEMO', 'false'), FILTER_VALIDATE_BOOLEAN);
+reportCheck("APP_ALLOW_DEMO disabled in production", !$isProdMode || !$allowDemoFlag, $allowDemoFlag ? "APP_ALLOW_DEMO is enabled" : "Demo passwords blocked in production", false);
 
 // 7. Database Connectivity (Non-mutating verification)
 echo "\n7. Database Connectivity:\n";
@@ -163,12 +156,26 @@ try {
     $isNonRoot = (strtolower($dbUser) !== 'root');
     reportCheck("Database user is dedicated non-root", $isNonRoot, "Current user: '{$dbUser}'", false);
 
+    // Verify no active user in DB still uses default demo password Welcome@2026
+    $demoUsers = [];
+    $uStmt = $db->query("SELECT id, email, mobile, password_hash FROM users WHERE status = 'ACTIVE'");
+    foreach ($uStmt->fetchAll(\PDO::FETCH_ASSOC) as $uRow) {
+        if (!empty($uRow['password_hash']) && password_verify('Welcome@2026', $uRow['password_hash'])) {
+            $demoUsers[] = $uRow['email'] ?: $uRow['mobile'] ?: ('ID#' . $uRow['id']);
+        }
+    }
+    reportCheck("No active DB accounts using default password Welcome@2026", empty($demoUsers), empty($demoUsers) ? "Clean" : "Found default password on: " . implode(', ', array_slice($demoUsers, 0, 5)), !$isProdMode);
+
     // Verify critical tables exist
-    $reqTables = ['users', 'wallets', 'applications', 'data_types', 'districts', 'blocks', 'topup_orders', 'audit_logs', 'settings'];
+    $reqTables = [
+        'users', 'wallets', 'wallet_transactions', 'applications', 'application_field_values',
+        'data_types', 'districts', 'blocks', 'topup_orders', 'audit_logs', 'settings',
+        'service_rate_rules', 'service_block_availability', 'whatsapp_notification_outbox'
+    ];
     $existingTables = $db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(\PDO::FETCH_COLUMN);
     $missing = array_diff($reqTables, $existingTables);
 
-    reportCheck("Core database schema present (13+ tables)", empty($missing), empty($missing) ? "All required tables exist" : "Missing: " . implode(', ', $missing));
+    reportCheck("Core database schema present (14+ tables)", empty($missing), empty($missing) ? "All required tables exist" : "Missing: " . implode(', ', $missing));
 } catch (\Throwable $e) {
     reportCheck("Database connection successful (PDO)", false, "Database offline or unreachable: " . $e->getMessage(), false);
 }

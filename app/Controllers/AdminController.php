@@ -88,19 +88,24 @@ public function systemUpdate(): void
             exit;
         }
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
-                $_SESSION['flash_error'] = 'Invalid request token (CSRF). Please try again.';
-                header('Location: /admin/dashboard');
-                exit;
-            }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            $_SESSION['flash_error'] = 'System update must be submitted via POST.';
+            header('Location: /admin/dashboard');
+            exit;
+        }
+
+        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $_SESSION['flash_error'] = 'Invalid request token (CSRF). Please try again.';
+            header('Location: /admin/dashboard');
+            exit;
         }
 
         $result = \App\Services\SystemUpdateService::runFullUpdate();
 
         $_SESSION['flash_success'] = '1-Click System Update Completed Successfully! ' . implode(' | ', $result['log']);
         header('X-LiteSpeed-Purge: *');
-        header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? '/admin/dashboard'));
+        header('Location: ' . AuthController::sanitizeSameSiteRedirect($_SERVER['HTTP_REFERER'] ?? '', '/admin/dashboard'));
         exit;
     }
 
@@ -521,13 +526,10 @@ public function createOperator(): void
             exit;
         }
 
-        $uuid = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-            mt_rand(0, 0xffff),
-            mt_rand(0, 0x0fff) | 0x4000,
-            mt_rand(0, 0x3fff) | 0x8000,
-            mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-        );
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
         $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
         $db->beginTransaction();
@@ -1529,13 +1531,22 @@ public function manualWalletAdjustment(): void
         }
 
         $userId = (int)($_POST['user_id'] ?? 0);
-        $direction = strtoupper(trim($_POST['direction'] ?? 'CREDIT'));
+        $direction = strtoupper(trim((string)($_POST['direction'] ?? '')));
         $amount = (float)($_POST['amount'] ?? 0);
-        $reason = trim($_POST['reason'] ?? '');
+        $reason = trim((string)($_POST['reason'] ?? ''));
 
-        if ($amount <= 0 || empty($reason)) {
-            $_SESSION['flash_error'] = 'Amount and mandatory adjustment reason are required.';
-            header('Location: /admin/users/detail?id=' . $userId);
+        if ($userId <= 0 || !in_array($direction, ['CREDIT', 'DEBIT'], true) || $amount <= 0 || empty($reason)) {
+            $_SESSION['flash_error'] = 'Valid user, direction (CREDIT/DEBIT), positive amount, and mandatory adjustment reason are required.';
+            header('Location: /admin/users' . ($userId > 0 ? '/detail?id=' . $userId : ''));
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $uChk = $db->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+        $uChk->execute([$userId]);
+        if (!$uChk->fetchColumn()) {
+            $_SESSION['flash_error'] = 'Target user account does not exist.';
+            header('Location: /admin/users');
             exit;
         }
 
@@ -2845,12 +2856,12 @@ public function apiGetBlockStaffRouting(): void
             exit;
         }
 
-        // Validate CSRF if provided
-        if (!empty($_POST['csrf_token']) && !AuthService::validateCsrfToken($_POST['csrf_token'])) {
+        // Mandatory CSRF validation (never bypass when missing)
+        if (!AuthService::validateRequestCsrf()) {
             if ($isJson) {
-                http_response_code(400);
+                http_response_code(403);
                 header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'message' => 'Invalid security token (CSRF).']);
+                echo json_encode(['success' => false, 'message' => 'Invalid or missing security token (CSRF).']);
                 exit;
             }
             $_SESSION['flash_error'] = 'Invalid security token (CSRF). Please try again.';
@@ -2889,7 +2900,7 @@ public function apiGetBlockStaffRouting(): void
             $_SESSION['flash_error'] = 'Queue trigger error: ' . $e->getMessage();
         }
 
-        $redirect = !empty($_POST['redirect_to']) ? $_POST['redirect_to'] : '/admin/applications';
+        $redirect = AuthController::sanitizeSameSiteRedirect((string)($_POST['redirect_to'] ?? ''), '/admin/applications');
         header('Location: ' . $redirect);
         exit;
     }
@@ -2906,11 +2917,16 @@ public function apiGetBlockStaffRouting(): void
             echo json_encode(['success' => false, 'message' => 'Unauthorized: Staff or Admin privilege required.']);
             exit;
         }
-
-        // Release session lock immediately to prevent blocking other page requests
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
+        if (!AuthService::validateRequestCsrf()) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid or missing CSRF token.']);
+            exit;
         }
+
+        $actorUser = AuthService::user();
+        $actorId = (int)($actorUser['id'] ?? 0);
+        $isAdmin = AuthService::isAdmin();
 
         $appId = (int)($_POST['application_id'] ?? $_POST['app_id'] ?? 0);
         if ($appId <= 0) {
@@ -2918,6 +2934,19 @@ public function apiGetBlockStaffRouting(): void
             header('Content-Type: application/json');
             echo json_encode(['success' => false, 'message' => 'Invalid application ID.']);
             exit;
+        }
+
+        // Enforce strict Operator District/Block scope & self-processing prevention before releasing session
+        if (!$isAdmin && !AuthService::canOperatorAccessApplication($actorId, $appId)) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Forbidden: Application is outside your assigned District/Block or submitted by your own account.']);
+            exit;
+        }
+
+        // Release session lock immediately to prevent blocking other page requests
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
         }
 
         try {
@@ -3093,18 +3122,26 @@ public function apiGetBlockStaffRouting(): void
             exit;
         }
 
-        // Enforce application-access permissions: Staff/Admin or owner (User/Distributor)
-        if (!AuthService::isStaffOrAdmin()) {
-            $appUserId = (int)$row['user_id'];
-            $appDistId = (int)($row['distributor_id'] ?? 0);
-            if ($role === 'DISTRIBUTOR' && $appDistId !== $userId) {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'error' => 'Unauthorized access to application']);
-                exit;
-            } elseif ($role !== 'DISTRIBUTOR' && $appUserId !== $userId) {
-                http_response_code(403);
-                echo json_encode(['success' => false, 'error' => 'Unauthorized access to application']);
-                exit;
+        // Enforce application-access permissions: Admin, scoped Operator, or owner (User/Distributor)
+        if (!AuthService::isAdmin()) {
+            if (AuthService::isOperator()) {
+                if (!AuthService::canOperatorAccessApplication($userId, $appId)) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'error' => 'Unauthorized: Application is outside your assigned District/Block']);
+                    exit;
+                }
+            } else {
+                $appUserId = (int)$row['user_id'];
+                $appDistId = (int)($row['distributor_id'] ?? 0);
+                if ($role === 'DISTRIBUTOR' && $appDistId !== $userId) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'error' => 'Unauthorized access to application']);
+                    exit;
+                } elseif ($role !== 'DISTRIBUTOR' && $appUserId !== $userId) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'error' => 'Unauthorized access to application']);
+                    exit;
+                }
             }
         }
 
@@ -3164,19 +3201,35 @@ public function apiGetBlockStaffRouting(): void
             echo json_encode(['success' => false, 'message' => 'Unauthorized: Staff or Admin privilege required.']);
             exit;
         }
+        if (!AuthService::validateRequestCsrf()) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Invalid or missing CSRF token.']);
+            exit;
+        }
+
+        $user = AuthService::user();
+        $userId = (int)($user['id'] ?? 0);
+        $isAdmin = AuthService::isAdmin();
+        $appId = !empty($_POST['application_id']) ? (int)$_POST['application_id'] : 0;
+        $rcNo = trim((string)($_POST['rc_no'] ?? $_POST['application_number'] ?? ''));
+
+        if ($appId > 0 && !$isAdmin && !AuthService::canOperatorAccessApplication($userId, $appId)) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Forbidden: Application is outside your assigned District/Block.']);
+            exit;
+        }
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
         header('Content-Type: application/json');
 
-        $appId = !empty($_POST['application_id']) ? (int)$_POST['application_id'] : 0;
-        $rcNo = trim((string)($_POST['rc_no'] ?? $_POST['application_number'] ?? ''));
-
         try {
             if ($appId > 0) {
-                $user = AuthService::user();
                 $res = \App\Services\SmartPdsService::checkAndSyncApplication($appId, [
-                    'actor_user_id' => (int)($user['id'] ?? 1),
+                    'actor_user_id' => $userId ?: 1,
                     'actor_role' => 'SYSTEM',
                     'actor_name' => $user['name'] ?? 'Admin',
                     'force' => true,

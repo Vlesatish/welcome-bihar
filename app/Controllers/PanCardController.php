@@ -378,7 +378,7 @@ class PanCardController
                 $debitRes = WalletService::debit(
                     $userId,
                     $panFee,
-                    'DEBIT',
+                    'APPLICATION_FEE_DEBIT',
                     'APPLICATION',
                     $appRef,
                     'PANCARD_DEBIT_' . $appRef . '_' . time(),
@@ -473,9 +473,10 @@ class PanCardController
                 \App\Services\StaffRoutingService::recordAssignment(
                     $appId,
                     $assignedOperatorId,
+                    'PAN_CARD',
                     'AUTO',
-                    'Automatic staff routing on new Pan Card application submission',
                     $userId,
+                    'Automatic staff routing on new Pan Card application submission',
                     $this->db
                 );
             }
@@ -590,7 +591,37 @@ class PanCardController
     }
 
     /**
-     * Helper to safely save an uploaded document (file or base64)
+     * Helper to validate binary magic bytes against allowed extensions
+     */
+    private function validateFileMimeAndExt(string $binaryOrPath, bool $isPath, string $ext, array $allowedExts, string $label): void
+    {
+        if (!in_array($ext, $allowedExts, true)) {
+            throw new Exception("Invalid file extension '.{$ext}' for {$label}. Allowed: " . implode(', ', $allowedExts));
+        }
+
+        $allowedMimeMap = [
+            'pdf'  => ['application/pdf'],
+            'jpg'  => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png'  => ['image/png'],
+            'webp' => ['image/webp'],
+        ];
+
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $detectedMime = $finfo ? ($isPath ? finfo_file($finfo, $binaryOrPath) : finfo_buffer($finfo, $binaryOrPath)) : false;
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+            $expectedMimes = $allowedMimeMap[$ext] ?? [];
+            if ($detectedMime !== false && !empty($expectedMimes) && !in_array(strtolower((string)$detectedMime), $expectedMimes, true)) {
+                throw new Exception("File content for {$label} does not match '.{$ext}' format (detected: {$detectedMime}).");
+            }
+        }
+    }
+
+    /**
+     * Helper to safely save an uploaded document (file or base64) inside storage/uploads
      */
     private function saveUploadedDocument(string $inputName, string $label, array $allowedExts, int $maxMb, array &$trackedFiles): ?string
     {
@@ -601,51 +632,28 @@ class PanCardController
             $origName = (string)$file['name'];
             $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
 
-            if (!in_array($ext, $allowedExts, true)) {
-                throw new Exception("Invalid file extension '.{$ext}' for {$label}. Allowed: " . implode(', ', $allowedExts));
-            }
-
             if ($file['size'] > ($maxMb * 1024 * 1024)) {
                 throw new Exception("File {$label} exceeds the maximum size limit of {$maxMb}MB.");
             }
 
+            $this->validateFileMimeAndExt((string)$file['tmp_name'], true, $ext, $allowedExts, $label);
+
             $baseDir = dirname(__DIR__, 2);
             $relFolder = 'uploads/pancard/' . date('Y/m');
-            $pubDir = $baseDir . '/public/' . $relFolder;
             $storDir = $baseDir . '/storage/' . $relFolder;
-            $safeDir = 'C:/Users/satis/welcome_bihar_uploads/pancard/' . date('Y/m');
 
-            if (!is_dir($safeDir)) @mkdir($safeDir, 0777, true);
-            if (!is_dir($pubDir)) @mkdir($pubDir, 0755, true);
-            if (!is_dir($storDir)) @mkdir($storDir, 0755, true);
+            if (!is_dir($storDir)) {
+                @mkdir($storDir, 0755, true);
+            }
 
             $fileName = $inputName . '_' . bin2hex(random_bytes(10)) . '.' . $ext;
-            $pubPath = $pubDir . '/' . $fileName;
             $storPath = $storDir . '/' . $fileName;
-            $safePath = $safeDir . '/' . $fileName;
 
-            $uploaded = false;
-            // 1. Write to safe directory on C: (fast, 100% reliable)
-            if (@copy($file['tmp_name'], $safePath)) {
-                $uploaded = true;
-                $trackedFiles[] = $safePath;
-            }
-
-            // 2. Also try to write to public and storage if accessible
-            if (@move_uploaded_file($file['tmp_name'], $pubPath)) {
-                $uploaded = true;
-                $trackedFiles[] = $pubPath;
-                @copy($pubPath, $storPath);
-                $trackedFiles[] = $storPath;
-            } elseif ($uploaded) {
-                @copy($safePath, $pubPath);
-                @copy($safePath, $storPath);
-            }
-
-            if (!$uploaded) {
+            if (!@move_uploaded_file($file['tmp_name'], $storPath)) {
                 throw new Exception("Failed to upload {$label}.");
             }
 
+            $trackedFiles[] = $storPath;
             return '/' . $relFolder . '/' . $fileName;
         }
 
@@ -666,39 +674,29 @@ class PanCardController
                         'image/jpg' => 'jpg',
                         'image/png' => 'png'
                     ];
-                    $ext = $extMap[$mimeType] ?? 'pdf';
+                    if (!isset($extMap[$mimeType])) {
+                        throw new Exception("Unsupported file type '{$mimeType}' for {$label}.");
+                    }
+                    $ext = $extMap[$mimeType];
+
+                    $this->validateFileMimeAndExt($decoded, false, $ext, $allowedExts, $label);
 
                     $baseDir = dirname(__DIR__, 2);
                     $relFolder = 'uploads/pancard/' . date('Y/m');
-                    $pubDir = $baseDir . '/public/' . $relFolder;
                     $storDir = $baseDir . '/storage/' . $relFolder;
-                    $safeDir = 'C:/Users/satis/welcome_bihar_uploads/pancard/' . date('Y/m');
 
-                    if (!is_dir($safeDir)) @mkdir($safeDir, 0777, true);
-                    if (!is_dir($pubDir)) @mkdir($pubDir, 0755, true);
-                    if (!is_dir($storDir)) @mkdir($storDir, 0755, true);
+                    if (!is_dir($storDir)) {
+                        @mkdir($storDir, 0755, true);
+                    }
 
                     $fileName = $inputName . '_' . bin2hex(random_bytes(10)) . '.' . $ext;
-                    $pubPath = $pubDir . '/' . $fileName;
                     $storPath = $storDir . '/' . $fileName;
-                    $safePath = $safeDir . '/' . $fileName;
 
-                    $written = false;
-                    if (@file_put_contents($safePath, $decoded) !== false) {
-                        $written = true;
-                        $trackedFiles[] = $safePath;
-                    }
-                    if (@file_put_contents($pubPath, $decoded) !== false) {
-                        $written = true;
-                        $trackedFiles[] = $pubPath;
-                        @copy($pubPath, $storPath);
-                        $trackedFiles[] = $storPath;
-                    }
-
-                    if (!$written) {
+                    if (@file_put_contents($storPath, $decoded) === false) {
                         throw new Exception("Failed to save {$label}.");
                     }
 
+                    $trackedFiles[] = $storPath;
                     return '/' . $relFolder . '/' . $fileName;
                 }
             }
@@ -708,12 +706,53 @@ class PanCardController
     }
 
     /**
+     * Check if request carries a valid PAN Worker API Key (for Chrome Extension)
+     */
+    private function hasValidWorkerKey(): bool
+    {
+        $configuredKey = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
+        if ($configuredKey === '') {
+            try {
+                $stmt = $this->db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'pan_worker_api_key' LIMIT 1");
+                $stmt->execute();
+                $configuredKey = trim((string)($stmt->fetchColumn() ?: ''));
+            } catch (\Throwable $e) {
+                $configuredKey = '';
+            }
+        }
+        if ($configuredKey === '' || str_starts_with($configuredKey, 'change-me') || str_starts_with($configuredKey, 'GENERATE_SECURE')) {
+            return false;
+        }
+        $provided = trim((string)($_SERVER['HTTP_X_WORKER_KEY'] ?? $_GET['worker_key'] ?? ''));
+        return $provided !== '' && hash_equals($configuredKey, $provided);
+    }
+
+    /**
+     * Enforce authentication on /api/pan-card/* endpoints (valid X-Worker-Key OR authenticated Admin/Staff session)
+     */
+    private function requireWorkerOrStaffAuth(): void
+    {
+        if ($this->hasValidWorkerKey()) {
+            return;
+        }
+        if (AuthService::check() && AuthService::isStaffOrAdmin()) {
+            return;
+        }
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Unauthorized: valid X-Worker-Key header or Admin/Staff session is required.'
+        ]);
+        exit;
+    }
+
+    /**
      * UTI / NSDL PSA Crop & Level Processing Endpoint
      * GET/POST /api/uti-crop?type=photo|signature&url=/uploads/...&applicant=Name
      */
     public function utiCrop(): void
     {
-        if (!AuthService::check()) {
+        if (!AuthService::check() && !$this->hasValidWorkerKey()) {
             http_response_code(401);
             echo "Unauthorized access.";
             exit;
@@ -732,58 +771,60 @@ class PanCardController
             exit;
         }
 
-        // Resolve local file path if relative or local URL
+        // Resolve local uploaded image strictly inside storage/uploads or public/uploads (no SSRF, no path traversal)
         $baseDir = dirname(__DIR__, 2);
         $localPath = null;
+        $uploadPath = null;
 
         if (str_starts_with($rawUrl, '/uploads/')) {
-            $rel = substr($rawUrl, strlen('/uploads/'));
-            $candidateSafe = 'C:/Users/satis/welcome_bihar_uploads/' . $rel;
-            $candidate1 = $baseDir . '/public' . $rawUrl;
-            $candidate2 = $baseDir . '/storage' . $rawUrl;
-            if (@file_exists($candidateSafe) && @is_file($candidateSafe)) {
-                $localPath = $candidateSafe;
-            } elseif (@file_exists($candidate1) && @is_file($candidate1)) {
-                $localPath = $candidate1;
-            } elseif (@file_exists($candidate2) && @is_file($candidate2)) {
-                $localPath = $candidate2;
-            }
+            $uploadPath = rawurldecode($rawUrl);
         } elseif (preg_match('#^https?://#i', $rawUrl)) {
-            $parsed = parse_url($rawUrl, PHP_URL_PATH);
-            if ($parsed && str_starts_with($parsed, '/uploads/')) {
-                $rel = substr($parsed, strlen('/uploads/'));
-                $candidateSafe = 'C:/Users/satis/welcome_bihar_uploads/' . $rel;
-                $candidate1 = $baseDir . '/public' . $parsed;
-                $candidate2 = $baseDir . '/storage' . $parsed;
-                if (@file_exists($candidateSafe) && @is_file($candidateSafe)) {
-                    $localPath = $candidateSafe;
-                } elseif (@file_exists($candidate1) && @is_file($candidate1)) {
-                    $localPath = $candidate1;
-                } elseif (@file_exists($candidate2) && @is_file($candidate2)) {
-                    $localPath = $candidate2;
+            $parsedPath = parse_url($rawUrl, PHP_URL_PATH);
+            if ($parsedPath && str_starts_with($parsedPath, '/uploads/')) {
+                $uploadPath = rawurldecode($parsedPath);
+            }
+        }
+
+        if ($uploadPath !== null) {
+            if (str_contains($uploadPath, '..') || str_contains($uploadPath, '\\') || str_contains($uploadPath, "\0")) {
+                http_response_code(400);
+                echo "Invalid image path.";
+                exit;
+            }
+            $relSub = substr($uploadPath, strlen('/uploads/'));
+            $storBase = realpath($baseDir . '/storage/uploads');
+            $pubBase = realpath($baseDir . '/public/uploads');
+            if ($storBase !== false) {
+                $cand = realpath($storBase . DIRECTORY_SEPARATOR . $relSub);
+                if ($cand !== false && str_starts_with($cand, $storBase . DIRECTORY_SEPARATOR) && is_file($cand)) {
+                    $localPath = $cand;
+                }
+            }
+            if ($localPath === null && $pubBase !== false) {
+                $cand = realpath($pubBase . DIRECTORY_SEPARATOR . $relSub);
+                if ($cand !== false && str_starts_with($cand, $pubBase . DIRECTORY_SEPARATOR) && is_file($cand)) {
+                    $localPath = $cand;
                 }
             }
         }
 
         $imgData = null;
-        if ($localPath && file_exists($localPath)) {
-            $imgData = @file_get_contents($localPath);
-        } else {
-            if (str_starts_with($rawUrl, 'data:')) {
-                if (preg_match('/^data:image\/[a-z0-9]+;base64,(.+)$/i', $rawUrl, $m)) {
-                    $imgData = base64_decode($m[1]);
-                }
-            } elseif (preg_match('#^https?://#i', $rawUrl)) {
-                $ch = curl_init($rawUrl);
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_TIMEOUT => 15,
-                    CURLOPT_SSL_VERIFYPEER => false,
-                    CURLOPT_SSL_VERIFYHOST => 0
-                ]);
-                $imgData = curl_exec($ch);
-                curl_close($ch);
+        if ($localPath !== null) {
+            $ext = strtolower(pathinfo($localPath, PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+                http_response_code(403);
+                echo "Only image files can be cropped.";
+                exit;
             }
+            $imgData = @file_get_contents($localPath);
+        } elseif (str_starts_with($rawUrl, 'data:')) {
+            if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', $rawUrl, $m)) {
+                $imgData = base64_decode($m[2], true);
+            }
+        } else {
+            http_response_code(400);
+            echo "Only local /uploads/ image paths are permitted.";
+            exit;
         }
 
         if (!$imgData) {
@@ -945,11 +986,16 @@ class PanCardController
     }
 
     /**
-     * Send CORS headers for Chrome Extension Worker API
+     * Send strict CORS headers for Chrome Extension Worker API (never wildcard '*')
      */
     private function sendCorsHeaders(string $methods = 'GET, POST, OPTIONS'): void
     {
-        header('Access-Control-Allow-Origin: *');
+        $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+        $portalOrigin = rtrim(\App\Config\Config::baseUrl(), '/');
+        if ($origin !== '' && (str_starts_with($origin, 'chrome-extension://') || strcasecmp($origin, $portalOrigin) === 0)) {
+            header('Access-Control-Allow-Origin: ' . $origin);
+            header('Vary: Origin');
+        }
         header('Access-Control-Allow-Methods: ' . $methods);
         header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Worker-Key');
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -965,6 +1011,7 @@ class PanCardController
     public function apiQueue(): void
     {
         $this->sendCorsHeaders('GET, OPTIONS');
+        $this->requireWorkerOrStaffAuth();
 
         try {
             $panDataTypeId = $this->getPanDataTypeId();
@@ -1039,13 +1086,10 @@ class PanCardController
 
                 $toAbsUrl = static function (?string $rel) use ($baseUrl): ?string {
                     if (!$rel) return null;
-                    $url = $rel;
+                    $url = trim($rel);
                     if (!preg_match('#^https?://#i', $url)) {
-                        $url = 'https://www.bihargo.xyz/' . ltrim($url, '/');
+                        $url = rtrim($baseUrl, '/') . '/' . ltrim($url, '/');
                     }
-                    // Fix outdated domain/subdomain mappings
-                    $url = preg_replace('#^https?://welcome\.bihargo\.xyz#i', 'https://www.bihargo.xyz', $url);
-                    $url = preg_replace('#^https?://localhost(:\d+)?#i', 'https://www.bihargo.xyz', $url);
                     return $url;
                 };
 
@@ -1086,83 +1130,87 @@ class PanCardController
                 'data' => $queue,
             ], JSON_UNESCAPED_SLASHES);
         } catch (\Throwable $e) {
+            error_log('PAN apiQueue error: ' . $e->getMessage());
             http_response_code(500);
-            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+            echo json_encode(['success' => false, 'error' => 'Failed to load PAN queue.']);
         }
         exit;
     }
 
     /**
-     * Resolve application ID from id, app_ref, coupon_no, mobile, aadhaar, or applicant name
+     * Resolve PAN_CARD application ID strictly scoped to PAN applications
      */
     private function resolvePanAppId(array $payload): int
     {
+        $panDtId = $this->getPanDataTypeId();
+        $panScopeSql = "(a.application_code = 'PAN_CARD' OR a.data_type_id = ?)";
+
         $appId = (int)($payload['app_id'] ?? $payload['id'] ?? 0);
-        if ($appId > 0) return $appId;
+        if ($appId > 0) {
+            $chk = $this->db->prepare("SELECT a.id FROM applications a WHERE a.id = ? AND {$panScopeSql} LIMIT 1");
+            $chk->execute([$appId, $panDtId]);
+            $found = (int)$chk->fetchColumn();
+            if ($found > 0) return $found;
+        }
 
         $appRef = trim((string)($payload['app_ref'] ?? $payload['appRef'] ?? $payload['ref'] ?? ''));
         if ($appRef !== '') {
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE app_ref = ? LIMIT 1");
-            $stmt->execute([$appRef]);
-            $found = (int)$stmt->fetchColumn();
-            if ($found > 0) return $found;
-
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE app_ref LIKE ? LIMIT 1");
-            $stmt->execute(['%' . $appRef . '%']);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a WHERE a.app_ref = ? AND {$panScopeSql} LIMIT 1");
+            $stmt->execute([$appRef, $panDtId]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
         }
 
-        // Match by Coupon Number / UTI Ref No in remarks or portal_tracking_json
+        // Match by Coupon Number / UTI Ref No in remarks or portal_tracking_json (scoped to PAN_CARD)
         $coupon = trim((string)($payload['uti_ref_no'] ?? $payload['coupon_no'] ?? ''));
         if ($coupon !== '') {
             $cleanCoupon = preg_replace('/^U-/i', '', $coupon);
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE remarks LIKE ? OR portal_tracking_json LIKE ? ORDER BY id DESC LIMIT 1");
-            $stmt->execute(['%' . $cleanCoupon . '%', '%' . $cleanCoupon . '%']);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a WHERE {$panScopeSql} AND (a.remarks LIKE ? OR a.portal_tracking_json LIKE ?) ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, '%' . $cleanCoupon . '%', '%' . $cleanCoupon . '%']);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
         }
 
-        // Match by 10-digit mobile number (across all active statuses)
+        // Match by 10-digit mobile number (scoped to PAN_CARD)
         $mob = preg_replace('/\D/', '', (string)($payload['mobile_no'] ?? $payload['mobile'] ?? ''));
         if ($mob !== '' && strlen($mob) >= 10) {
             $mob10 = substr($mob, -10);
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE applicant_mobile LIKE ? ORDER BY id DESC LIMIT 1");
-            $stmt->execute(['%' . $mob10]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a WHERE {$panScopeSql} AND a.applicant_mobile LIKE ? ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, '%' . $mob10]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
 
-            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE f.field_name = 'mobile_no' AND f.field_value LIKE ? ORDER BY a.id DESC LIMIT 1");
-            $stmt->execute(['%' . $mob10]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE {$panScopeSql} AND f.field_name = 'mobile_no' AND f.field_value LIKE ? ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, '%' . $mob10]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
         }
 
-        // Match by Aadhaar last 4 digits
+        // Match by Aadhaar last 4 digits (scoped to PAN_CARD)
         $aadhaar = preg_replace('/\D/', '', (string)($payload['aadhaar_no'] ?? $payload['aadhaar'] ?? ''));
         if ($aadhaar !== '' && strlen($aadhaar) >= 4) {
             $last4 = substr($aadhaar, -4);
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE applicant_identifier LIKE ? ORDER BY id DESC LIMIT 1");
-            $stmt->execute(['%' . $last4]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a WHERE {$panScopeSql} AND a.applicant_identifier LIKE ? ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, '%' . $last4]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
 
-            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE f.field_name = 'aadhaar_no' AND f.field_value LIKE ? ORDER BY a.id DESC LIMIT 1");
-            $stmt->execute(['%' . $last4]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE {$panScopeSql} AND f.field_name = 'aadhaar_no' AND f.field_value LIKE ? ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, '%' . $last4]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
         }
 
-        // Match by applicant name (direct on applications table and field values)
+        // Match by applicant name (scoped to PAN_CARD)
         $name = trim((string)($payload['applicant_name'] ?? $payload['full_name'] ?? ''));
         if ($name !== '') {
-            $stmt = $this->db->prepare("SELECT id FROM applications WHERE LOWER(TRIM(applicant_name)) = LOWER(?) ORDER BY id DESC LIMIT 1");
-            $stmt->execute([$name]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a WHERE {$panScopeSql} AND LOWER(TRIM(a.applicant_name)) = LOWER(?) ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, $name]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
 
-            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE f.field_name = 'full_name' AND LOWER(TRIM(f.field_value)) = LOWER(?) ORDER BY a.id DESC LIMIT 1");
-            $stmt->execute([$name]);
+            $stmt = $this->db->prepare("SELECT a.id FROM applications a JOIN application_field_values f ON f.application_id = a.id WHERE {$panScopeSql} AND f.field_name = 'full_name' AND LOWER(TRIM(f.field_value)) = LOWER(?) ORDER BY a.id DESC LIMIT 1");
+            $stmt->execute([$panDtId, $name]);
             $found = (int)$stmt->fetchColumn();
             if ($found > 0) return $found;
         }
@@ -1171,12 +1219,48 @@ class PanCardController
     }
 
     /**
-     * Decode base64 image/PDF string safely without regex backtracking limitations
+     * Safely save/update a field value in application_field_values (compatible with schema without updated_at/unique key)
+     */
+    private function upsertApplicationFieldValue(int $appId, string $fieldName, string $fieldValue): void
+    {
+        $chk = $this->db->prepare("SELECT id FROM application_field_values WHERE application_id = ? AND field_name = ? LIMIT 1");
+        $chk->execute([$appId, $fieldName]);
+        $existingId = $chk->fetchColumn();
+        if ($existingId) {
+            $upd = $this->db->prepare("UPDATE application_field_values SET field_value = ? WHERE id = ?");
+            $upd->execute([$fieldValue, (int)$existingId]);
+        } else {
+            $ins = $this->db->prepare("INSERT INTO application_field_values (application_id, field_name, field_value, created_at) VALUES (?, ?, ?, NOW())");
+            $ins->execute([$appId, $fieldName, $fieldValue]);
+        }
+    }
+
+    /**
+     * Validate result file URL to prevent javascript: / XSS injection
+     */
+    private function sanitizeResultUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        if (str_starts_with($url, '/uploads/') && !str_contains($url, '..') && !str_contains($url, '\\')) {
+            return $url;
+        }
+        $scheme = strtolower((string)(parse_url($url, PHP_URL_SCHEME) ?? ''));
+        if ($scheme === 'https' && filter_var($url, FILTER_VALIDATE_URL)) {
+            return $url;
+        }
+        return '';
+    }
+
+    /**
+     * Decode base64 image/PDF string safely with size cap and binary magic-byte validation
      */
     private function decodeBase64Payload(string $b64, string &$extOut): ?string
     {
         $b64 = trim($b64);
-        if ($b64 === '') return null;
+        if ($b64 === '' || strlen($b64) > 15 * 1024 * 1024) return null;
 
         $ext = 'jpg';
         $rawB64 = $b64;
@@ -1199,8 +1283,25 @@ class PanCardController
         $rawB64 = str_replace([' ', "\r", "\n", "\t"], ['+', '', '', ''], $rawB64);
         $decoded = base64_decode($rawB64, true);
 
-        if ($decoded === false || strlen($decoded) < 50) {
+        if ($decoded === false || strlen($decoded) < 50 || strlen($decoded) > 10 * 1024 * 1024) {
             return null;
+        }
+
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $finfo ? strtolower((string)finfo_buffer($finfo, $decoded)) : '';
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+            $mimeToExt = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'application/pdf' => 'pdf',
+            ];
+            if (!isset($mimeToExt[$mime])) {
+                return null;
+            }
+            $ext = $mimeToExt[$mime];
         }
 
         $extOut = $ext;
@@ -1213,6 +1314,7 @@ class PanCardController
     public function apiComplete(): void
     {
         $this->sendCorsHeaders('POST, OPTIONS');
+        $this->requireWorkerOrStaffAuth();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             echo json_encode(['success' => false, 'error' => 'Method Not Allowed']);
@@ -1238,15 +1340,15 @@ class PanCardController
                 : 'UTI PAN processed via Extension';
         }
 
-        $resultFileUrl = trim((string)($payload['result_file_url'] ?? ''));
+        $resultFileUrl = $this->sanitizeResultUrl((string)($payload['result_file_url'] ?? ''));
 
-        // Process base64 receipt/screenshot upload safely
+        // Process base64 receipt/screenshot upload safely into protected storage/uploads/results
         $b64 = trim((string)($payload['result_file_base64'] ?? $payload['screenshot'] ?? ''));
         if ($b64 !== '') {
             $ext = 'jpg';
             $decoded = $this->decodeBase64Payload($b64, $ext);
             if ($decoded !== null) {
-                $resDir = dirname(__DIR__, 2) . '/public/uploads/results';
+                $resDir = dirname(__DIR__, 2) . '/storage/uploads/results';
                 if (!is_dir($resDir)) @mkdir($resDir, 0755, true);
                 $safeCoupon = preg_replace('/[^A-Za-z0-9_-]/', '', $utiRef) ?: 'rec';
                 $fileName = 'receiving_' . $appId . '_' . $safeCoupon . '_' . date('Ymd_His') . '.' . $ext;
@@ -1257,13 +1359,10 @@ class PanCardController
 
                     // Update application_field_values receiving
                     try {
-                        $fvStmt = $this->db->prepare("
-                            INSERT INTO application_field_values (application_id, field_name, field_value, created_at, updated_at)
-                            VALUES (?, 'receiving', ?, NOW(), NOW())
-                            ON DUPLICATE KEY UPDATE field_value = VALUES(field_value), updated_at = NOW()
-                        ");
-                        $fvStmt->execute([$appId, $resultFileUrl]);
-                    } catch (\Throwable $e) {}
+                        $this->upsertApplicationFieldValue($appId, 'receiving', $resultFileUrl);
+                    } catch (\Throwable $e) {
+                        error_log('PAN receiving field upsert error: ' . $e->getMessage());
+                    }
                 }
             }
         }
@@ -1301,6 +1400,7 @@ class PanCardController
     public function apiAttachReceipt(): void
     {
         $this->sendCorsHeaders('POST, OPTIONS');
+        $this->requireWorkerOrStaffAuth();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             echo json_encode(['success' => false, 'error' => 'Method Not Allowed']);
@@ -1335,7 +1435,7 @@ class PanCardController
             exit;
         }
 
-        $resDir = dirname(__DIR__, 2) . '/public/uploads/results';
+        $resDir = dirname(__DIR__, 2) . '/storage/uploads/results';
         if (!is_dir($resDir)) @mkdir($resDir, 0755, true);
         $safeCoupon = preg_replace('/[^A-Za-z0-9_-]/', '', $utiRef) ?: 'rec';
         $fileName = 'receiving_' . $appId . '_' . $safeCoupon . '_' . date('Ymd_His') . '.' . $ext;
@@ -1360,13 +1460,10 @@ class PanCardController
 
         // Also update application_field_values receiving
         try {
-            $fvStmt = $this->db->prepare("
-                INSERT INTO application_field_values (application_id, field_name, field_value, created_at, updated_at)
-                VALUES (?, 'receiving', ?, NOW(), NOW())
-                ON DUPLICATE KEY UPDATE field_value = VALUES(field_value), updated_at = NOW()
-            ");
-            $fvStmt->execute([$appId, $resultFileUrl]);
-        } catch (\Throwable $e) {}
+            $this->upsertApplicationFieldValue($appId, 'receiving', $resultFileUrl);
+        } catch (\Throwable $e) {
+            error_log('PAN attach-receipt field upsert error: ' . $e->getMessage());
+        }
 
         echo json_encode([
             'success' => true,
@@ -1383,6 +1480,7 @@ class PanCardController
     public function apiReject(): void
     {
         $this->sendCorsHeaders('POST, OPTIONS');
+        $this->requireWorkerOrStaffAuth();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             echo json_encode(['success' => false, 'error' => 'Method Not Allowed']);

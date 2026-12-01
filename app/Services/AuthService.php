@@ -6,6 +6,15 @@ use PDO;
 
 class AuthService
 {
+    private static ?array $cachedUser = null;
+    private static ?int $cachedUserId = null;
+
+    public static function clearUserCache(): void
+    {
+        self::$cachedUser = null;
+        self::$cachedUserId = null;
+    }
+
     public static function check(): bool
     {
         return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
@@ -27,9 +36,14 @@ class AuthService
             return null;
         }
 
+        $uid = self::id();
+        if (self::$cachedUser !== null && self::$cachedUserId === $uid) {
+            return self::$cachedUser;
+        }
+
         $db = Database::getConnection();
         $stmt = $db->prepare("SELECT id, uuid, role, name, mobile, email, status, parent_distributor_id, preferred_lang, center_name, profile_state, profile_district_id, profile_block_id, center_address, assigned_all_districts, assigned_district_id, assigned_block_id FROM users WHERE id = ? LIMIT 1");
-        $stmt->execute([self::id()]);
+        $stmt->execute([$uid]);
         $u = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$u) {
             return null;
@@ -37,6 +51,8 @@ class AuthService
         if ($u['status'] !== 'ACTIVE') {
             return null;
         }
+        self::$cachedUser = $u;
+        self::$cachedUserId = $uid;
         return $u;
     }
 
@@ -612,26 +628,37 @@ class AuthService
     {
         $db = Database::getConnection();
         $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        $cleanMobile = preg_replace('/\D/', '', $identifier);
+        $normalizedId = ($cleanMobile !== '' && strlen($cleanMobile) >= 10 && !str_contains($identifier, '@'))
+            ? substr($cleanMobile, -10)
+            : strtolower(trim($identifier));
 
-        // Check rate limiting: max 5 failed attempts in past 15 mins
+        // Check rate limiting: max 5 failed attempts per (IP, normalized identifier) in 15 mins (prevents remote account lockout DoS)
         $stmt = $db->prepare("
             SELECT COUNT(*) FROM login_attempts
-            WHERE (ip_address = ? OR username_or_mobile = ?)
+            WHERE ip_address = ? AND username_or_mobile = ?
               AND attempt_time > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
               AND is_successful = 0
         ");
-        $stmt->execute([$ip, $identifier]);
-        $failedCount = (int)$stmt->fetchColumn();
+        $stmt->execute([$ip, $normalizedId]);
+        $failedPairCount = (int)$stmt->fetchColumn();
 
-        if ($failedCount >= 5) {
+        // Also enforce a broader per-IP brute-force cap (25 failures in 15 mins)
+        $ipStmt = $db->prepare("
+            SELECT COUNT(*) FROM login_attempts
+            WHERE ip_address = ?
+              AND attempt_time > DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+              AND is_successful = 0
+        ");
+        $ipStmt->execute([$ip]);
+        $failedIpCount = (int)$ipStmt->fetchColumn();
+
+        if ($failedPairCount >= 5 || $failedIpCount >= 25) {
             return [
                 'success' => false,
                 'message' => __('rate_limit_exceeded', 'Too many failed login attempts. Please wait 15 minutes before trying again.')
             ];
         }
-
-        // Search user by email or mobile
-        $cleanMobile = preg_replace('/\D/', '', $identifier);
 
         // Check user credentials
         $stmt = $db->prepare("
@@ -639,15 +666,15 @@ class AuthService
             FROM users
             WHERE (email = ? OR mobile = ?) LIMIT 1
         ");
-        $stmt->execute([$identifier, $cleanMobile ?: $identifier]);
+        $stmt->execute([trim($identifier), $cleanMobile ?: trim($identifier)]);
         $user = $stmt->fetch();
 
         if (!$user || !password_verify($password, $user['password_hash'])) {
-            // Record failed attempt
+            // Record failed attempt with normalized identifier
             $logStmt = $db->prepare("INSERT INTO login_attempts (ip_address, username_or_mobile, attempt_time, is_successful) VALUES (?, ?, NOW(), 0)");
-            $logStmt->execute([$ip, $identifier]);
+            $logStmt->execute([$ip, $normalizedId]);
 
-            AuditService::log('LOGIN_FAILED', 'USER', $user ? (string)$user['id'] : null, ['identifier' => $identifier]);
+            AuditService::log('LOGIN_FAILED', 'USER', $user ? (string)$user['id'] : null, ['identifier' => $normalizedId]);
 
             return [
                 'success' => false,
@@ -655,11 +682,11 @@ class AuthService
             ];
         }
 
-        // If in strict production and demo logins are not explicitly allowed, warn if using default Welcome@2026
-        $isProduction = strtolower(\App\Config\Config::get('APP_ENV', 'development')) === 'production';
-        $allowDemo = filter_var(\App\Config\Config::get('APP_ALLOW_DEMO', 'true'), FILTER_VALIDATE_BOOLEAN);
+        // In production, block default demo password Welcome@2026 unless APP_ALLOW_DEMO=true is explicitly set
+        $isProduction = strtolower((string)\App\Config\Config::get('APP_ENV', 'production')) === 'production';
+        $allowDemo = filter_var(\App\Config\Config::get('APP_ALLOW_DEMO', 'false'), FILTER_VALIDATE_BOOLEAN);
         if ($isProduction && !$allowDemo && password_verify('Welcome@2026', $user['password_hash'])) {
-            AuditService::log('DEMO_CREDENTIALS_BLOCKED_IN_PRODUCTION', 'USER', (string)$user['id'], ['identifier' => $identifier]);
+            AuditService::log('DEMO_CREDENTIALS_BLOCKED_IN_PRODUCTION', 'USER', (string)$user['id'], ['identifier' => $normalizedId]);
             return [
                 'success' => false,
                 'message' => 'Default demo password is deactivated in production. Please change your password or set APP_ALLOW_DEMO=true in .env.'
@@ -673,9 +700,13 @@ class AuthService
             ];
         }
 
-        // Record successful attempt & clear old attempts
+        // Clear prior failed attempts for this (IP, identifier) and record successful login
+        $db->prepare("DELETE FROM login_attempts WHERE ip_address = ? AND username_or_mobile = ? AND is_successful = 0")
+           ->execute([$ip, $normalizedId]);
         $logStmt = $db->prepare("INSERT INTO login_attempts (ip_address, username_or_mobile, attempt_time, is_successful) VALUES (?, ?, NOW(), 1)");
-        $logStmt->execute([$ip, $identifier]);
+        $logStmt->execute([$ip, $normalizedId]);
+
+        self::clearUserCache();
 
         // Regenerate session to prevent fixation
         session_regenerate_id(true);
@@ -718,6 +749,7 @@ class AuthService
             AuditService::log('LOGOUT', 'USER', (string)self::id());
         }
 
+        self::clearUserCache();
         $_SESSION = [];
         if (ini_get("session.use_cookies")) {
             $params = session_get_cookie_params();
@@ -745,6 +777,17 @@ class AuthService
         return hash_equals($_SESSION['csrf_token'], $token);
     }
 
+    /**
+     * Validate CSRF token from X-CSRF-Token header, POST body, or decoded JSON payload
+     */
+    public static function validateRequestCsrf(?array $jsonPayload = null): bool
+    {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN']
+            ?? $_POST['csrf_token']
+            ?? ($jsonPayload['csrf_token'] ?? null);
+        return self::validateCsrfToken(is_string($token) ? $token : null);
+    }
+
     public static function canAccessLocation(int $userId, int $districtId, ?int $blockId = null): bool
     {
         $db = Database::getConnection();
@@ -753,12 +796,39 @@ class AuthService
         $u = $stmt->fetch();
         if (!$u) return false;
 
-        // Retailer mode, ADMIN, and DISTRIBUTOR can access any active location for applications
-        if (self::canAccessRetailerMode($userId) || in_array($u['role'], ['USER', 'ADMIN', 'DISTRIBUTOR'], true) || (int)($u['assigned_all_districts'] ?? 0) === 1) {
+        // ADMIN or users explicitly granted all-district access
+        if ($u['role'] === 'ADMIN' || (int)($u['assigned_all_districts'] ?? 0) === 1) {
             return true;
         }
 
-        // Dedicated OPERATOR or staff checking location access
+        // DISTRIBUTOR: enforce location_permissions if configured (otherwise allow if no restrictive rows)
+        if ($u['role'] === 'DISTRIBUTOR') {
+            $permCountStmt = $db->prepare("SELECT COUNT(*) FROM location_permissions WHERE user_id = ?");
+            $permCountStmt->execute([$userId]);
+            $hasExplicitPerms = (int)$permCountStmt->fetchColumn() > 0;
+            if (!$hasExplicitPerms) {
+                return true;
+            }
+            if ($blockId !== null) {
+                $pChk = $db->prepare("
+                    SELECT 1 FROM location_permissions
+                    WHERE user_id = ? AND district_id = ? AND (block_id = ? OR block_id IS NULL)
+                    LIMIT 1
+                ");
+                $pChk->execute([$userId, $districtId, $blockId]);
+                return (bool)$pChk->fetchColumn();
+            }
+            $pChk = $db->prepare("SELECT 1 FROM location_permissions WHERE user_id = ? AND district_id = ? LIMIT 1");
+            $pChk->execute([$userId, $districtId]);
+            return (bool)$pChk->fetchColumn();
+        }
+
+        // Retailers (USER / dual-role retailer mode) can submit for any active location
+        if ($u['role'] === 'USER' || self::canAccessRetailerMode($userId)) {
+            return true;
+        }
+
+        // Dedicated OPERATOR checking location access
         if ($blockId !== null) {
             return self::isOperatorAssignedToBlock($userId, $districtId, $blockId);
         }

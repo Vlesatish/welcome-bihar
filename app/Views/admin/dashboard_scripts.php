@@ -832,5 +832,3 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
-
-<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

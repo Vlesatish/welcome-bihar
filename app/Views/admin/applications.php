@@ -533,7 +533,7 @@
                                             <?php endif; ?>
 
                                             <!-- Chat Trigger -->
-                                            <a href="/application/view?id=<?= $app['id'] ?>#chat" class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none" title="Open Chat">
+                                            <a href="/applications/view?id=<?= $app['id'] ?>#chat" class="btn btn-xs btn-outline-info rounded-2 px-1.5 py-1 text-decoration-none" title="Open Chat">
                                                 <i class="bi bi-chat-dots"></i>
                                             </a>
                                         </div>
@@ -597,7 +597,6 @@
 
 <?php require __DIR__ . '/applications_modals.php'; ?>
 
-
 <script>
 function changeAppPerPage(val) {
     const url = new URL(window.location.href);
@@ -606,3 +605,5 @@ function changeAppPerPage(val) {
     window.location.href = url.toString();
 }
 </script>
+
+<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

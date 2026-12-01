@@ -28,7 +28,7 @@
 <!-- Summary KPI Cards -->
 <div class="row g-3 mb-4">
     <!-- Total Registered Users -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -42,7 +42,7 @@
     </div>
 
     <!-- Location Set -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=SET" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'SET' ? 'border-success border-2' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -56,7 +56,7 @@
     </div>
 
     <!-- Location Not Set -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=NOT_SET" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'NOT_SET' ? 'border-warning border-2' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -70,7 +70,7 @@
     </div>
 
     <!-- Active Users -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?status=ACTIVE" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $status === 'ACTIVE' ? 'border-primary border-2' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -84,7 +84,7 @@
     </div>
 
     <!-- Inactive Users -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?status=INACTIVE" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $status === 'INACTIVE' ? 'border-danger border-2' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -98,7 +98,7 @@
     </div>
 
     <!-- Invalid Location Flag (if any exists) -->
-    <div class="col-6 col-md-2">
+    <div class="col-6 col-sm-4 col-xl-2">
         <a href="/admin/users?location_status=INVALID" class="text-decoration-none">
             <div class="wb-card h-100 p-3 border rounded-3 bg-white shadow-2xs hover-shadow transition <?= $locationStatus === 'INVALID' ? 'border-danger border-2' : '' ?>">
                 <div class="d-flex align-items-center justify-content-between mb-1">
@@ -142,7 +142,7 @@
             </div>
 
             <!-- Role Filter -->
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-sm-4 col-xl-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">User Role</label>
                 <select name="role" class="form-select form-select-sm">
                     <option value="">-- All Roles --</option>
@@ -165,7 +165,7 @@
             </div>
 
             <!-- Location Status Filter -->
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-sm-4 col-xl-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Location Status</label>
                 <select name="location_status" class="form-select form-select-sm">
                     <option value="">-- All Locations --</option>
@@ -176,7 +176,7 @@
             </div>
 
             <!-- District Dropdown -->
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-sm-4 col-xl-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Profile District</label>
                 <select name="district_id" id="filter_district_id" class="form-select form-select-sm" onchange="onFilterDistrictChange(this.value)">
                     <option value="">-- All Districts --</option>
@@ -189,7 +189,7 @@
             </div>
 
             <!-- Block Dropdown (Cascading) -->
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-sm-4 col-xl-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Profile Block</label>
                 <select name="block_id" id="filter_block_id" class="form-select form-select-sm" <?= empty($districtId) ? 'disabled' : '' ?>>
                     <option value="">-- All Blocks --</option>
@@ -213,7 +213,7 @@
                     <option value="ALL" <?= ($limit ?? 25) >= 5000 ? 'selected' : '' ?>>All</option>
                 </select>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-sm-4 col-xl-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Registered Date</label>
                 <select name="date_filter" class="form-select form-select-sm">
                     <option value="ALL" <?= $dateFilter === 'ALL' ? 'selected' : '' ?>>All Time</option>
@@ -1134,6 +1134,56 @@ async function removeBlockAssignment(userId, distId, blkId, blkName) {
     }
 }
 
+async function onGrantBlockChange() {
+    const distEl = document.getElementById('grant_district_id');
+    const blkEl = document.getElementById('grant_block_id');
+    const container = document.getElementById('grant_codes_container');
+    const badge = document.getElementById('grant_codes_badge');
+    if (!distEl || !blkEl || !container) return;
+
+    const distId = distEl.value;
+    const blkId = blkEl.value;
+    if (!distId || !blkId) {
+        container.innerHTML = '<div class="text-muted small py-1"><i class="bi bi-geo-alt me-1"></i>Please select a District and Block above to load active application codes.</div>';
+        if (badge) { badge.textContent = 'Select Block'; badge.className = 'badge bg-secondary-subtle text-secondary small'; }
+        return;
+    }
+
+    container.innerHTML = '<div class="text-muted small py-1"><span class="spinner-border spinner-border-sm me-1"></span>Loading codes...</div>';
+    if (badge) { badge.textContent = 'Loading...'; badge.className = 'badge bg-info-subtle text-info small'; }
+
+    try {
+        const res = await fetch(`/admin/staff-routing/api-block-data?district_id=${encodeURIComponent(distId)}&block_id=${encodeURIComponent(blkId)}`);
+        const data = await res.json();
+        const codes = (data.rate_codes && data.rate_codes.length > 0) ? data.rate_codes : (data.active_codes || []);
+
+        if (!codes || codes.length === 0) {
+            container.innerHTML = '<div class="text-muted small py-1"><i class="bi bi-info-circle me-1 text-primary"></i>No custom rates configured for this block.</div>';
+            if (badge) { badge.textContent = 'No Rates'; badge.className = 'badge bg-warning-subtle text-warning small'; }
+            return;
+        }
+
+        let html = '';
+        codes.forEach(item => {
+            const code = (typeof item === 'object' ? item.code : item).toUpperCase();
+            const fee = (typeof item === 'object' && item.fee_amount) ? ('₹' + parseFloat(item.fee_amount).toFixed(0)) : '';
+            html += `
+                <div class="form-check d-flex align-items-center gap-1 mb-1">
+                    <input class="form-check-input mt-0" type="checkbox" name="application_codes[]" value="${code}" id="grant_code_${code}" checked>
+                    <label class="form-check-label small fw-semibold cursor-pointer" for="grant_code_${code}">
+                        ${code} ${fee ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">${fee}</span>` : ''}
+                    </label>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+        if (badge) { badge.textContent = `${codes.length} Active Code(s)`; badge.className = 'badge bg-success-subtle text-success small'; }
+    } catch (e) {
+        container.innerHTML = '<div class="text-danger small py-1"><i class="bi bi-exclamation-triangle me-1"></i>Could not load block codes.</div>';
+        if (badge) { badge.textContent = 'Error'; badge.className = 'badge bg-danger-subtle text-danger small'; }
+    }
+}
+
 async function onMngBlockChange() {
     const distId = document.getElementById('mng_district_id').value;
     const blkId = document.getElementById('mng_block_id').value;
@@ -1277,11 +1327,6 @@ function onEditLocDistrictChange(distId, selectedBlockId = 0) {
     blkSelect.disabled = false;
 }
 
-</script>
-
-<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>
-
-<script>
 function changeUsersPerPage(val) {
     const url = new URL(window.location.href);
     url.searchParams.set('limit', val);
@@ -1289,3 +1334,5 @@ function changeUsersPerPage(val) {
     window.location.href = url.toString();
 }
 </script>
+
+<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

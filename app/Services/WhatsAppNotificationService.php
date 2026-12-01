@@ -908,7 +908,7 @@ class WhatsAppNotificationService
                     event_key, event_type, application_id, recipient_user_id, recipient_mobile,
                     message_body, status, attempts, next_attempt_at, last_error, created_at, updated_at
                 ) VALUES (
-                    ?, 'OPERATOR_ACCESS_GRANTED', 0, ?, ?,
+                    ?, 'OPERATOR_ACCESS_GRANTED', NULL, ?, ?,
                     ?, 'PENDING', 0, NOW(), NULL, NOW(), NOW()
                 )
                 ON DUPLICATE KEY UPDATE updated_at = NOW()

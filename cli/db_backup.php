@@ -78,6 +78,16 @@ fwrite($fp, "SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';\n\n");
 $tablesStmt = $db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
 $tables = $tablesStmt->fetchAll(\PDO::FETCH_NUM);
 
+// Use a single consistent InnoDB snapshot across all tables
+$inSnapshotTx = false;
+try {
+    $db->exec("SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+    $db->exec("START TRANSACTION WITH CONSISTENT SNAPSHOT");
+    $inSnapshotTx = true;
+} catch (\Throwable $e) {
+    // Non-transactional fallback
+}
+
 $totalRowsBackedUp = 0;
 
 foreach ($tables as $tRow) {
@@ -105,8 +115,13 @@ foreach ($tables as $tRow) {
         $dataStmt = $db->query("SELECT * FROM `{$tableName}`");
         $chunkSize = 100;
         $batch = [];
+        $cols = [];
 
         while ($row = $dataStmt->fetch(\PDO::FETCH_ASSOC)) {
+            if (empty($cols)) {
+                $cols = array_map(fn($c) => "`{$c}`", array_keys($row));
+            }
+
             $escaped = array_map(function ($val) use ($db) {
                 if ($val === null) {
                     return 'NULL';
@@ -117,14 +132,12 @@ foreach ($tables as $tRow) {
             $batch[] = "(" . implode(', ', $escaped) . ")";
 
             if (count($batch) >= $chunkSize) {
-                $cols = array_map(fn($c) => "`{$c}`", array_keys($row));
                 fwrite($fp, "INSERT INTO `{$tableName}` (" . implode(', ', $cols) . ") VALUES\n" . implode(",\n", $batch) . ";\n");
                 $batch = [];
             }
         }
 
-        if (!empty($batch)) {
-            $cols = array_map(fn($c) => "`{$c}`", array_keys($row));
+        if (!empty($batch) && !empty($cols)) {
             fwrite($fp, "INSERT INTO `{$tableName}` (" . implode(', ', $cols) . ") VALUES\n" . implode(",\n", $batch) . ";\n");
         }
 
@@ -133,6 +146,12 @@ foreach ($tables as $tRow) {
 
     $totalRowsBackedUp += $rowCount;
     echo "Done ({$rowCount} rows)\n";
+}
+
+if ($inSnapshotTx) {
+    try {
+        $db->exec("COMMIT");
+    } catch (\Throwable $e) {}
 }
 
 fwrite($fp, "SET FOREIGN_KEY_CHECKS = 1;\n");

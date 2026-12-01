@@ -10,24 +10,33 @@
                     <h1 class="h6 fw-bold mb-0 text-dark">Add Balance</h1>
                 </div>
 
+                <?php
+                    $prefillAmtRaw = isset($_GET['amount']) && is_numeric($_GET['amount']) ? (float)$_GET['amount'] : 0;
+                    $prefillAmt = ($prefillAmtRaw >= 50 && $prefillAmtRaw <= 50000) ? $prefillAmtRaw : '';
+                ?>
                 <form method="POST" action="/wallet/topup/initiate" id="topup-initiate-form">
                     <?= csrf_field() ?>
 
                     <div class="mb-3">
                         <label for="topup_amount_input" class="form-label small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">
-                            Amount (₹)
+                            Amount (₹) <span class="text-muted fw-normal text-none">(Min ₹50 – Max ₹50,000)</span>
                         </label>
                         <div class="input-group input-group-lg">
                             <span class="input-group-text bg-light fw-bold text-dark border-end-0">₹</span>
                             <input type="number" name="amount" id="topup_amount_input"
                                    class="form-control form-control-lg fw-bold text-dark border-start-0"
-                                   min="50" max="50000" step="any" value="" placeholder="Enter amount"
+                                   min="50" max="50000" step="any" value="<?= e((string)$prefillAmt) ?>" placeholder="Enter amount"
                                    required autocomplete="off">
+                        </div>
+                        <div class="d-flex flex-wrap gap-1.5 mt-2">
+                            <?php foreach ([200, 500, 1000, 2000, 5000] as $quickAmt): ?>
+                                <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill px-2.5 py-1 fw-semibold" onclick="const inp=document.getElementById('topup_amount_input'); if(inp){ inp.value='<?= $quickAmt ?>'; inp.dispatchEvent(new Event('input', {bubbles:true})); }">+₹<?= number_format($quickAmt) ?></button>
+                            <?php endforeach; ?>
                         </div>
                         <div id="amount-validation-feedback" class="text-danger small mt-1 d-none" style="font-size: 0.8rem;"></div>
                     </div>
 
-                    <button type="submit" id="btn-submit-topup" class="btn btn-warning btn-lg w-100 fw-bold shadow-sm py-2.5 d-flex align-items-center justify-content-center gap-2" disabled>
+                    <button type="submit" id="btn-submit-topup" class="btn btn-warning btn-lg w-100 fw-bold shadow-sm py-2.5 d-flex align-items-center justify-content-center gap-2" <?= $prefillAmt === '' ? 'disabled' : '' ?>>
                         <i class="bi bi-qr-code-scan"></i>
                         <span>Generate UPI QR Code</span>
                     </button>

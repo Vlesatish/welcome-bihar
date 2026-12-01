@@ -302,8 +302,15 @@ class UserController
             }
 
             if (!empty($newPassword)) {
-                if (strlen($newPassword) < 6) {
-                    throw new \Exception('Password must be at least 6 characters.');
+                $currentPassword = (string)($_POST['current_password'] ?? '');
+                $pwStmt = $db->prepare("SELECT password_hash FROM users WHERE id = ? LIMIT 1");
+                $pwStmt->execute([$userId]);
+                $existingHash = (string)($pwStmt->fetchColumn() ?: '');
+                if ($currentPassword === '' || !password_verify($currentPassword, $existingHash)) {
+                    throw new \Exception('Current password is required and must be correct to set a new password.');
+                }
+                if (strlen($newPassword) < 8) {
+                    throw new \Exception('New password must be at least 8 characters.');
                 }
                 $hash = password_hash($newPassword, PASSWORD_BCRYPT);
                 $stmt = $db->prepare("
@@ -313,6 +320,7 @@ class UserController
                     WHERE id = ?
                 ");
                 $stmt->execute([$name, $centerName, $profileState, $profileDistrictId, $profileBlockId, $centerAddress, $hash, $userId]);
+                session_regenerate_id(true);
             } else {
                 $stmt = $db->prepare("
                     UPDATE users

@@ -243,14 +243,23 @@ class DataTypeController
         $announcement = trim($_POST['announcement'] ?? '');
         $warningImage = trim($_POST['warning_image'] ?? '');
 
-        // Handle uploaded warning image
+        // Handle uploaded warning image with strict size & binary MIME verification
         if (!empty($_FILES['warning_image_file']['name']) && $_FILES['warning_image_file']['error'] === UPLOAD_ERR_OK) {
             $file = $_FILES['warning_image_file'];
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+            $maxNoticeBytes = 5 * 1024 * 1024;
+            $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+            $mimeOk = true;
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $det = $finfo ? strtolower((string)finfo_file($finfo, $file['tmp_name'])) : '';
+                if ($finfo) finfo_close($finfo);
+                $mimeOk = in_array($det, $allowedMimes, true);
+            }
+            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) && $file['size'] <= $maxNoticeBytes && $mimeOk) {
                 $upDir = dirname(dirname(__DIR__)) . '/public/uploads/notices';
                 if (!is_dir($upDir)) mkdir($upDir, 0755, true);
-                $safeName = 'notice_' . date('Ymd_His') . '.' . $ext;
+                $safeName = 'notice_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
                 if (move_uploaded_file($file['tmp_name'], $upDir . '/' . $safeName)) {
                     $warningImage = '/uploads/notices/' . $safeName;
                 }

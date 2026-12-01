@@ -201,7 +201,7 @@
                                 <td class="py-2.5 text-end pe-3">
                                     <div class="btn-group btn-group-sm">
                                         <button type="button" class="btn btn-outline-secondary btn-sm px-2 py-0.5"
-                                                onclick='editRateRule(<?= json_encode($r) ?>)' title="Edit Rule">
+                                                onclick='editRateRule(<?= htmlspecialchars(json_encode($r, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)' title="Edit Rule">
                                             <i class="bi bi-pencil me-1"></i>Edit
                                         </button>
                                         <form method="POST" action="/admin/data-types/rate-rules/delete" onsubmit="return confirm('Delete this block rate?');" style="display:inline;">

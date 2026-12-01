@@ -173,7 +173,7 @@
 
                                             <!-- Manual Review Modal Trigger -->
                                             <button type="button" class="btn btn-xs btn-outline-warning py-1 px-2"
-                                                    onclick='openManualModal(<?= json_encode($ord) ?>)'>
+                                                    onclick='openManualModal(<?= htmlspecialchars(json_encode($ord, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)'>
                                                 <i class="bi bi-check2-circle me-1"></i> Manual Verify
                                             </button>
                                         <?php else: ?>

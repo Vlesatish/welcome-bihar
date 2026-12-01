@@ -239,7 +239,7 @@
                             </td>
                             <td class="text-end">
                                 <div class="d-flex align-items-center justify-content-end gap-1">
-                                    <button type="button" class="btn btn-xs btn-outline-primary p-1 rounded-2" title="Edit Field" onclick='editField(<?= json_encode($f) ?>)'>
+                                    <button type="button" class="btn btn-xs btn-outline-primary p-1 rounded-2" title="Edit Field" onclick='editField(<?= htmlspecialchars(json_encode($f, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)'>
                                         <i class="bi bi-pencil"></i>
                                     </button>
                                     <?php if (!$isCore): ?>

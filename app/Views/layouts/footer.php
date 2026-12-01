@@ -20,9 +20,20 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <!-- Custom Application JS -->
 <script src="/assets/js/app.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') ?: time() ?>"></script>
+<?php
+    $footerUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
+    $needsUtiCrop = \App\Services\AuthService::check() && (
+        str_starts_with($footerUri, '/services/pan-card') ||
+        str_starts_with($footerUri, '/applications') ||
+        str_starts_with($footerUri, '/admin/applications') ||
+        str_starts_with($footerUri, '/admin/dashboard')
+    );
+?>
+<?php if ($needsUtiCrop): ?>
 <!-- UTI PSA Photo & Signature Cropping Engine -->
 <script src="/assets/js/uti_crop_tool.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/js/uti_crop_tool.js') ?: time() ?>"></script>
 <?php require __DIR__ . '/uti_crop_modal.php'; ?>
+<?php endif; ?>
 
 </body>
 </html>

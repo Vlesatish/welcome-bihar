@@ -138,7 +138,9 @@
   <div class="card" style="margin-bottom:0;">
     <label for="portalUrlInput">Welcome Bihar Portal URL:</label>
     <input type="text" id="portalUrlInput" placeholder="https://bihargo.xyz">
-    <button type="button" id="btnSavePortal" class="btn btn-slate">Save Portal URL</button>
+    <label for="workerKeyInput" style="margin-top:8px;">Worker API Key (X-Worker-Key):</label>
+    <input type="password" id="workerKeyInput" placeholder="Paste PAN_WORKER_API_KEY from server .env" style="width:100%;padding:7px 9px;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#f8fafc;font-size:12px;outline:none;">
+    <button type="button" id="btnSavePortal" class="btn btn-slate">Save Portal Settings</button>
     <div id="statusMsg" class="status"></div>
   </div>
 

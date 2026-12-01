@@ -116,17 +116,20 @@ class ReconciliationController
         $statusRes = $this->provider->checkPaymentStatus($orderId);
 
         if ($statusRes['status'] === 'PAID') {
-            $walletCtrl = new WalletController();
-            $walletCtrl->executeOrderCredit(
-                (int)$order['id'],
-                $statusRes['provider_txn_id'] ?? null,
-                $statusRes['utr'] ?? null,
-                $statusRes['raw'] ?? null,
-                isset($statusRes['amount']) ? (float)$statusRes['amount'] : null,
-                'INR',
-                $order['order_id']
-            );
-            $_SESSION['flash_success'] = "Payment verified with ALL API provider! Order marked PAID and wallet credited.";
+            try {
+                $walletCtrl = new WalletController();
+                $walletCtrl->executeOrderCredit(
+                    (int)$order['id'],
+                    $statusRes['provider_txn_id'] ?? null,
+                    $statusRes['utr'] ?? null,
+                    $statusRes['raw'] ?? null,
+                    isset($statusRes['amount']) && is_numeric($statusRes['amount']) ? (float)$statusRes['amount'] : null
+                );
+                $_SESSION['flash_success'] = "Payment verified with ALL API provider! Order marked PAID and wallet credited.";
+            } catch (\Throwable $e) {
+                error_log("Recheck credit error for {$orderId}: " . $e->getMessage());
+                $_SESSION['flash_error'] = "Payment status PAID from provider, but credit blocked: " . $e->getMessage();
+            }
         } else {
             $_SESSION['flash_info'] = "Status from provider: " . $statusRes['status'] . " (" . $statusRes['message'] . ")";
         }
@@ -201,7 +204,7 @@ class ReconciliationController
                 $idempotencyKey = "TOPUP_ORDER_{$order['id']}_{$orderId}";
 
                 // Credit wallet inside current transaction
-                WalletService::credit(
+                $creditRes = WalletService::credit(
                     $userId,
                     $amount,
                     'TOPUP_CREDIT',
@@ -214,10 +217,13 @@ class ReconciliationController
                     AuthService::id()
                 );
 
+                $creditedTxnId = !empty($creditRes['transaction_id']) ? (int)$creditRes['transaction_id'] : null;
+
                 $upd = $db->prepare("
                     UPDATE topup_orders
                     SET status = 'PAID',
                         is_credited = 1,
+                        credited_wallet_txn_id = COALESCE(?, credited_wallet_txn_id),
                         provider_txn_id = COALESCE(provider_txn_id, 'MANUAL_VERIFIED'),
                         provider_utr = COALESCE(?, provider_utr),
                         credited_at = NOW(),
@@ -227,7 +233,7 @@ class ReconciliationController
                         updated_at = NOW()
                     WHERE id = ?
                 ");
-                $upd->execute([$utr ?: null, AuthService::id(), $remarks, $order['id']]);
+                $upd->execute([$creditedTxnId, $utr ?: null, AuthService::id(), $remarks, $order['id']]);
 
                 AuditService::log('TOPUP_MANUAL_APPROVED', 'TOPUP_ORDER', (string)$order['id'], [
                     'order_id' => $orderId,

@@ -82,7 +82,9 @@ trait ApplicationStatusTrait
             }
 
             if ($currentStatus === $newStatus && empty($resultFilePath) && empty($adminRemarks)) {
-                $db->commit();
+                if ($ownsTransaction && $db->inTransaction()) {
+                    $db->commit();
+                }
                 return ['success' => true, 'message' => 'Status is already ' . $newStatus];
             }
 
@@ -107,7 +109,8 @@ trait ApplicationStatusTrait
             // 4. Role-specific constraints
             if ($actorRole === 'DISTRIBUTOR') {
                 $setStmt = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'distributor_review_required'");
-                $reviewEnabled = (int)($setStmt->fetchColumn() ?: 1);
+                $setVal = $setStmt->fetchColumn();
+                $reviewEnabled = ($setVal === false) ? 1 : (int)$setVal;
 
                 if (!$reviewEnabled) {
                     throw new Exception("Distributor review is currently disabled by administrator.");
@@ -229,7 +232,8 @@ trait ApplicationStatusTrait
             // Refund logic if application is REJECTED
             if ($newStatus === 'REJECTED') {
                 $refSet = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'refund_on_rejection'");
-                $refundActive = (int)($refSet->fetchColumn() ?: 1);
+                $refVal = $refSet->fetchColumn();
+                $refundActive = ($refVal === false) ? 1 : (int)$refVal;
 
                 $feeDebited = (float)$app['fee_debited'];
                 $isAlreadyRefunded = (int)($app['is_refunded'] ?? 0);
@@ -252,23 +256,32 @@ trait ApplicationStatusTrait
                     $db->prepare("UPDATE applications SET is_refunded = 1 WHERE id = ?")->execute([$appId]);
                 }
 
-                // If distributor was previously paid commission, reverse it cleanly
+                // If distributor was previously paid commission, reverse it cleanly (do not block rejection if balance is low)
                 if (!empty($app['is_commission_paid']) && $app['distributor_id'] && (float)$app['commission_credited'] > 0) {
                     $distComm = (float)$app['commission_credited'];
                     $revKey = "COMM_REV_APP_{$appId}_{$app['distributor_id']}";
-                    WalletService::debit(
-                        (int)$app['distributor_id'],
-                        $distComm,
-                        'APPLICATION_FEE_DEBIT',
-                        'APPLICATION',
-                        (string)$appId,
-                        $revKey,
-                        "Commission reversal on rejected application ({$app['app_ref']})",
-                        "Commission reversal on rejected application ({$app['app_ref']})",
-                        "Reversed due to rejection",
-                        $actorUserId
-                    );
-                    $db->prepare("UPDATE applications SET is_commission_paid = 0 WHERE id = ?")->execute([$appId]);
+                    try {
+                        WalletService::debit(
+                            (int)$app['distributor_id'],
+                            $distComm,
+                            'ADMIN_ADJUSTMENT',
+                            'APPLICATION',
+                            (string)$appId,
+                            $revKey,
+                            "Commission reversal on rejected application ({$app['app_ref']})",
+                            "Commission reversal on rejected application ({$app['app_ref']})",
+                            "Reversed due to rejection",
+                            $actorUserId
+                        );
+                        $db->prepare("UPDATE applications SET is_commission_paid = 0 WHERE id = ?")->execute([$appId]);
+                    } catch (\Throwable $commEx) {
+                        error_log("Commission reversal skipped for app {$appId} (distributor {$app['distributor_id']}): " . $commEx->getMessage());
+                        AuditService::log('COMMISSION_REVERSAL_PENDING', 'APPLICATION', (string)$appId, [
+                            'distributor_id' => (int)$app['distributor_id'],
+                            'amount' => $distComm,
+                            'reason' => $commEx->getMessage()
+                        ], $actorUserId, $actorRole);
+                    }
                 }
             }
 

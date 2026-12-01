@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-// Built-in PHP development server: serve existing static assets directly
+// Built-in PHP development server: serve existing static assets directly (excluding protected /uploads/)
 if (php_sapi_name() === 'cli-server') {
     $urlPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
     if ($urlPath !== null && $urlPath !== '/' && $urlPath !== '') {
@@ -16,28 +16,12 @@ if (php_sapi_name() === 'cli-server') {
             exit;
         }
 
-        $staticFile = __DIR__ . $urlPath;
-        if (file_exists($staticFile) && is_file($staticFile)) {
-            return false;
-        }
-
-        // Fallback: check storage/uploads if file was uploaded to storage directory
-        if (str_starts_with($urlPath, '/uploads/')) {
-            $storageTarget = dirname(__DIR__) . '/storage' . $urlPath;
-            if (file_exists($storageTarget) && is_file($storageTarget)) {
-                $ext = strtolower(pathinfo($storageTarget, PATHINFO_EXTENSION));
-                $mimes = [
-                    'pdf' => 'application/pdf',
-                    'jpg' => 'image/jpeg',
-                    'jpeg' => 'image/jpeg',
-                    'png' => 'image/png'
-                ];
-                $mime = $mimes[$ext] ?? 'application/octet-stream';
-                header('Content-Type: ' . $mime);
-                header('Content-Length: ' . filesize($storageTarget));
-                header('Content-Disposition: inline; filename="' . basename($storageTarget) . '"');
-                readfile($storageTarget);
-                exit;
+        // Route /uploads/* through the secured PHP handler below (enforces realpath + auth)
+        if (!str_starts_with($urlPath, '/uploads/')) {
+            $pubRoot = realpath(__DIR__);
+            $staticFile = realpath(__DIR__ . $urlPath);
+            if ($pubRoot !== false && $staticFile !== false && str_starts_with($staticFile, $pubRoot . DIRECTORY_SEPARATOR) && is_file($staticFile)) {
+                return false;
             }
         }
     }
@@ -69,9 +53,9 @@ require_once dirname(__DIR__) . '/app/helpers.php';
 \App\Config\Config::init();
 \App\Services\SystemUpdateService::ensureSchema();
 
-// Environment-aware error reporting: log errors securely, suppress browser traces in production
-$isProduction = strtolower(\App\Config\Config::get('APP_ENV', 'development')) === 'production'
-    || strtolower(\App\Config\Config::get('APP_DEBUG', 'true')) === 'false';
+// Environment-aware error reporting: fail safe to production defaults if .env is missing
+$isProduction = strtolower((string)\App\Config\Config::get('APP_ENV', 'production')) === 'production'
+    || strtolower((string)\App\Config\Config::get('APP_DEBUG', 'false')) === 'false';
 
 $logDir = dirname(__DIR__) . '/storage/logs';
 if (!is_dir($logDir)) {
@@ -93,7 +77,6 @@ if ($isProduction) {
 // Set security headers
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');
-header('X-XSS-Protection: 1; mode=block');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: geolocation=(), camera=(self), microphone=()');
 
@@ -134,11 +117,41 @@ if (preg_match('#^/(?:user|admin|applications)/(uploads/.+)$#i', $requestUri, $p
     exit;
 }
 if (str_starts_with($requestUri, '/uploads/')) {
-    $pubTarget = __DIR__ . $requestUri;
-    $storTarget = dirname(__DIR__) . '/storage' . $requestUri;
-    $targetFile = (file_exists($pubTarget) && is_file($pubTarget)) 
-        ? $pubTarget 
-        : ((file_exists($storTarget) && is_file($storTarget)) ? $storTarget : null);
+    $decodedUri = rawurldecode($requestUri);
+    // Block path traversal sequences, backslashes, and null bytes
+    if (str_contains($decodedUri, '..') || str_contains($decodedUri, '\\') || str_contains($decodedUri, "\0")) {
+        http_response_code(400);
+        exit('Invalid file path.');
+    }
+
+    // Allow only non-PII public subfolders without authentication; all citizen uploads require auth or valid worker key
+    $isPublicAsset = (bool)preg_match('#^/uploads/(?:notices|branding|qr)/#i', $decodedUri);
+    $workerKeyConfigured = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
+    $providedWorkerKey = trim((string)($_SERVER['HTTP_X_WORKER_KEY'] ?? $_GET['worker_key'] ?? ''));
+    $hasValidWorkerKey = ($workerKeyConfigured !== '' && $providedWorkerKey !== '' && hash_equals($workerKeyConfigured, $providedWorkerKey));
+
+    if (!$isPublicAsset && !\App\Services\AuthService::check() && !$hasValidWorkerKey) {
+        http_response_code(403);
+        exit('Authentication required to access uploaded documents.');
+    }
+
+    $pubUploadsBase = realpath(__DIR__ . '/uploads');
+    $storUploadsBase = realpath(dirname(__DIR__) . '/storage/uploads');
+    $relSubPath = substr($decodedUri, strlen('/uploads/'));
+
+    $targetFile = null;
+    if ($storUploadsBase !== false) {
+        $cand = realpath($storUploadsBase . DIRECTORY_SEPARATOR . $relSubPath);
+        if ($cand !== false && str_starts_with($cand, $storUploadsBase . DIRECTORY_SEPARATOR) && is_file($cand)) {
+            $targetFile = $cand;
+        }
+    }
+    if ($targetFile === null && $pubUploadsBase !== false) {
+        $cand = realpath($pubUploadsBase . DIRECTORY_SEPARATOR . $relSubPath);
+        if ($cand !== false && str_starts_with($cand, $pubUploadsBase . DIRECTORY_SEPARATOR) && is_file($cand)) {
+            $targetFile = $cand;
+        }
+    }
 
     if ($targetFile !== null) {
         $ext = strtolower(pathinfo($targetFile, PATHINFO_EXTENSION));
@@ -146,15 +159,25 @@ if (str_starts_with($requestUri, '/uploads/')) {
             'pdf' => 'application/pdf',
             'jpg' => 'image/jpeg',
             'jpeg' => 'image/jpeg',
-            'png' => 'image/png'
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif'
         ];
-        $mime = $mimes[$ext] ?? 'application/octet-stream';
-        header('Content-Type: ' . $mime);
+        if (!isset($mimes[$ext])) {
+            http_response_code(403);
+            exit('File type not permitted.');
+        }
+        $safeName = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($targetFile));
+        header('Content-Type: ' . $mimes[$ext]);
         header('Content-Length: ' . filesize($targetFile));
-        header('Content-Disposition: inline; filename="' . basename($targetFile) . '"');
+        header('Content-Disposition: inline; filename="' . $safeName . '"');
+        header('Cache-Control: private, max-age=300');
         readfile($targetFile);
         exit;
     }
+
+    http_response_code(404);
+    exit('File not found.');
 }
 
 // Route Dispatcher
@@ -754,6 +777,7 @@ try {
             break;
 
         case '/applications/auto-fetch':
+            if ($requestMethod !== 'POST') { http_response_code(405); exit('Method Not Allowed'); }
             $ctrl = new \App\Controllers\ApplicationController();
             $ctrl->autoFetchRtpsCertificate();
             break;
@@ -764,6 +788,7 @@ try {
             break;
 
         case '/applications/smartpds-track':
+            if ($requestMethod !== 'POST') { http_response_code(405); exit('Method Not Allowed'); }
             $ctrl = new \App\Controllers\ApplicationController();
             $ctrl->smartPdsTrack();
             break;
@@ -872,11 +897,13 @@ try {
             break;
 
         case '/api/requests/batch':
+            if ($requestMethod !== 'POST') { http_response_code(405); header('Content-Type: application/json'); echo json_encode(['success' => false, 'message' => 'Method Not Allowed']); exit; }
             $ctrl = new \App\Controllers\ApplicationController();
             $ctrl->apiSubmitBatch();
             break;
 
         case '/api/requests/update-status':
+            if ($requestMethod !== 'POST') { http_response_code(405); header('Content-Type: application/json'); echo json_encode(['success' => false, 'message' => 'Method Not Allowed']); exit; }
             $ctrl = new \App\Controllers\ApplicationController();
             $ctrl->apiUpdateStatus();
             break;
@@ -891,6 +918,7 @@ try {
             break;
 
         case '/api/requests/upload':
+            if ($requestMethod !== 'POST') { http_response_code(405); header('Content-Type: application/json'); echo json_encode(['success' => false, 'message' => 'Method Not Allowed']); exit; }
             $ctrl = new \App\Controllers\ApplicationController();
             $ctrl->apiUploadFile();
             break;
@@ -922,8 +950,8 @@ try {
     error_log("Unhandled Application Exception [{$e->getFile()}:{$e->getLine()}]: " . $e->getMessage() . "\n" . $e->getTraceAsString());
     http_response_code(500);
 
-    $isProduction = strtolower(\App\Config\Config::get('APP_ENV', 'development')) === 'production'
-        || strtolower(\App\Config\Config::get('APP_DEBUG', 'true')) === 'false';
+    $isProduction = strtolower((string)\App\Config\Config::get('APP_ENV', 'production')) === 'production'
+        || strtolower((string)\App\Config\Config::get('APP_DEBUG', 'false')) === 'false';
 
     if (str_starts_with($requestUri, '/api/') || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false)) {
         header('Content-Type: application/json');

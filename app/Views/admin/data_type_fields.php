@@ -107,7 +107,7 @@
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
                                         <button type="button" class="btn btn-outline-primary py-0 px-2"
-                                                onclick='editField(<?= json_encode($f) ?>)' title="Edit Field">
+                                                onclick='editField(<?= htmlspecialchars(json_encode($f, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)' title="Edit Field">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form method="POST" action="/admin/data-types/fields/delete" onsubmit="return confirm('Delete this field from form?')" style="display:inline;">

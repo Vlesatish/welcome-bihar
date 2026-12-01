@@ -32,7 +32,7 @@ class DistributorController
 
         // Check if distributor review is enabled in settings
         $revSetting = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'distributor_review_required'")->fetchColumn();
-        $reviewEnabled = (int)($revSetting ?: 1);
+        $reviewEnabled = ($revSetting === false) ? 1 : (int)$revSetting;
 
         // Team operators count
         $teamCountStmt = $db->prepare("SELECT COUNT(*) FROM users WHERE parent_distributor_id = ?");
@@ -223,13 +223,10 @@ class DistributorController
 
         $db->beginTransaction();
         try {
-            $uuid = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-                mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-                mt_rand(0, 0xffff),
-                mt_rand(0, 0x0fff) | 0x4000,
-                mt_rand(0, 0x3fff) | 0x8000,
-                mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-            );
+            $bytes = random_bytes(16);
+            $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+            $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+            $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
             $hash = password_hash($password, PASSWORD_BCRYPT);
 
             $ins = $db->prepare("
@@ -331,7 +328,7 @@ class DistributorController
 
         $dataTypes = $db->query("SELECT id, name_en, name_hi FROM data_types WHERE is_active = 1")->fetchAll();
         $revSetting = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'distributor_review_required'")->fetchColumn();
-        $reviewEnabled = (int)($revSetting ?: 1);
+        $reviewEnabled = ($revSetting === false) ? 1 : (int)$revSetting;
 
         require dirname(__DIR__) . '/Views/distributor/applications.php';
     }

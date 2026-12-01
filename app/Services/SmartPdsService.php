@@ -112,12 +112,22 @@ class SmartPdsService
         $httpCode = 0;
         $err = '';
 
+        $sslVerifyRaw = \App\Config\Config::get('CURL_SSL_VERIFY', 'true');
+        $sslVerify = filter_var($sslVerifyRaw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($sslVerify === null) {
+            $sslVerify = true;
+        }
+        $caBundle = dirname(__DIR__, 2) . '/storage/cacert.pem';
+
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $sslVerify);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $sslVerify ? 2 : 0);
+            if ($sslVerify && is_file($caBundle)) {
+                curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+            }
             curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
             curl_setopt($ch, CURLOPT_TIMEOUT, 20);
@@ -134,6 +144,13 @@ class SmartPdsService
 
         if ($body === false || $httpCode === 0) {
             // Fallback via PHP stream wrapper
+            $sslOpts = [
+                'verify_peer' => $sslVerify,
+                'verify_peer_name' => $sslVerify,
+            ];
+            if ($sslVerify && is_file($caBundle)) {
+                $sslOpts['cafile'] = $caBundle;
+            }
             $opts = [
                 'http' => [
                     'method' => $postJson !== null ? 'POST' : 'GET',
@@ -142,10 +159,7 @@ class SmartPdsService
                     'timeout' => 20,
                     'ignore_errors' => true,
                 ],
-                'ssl' => [
-                    'verify_peer' => false,
-                    'verify_peer_name' => false,
-                ],
+                'ssl' => $sslOpts,
             ];
             $ctx = stream_context_create($opts);
             $streamRes = @file_get_contents($url, false, $ctx);

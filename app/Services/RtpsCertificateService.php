@@ -11,6 +11,21 @@ use PDO;
 
 class RtpsCertificateService
 {
+    private static function applyCurlTlsOptions(\CurlHandle $ch): void
+    {
+        $sslVerifyRaw = \App\Config\Config::get('CURL_SSL_VERIFY', 'true');
+        $sslVerify = filter_var($sslVerifyRaw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($sslVerify === null) {
+            $sslVerify = true;
+        }
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $sslVerify);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $sslVerify ? 2 : 0);
+        $caBundle = dirname(__DIR__, 2) . '/storage/cacert.pem';
+        if ($sslVerify && is_file($caBundle)) {
+            curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+        }
+    }
+
     /**
      * Establish a live session with ServiceOnline portal and fetch fresh CAPTCHA image.
      * Returns session_id, csrf_token, and base64-encoded image data.
@@ -26,7 +41,7 @@ class RtpsCertificateService
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieJar);
             curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieJar);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            self::applyCurlTlsOptions($ch);
             curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
             curl_setopt($ch, CURLOPT_TIMEOUT, 20);
             curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
@@ -422,11 +437,15 @@ class RtpsCertificateService
     }
 
     /**
-     * Ensure Windows native OCR script exists in temp directory
+     * Ensure Windows native OCR script exists in application-owned storage/scripts directory (not shared /tmp)
      */
     private static function ensureOcrScript(): string
     {
-        $psPath = sys_get_temp_dir() . '/wb_ocr.ps1';
+        $scriptsDir = dirname(__DIR__, 2) . '/storage/scripts';
+        if (!is_dir($scriptsDir)) {
+            @mkdir($scriptsDir, 0750, true);
+        }
+        $psPath = $scriptsDir . '/wb_ocr.ps1';
         if (!file_exists($psPath) || filesize($psPath) < 50) {
             $code = <<<'POWERSHELL'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -497,9 +516,19 @@ POWERSHELL;
             }
         }
 
-        $psScript = self::ensureOcrScript();
-        $cmd = 'powershell -ExecutionPolicy Bypass -File ' . escapeshellarg($psScript) . ' ' . escapeshellarg($ocrTarget);
-        $res = shell_exec($cmd);
+        $res = '';
+        if (stripos(PHP_OS_FAMILY, 'Windows') !== false) {
+            $psScript = self::ensureOcrScript();
+            $cmd = 'powershell -ExecutionPolicy Bypass -File ' . escapeshellarg($psScript) . ' ' . escapeshellarg($ocrTarget);
+            $res = (string)@shell_exec($cmd);
+        } else {
+            // Cross-platform Linux fallback using tesseract if installed
+            $tessCheck = trim((string)@shell_exec('command -v tesseract 2>/dev/null'));
+            if ($tessCheck !== '') {
+                $cmd = 'tesseract ' . escapeshellarg($ocrTarget) . ' stdout --psm 7 -c tessedit_char_whitelist=0123456789 2>/dev/null';
+                $res = (string)@shell_exec($cmd);
+            }
+        }
 
         foreach ($tempFiles as $tf) {
             @unlink($tf);
@@ -553,7 +582,7 @@ POWERSHELL;
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieJar);
             curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieJar);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            self::applyCurlTlsOptions($ch);
             curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
             curl_setopt($ch, CURLOPT_TIMEOUT, 30);
             curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
@@ -575,8 +604,9 @@ POWERSHELL;
 
             $isManualSession = false;
             $manualSessionFile = '';
-            if (!empty($customParams['captcha_session_id'])) {
-                $metaFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'so_meta_' . $customParams['captcha_session_id'] . '.json';
+            $capSessId = trim((string)($customParams['captcha_session_id'] ?? ''));
+            if ($capSessId !== '' && preg_match('/^[a-f0-9]{32}$/', $capSessId)) {
+                $metaFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'so_meta_' . $capSessId . '.json';
                 if (file_exists($metaFile)) {
                     $meta = json_decode((string)file_get_contents($metaFile), true);
                     if (!empty($meta['cookie_file']) && file_exists($meta['cookie_file'])) {

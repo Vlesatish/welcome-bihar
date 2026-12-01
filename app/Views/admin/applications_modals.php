@@ -1295,4 +1295,3 @@ document.addEventListener('DOMContentLoaded', function () {
 $includeSmartPdsQuickModal = true;
 require dirname(__DIR__) . '/layouts/smartpds_status_widget.php';
 ?>
-<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

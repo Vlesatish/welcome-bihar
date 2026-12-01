@@ -86,9 +86,15 @@
                         <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">
                             <i class="bi bi-shield-lock me-1 text-primary"></i> Security
                         </h6>
-                        <div>
-                            <label class="form-label small fw-semibold text-secondary">Change Password <span class="text-muted fw-normal">(Leave blank to keep unchanged)</span></label>
-                            <input type="password" name="new_password" class="form-control rounded-2" placeholder="••••••••" minlength="6">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="current_password" class="form-label small fw-semibold text-secondary">Current Password <span class="text-muted fw-normal">(Required if changing)</span></label>
+                                <input type="password" id="current_password" name="current_password" class="form-control rounded-2" placeholder="Enter current password" autocomplete="current-password">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="new_password" class="form-label small fw-semibold text-secondary">New Password <span class="text-muted fw-normal">(Min 8 chars, leave blank to keep)</span></label>
+                                <input type="password" id="new_password" name="new_password" class="form-control rounded-2" placeholder="••••••••" minlength="8" autocomplete="new-password">
+                            </div>
                         </div>
                     </div>
 

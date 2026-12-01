@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const cAadhaar = document.getElementById('cAadhaar');
   const cMobile = document.getElementById('cMobile');
   const portalUrlInput = document.getElementById('portalUrlInput');
+  const workerKeyInput = document.getElementById('workerKeyInput');
   const btnSavePortal = document.getElementById('btnSavePortal');
   const btnCheckNow = document.getElementById('btnCheckNow');
   const btnOpenUti = document.getElementById('btnOpenUti');
@@ -31,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderState() {
     chrome.storage.local.get([
       'portalUrl',
+      'workerApiKey',
       'autoPollEnabled',
       'lastQueueCount',
       'lastQueueError',
@@ -40,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'lastStatusColor'
     ], (res) => {
       portalUrlInput.value = res.portalUrl || DEFAULT_PORTAL_URL;
+      if (workerKeyInput) workerKeyInput.value = res.workerApiKey || '';
       autoPollToggle.checked = res.autoPollEnabled !== false;
 
       const count = res.lastQueueCount || 0;
@@ -97,8 +100,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   btnSavePortal.addEventListener('click', () => {
     const url = (portalUrlInput.value || '').trim().replace(/\/+$/, '') || DEFAULT_PORTAL_URL;
-    chrome.storage.local.set({ portalUrl: url }, () => {
-      setStatus('Portal URL saved ✅');
+    const key = workerKeyInput ? (workerKeyInput.value || '').trim() : '';
+    chrome.storage.local.set({ portalUrl: url, workerApiKey: key }, () => {
+      setStatus('Portal URL & Worker Key saved ✅');
       chrome.runtime.sendMessage({ action: 'checkQueueNow', force: false });
     });
   });

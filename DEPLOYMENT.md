@@ -210,7 +210,7 @@ Ensure all 46 core security and unit tests pass with 0 failures.
 
 In your ALL API Merchant Dashboard:
 1. Set the **Callback / Webhook URL** to:
-   `https://welcomebihar.example.gov.in/wallet/topup/webhook`
+   `https://welcomebihar.example.gov.in/api/webhook/allapi`
 2. Set the **Redirect URL** to:
    `https://welcomebihar.example.gov.in/wallet/topup/callback`
 3. Copy your secret merchant token into `.env` as `ALLAPI_TOKEN`.

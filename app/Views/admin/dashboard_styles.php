@@ -281,13 +281,13 @@
     white-space: nowrap;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1400px) {
     .admin-filters-grid {
         flex-wrap: nowrap !important;
     }
 }
 
-@media (max-width: 1199.98px) and (min-width: 768px) {
+@media (max-width: 1399.98px) and (min-width: 768px) {
     .filter-col-district { flex: 1 1 140px; }
     .filter-col-block { flex: 1 1 140px; }
     .filter-col-status { flex: 1 1 135px; }

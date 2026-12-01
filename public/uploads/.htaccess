@@ -1,8 +1,26 @@
-# Prevent execution of any scripts in the uploads directory
-<FilesMatch "\.(php|phtml|php3|php4|php5|phps|cgi|pl|exe|sh|bat|cmd|js|html|htm)$">
-    Order Deny,Allow
-    Deny from all
+# Prevent execution of any scripts or active web content in the uploads directory
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|php\d|phtml|pht|phar|phps|cgi|pl|py|rb|exe|sh|bat|cmd|js|mjs|html|htm|shtml|svg|svgz|xml|xhtml)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
 </FilesMatch>
 
-# Force download / non-executable delivery
+# Force non-executable delivery and disable directory listing
 Options -ExecCGI -Indexes
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

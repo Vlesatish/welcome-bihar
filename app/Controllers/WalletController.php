@@ -84,7 +84,14 @@ class WalletController
             foreach ($pendingList as $po) {
                 $statusCheck = $this->provider->checkPaymentStatus($po['order_id']);
                 if (!empty($statusCheck['status']) && $statusCheck['status'] === 'PAID') {
-                    $this->executeOrderCredit((int)$po['id'], $statusCheck['provider_txn_id'] ?? null, $statusCheck['utr'] ?? null, $statusCheck['raw'] ?? null);
+                    $verifiedAmt = isset($statusCheck['amount']) && is_numeric($statusCheck['amount']) ? (float)$statusCheck['amount'] : null;
+                    $this->executeOrderCredit(
+                        (int)$po['id'],
+                        $statusCheck['provider_txn_id'] ?? null,
+                        $statusCheck['utr'] ?? null,
+                        $statusCheck['raw'] ?? null,
+                        $verifiedAmt
+                    );
                     $balance = WalletService::getBalance($userId);
                 }
             }
@@ -333,9 +340,7 @@ class WalletController
                         $statusCheck['provider_txn_id'] ?? null,
                         $statusCheck['utr'] ?? null,
                         $statusCheck['raw'] ?? null,
-                        isset($statusCheck['amount']) ? (float)$statusCheck['amount'] : null,
-                        'INR',
-                        $order['order_id']
+                        isset($statusCheck['amount']) && is_numeric($statusCheck['amount']) ? (float)$statusCheck['amount'] : null
                     );
                     $order['status'] = 'PAID';
                 }
@@ -470,8 +475,15 @@ class WalletController
 
         if ($statusCheck['status'] === 'PAID') {
             try {
-                // Atomically credit wallet
-                $creditRes = $this->executeOrderCredit($order['id'], $statusCheck['provider_txn_id'], $statusCheck['utr'], $statusCheck['raw']);
+                $verifiedAmt = isset($statusCheck['amount']) && is_numeric($statusCheck['amount']) ? (float)$statusCheck['amount'] : null;
+                // Atomically credit wallet after strict amount verification
+                $creditRes = $this->executeOrderCredit(
+                    (int)$order['id'],
+                    $statusCheck['provider_txn_id'] ?? null,
+                    $statusCheck['utr'] ?? null,
+                    $statusCheck['raw'] ?? null,
+                    $verifiedAmt
+                );
 
                 echo json_encode([
                     'success' => true,
@@ -488,7 +500,7 @@ class WalletController
                     'success' => false,
                     'status' => 'PENDING',
                     'credited' => false,
-                    'message' => 'Payment detected, processing credit: ' . $e->getMessage()
+                    'message' => 'Payment detected, pending verification. Please contact support if not credited shortly.'
                 ]);
                 exit;
             }
@@ -545,7 +557,14 @@ class WalletController
             foreach ($pending as $po) {
                 $statusCheck = $this->provider->checkPaymentStatus($po['order_id']);
                 if (!empty($statusCheck['status']) && $statusCheck['status'] === 'PAID') {
-                    $this->executeOrderCredit((int)$po['id'], $statusCheck['provider_txn_id'] ?? null, $statusCheck['utr'] ?? null, $statusCheck['raw'] ?? null);
+                    $verifiedAmt = isset($statusCheck['amount']) && is_numeric($statusCheck['amount']) ? (float)$statusCheck['amount'] : null;
+                    $this->executeOrderCredit(
+                        (int)$po['id'],
+                        $statusCheck['provider_txn_id'] ?? null,
+                        $statusCheck['utr'] ?? null,
+                        $statusCheck['raw'] ?? null,
+                        $verifiedAmt
+                    );
                     $reconciled++;
                 }
             }
@@ -624,7 +643,13 @@ class WalletController
 
         // Credit wallet only after verification and if order is not already paid
         if ($validation['status'] === 'PAID') {
-            $this->executeOrderCredit($order['id'], $validation['provider_txn_id'], $validation['utr'], $payload);
+            $this->executeOrderCredit(
+                (int)$order['id'],
+                $validation['provider_txn_id'],
+                $validation['utr'],
+                $payload,
+                (float)$payloadAmt
+            );
         }
 
         echo json_encode(['success' => true, 'message' => 'Webhook verified and processed successfully']);
@@ -632,10 +657,16 @@ class WalletController
     }
 
     /**
-     * Atomically mark topup order paid and credit wallet exactly once
+     * Atomically mark topup order paid and credit wallet exactly once.
+     * Enforces exact amount verification and PENDING-only transition.
      */
-    public function executeOrderCredit(int $orderDbId, ?string $providerTxnId, ?string $utr, ?array $rawPayload): array
-    {
+    public function executeOrderCredit(
+        int $orderDbId,
+        ?string $providerTxnId,
+        ?string $utr,
+        ?array $rawPayload,
+        ?float $verifiedAmount = null
+    ): array {
         $db = Database::getConnection();
         $db->beginTransaction();
 
@@ -653,9 +684,28 @@ class WalletController
                 return ['success' => true, 'already_credited' => true];
             }
 
+            if ($order['status'] !== 'PENDING') {
+                throw new Exception("Order status '{$order['status']}' cannot be auto-credited.");
+            }
+
             $userId = (int)$order['user_id'];
             $amount = (float)$order['amount'];
             $orderId = $order['order_id'];
+
+            // Enforce strict provider-reported amount verification to prevent underpayment fraud
+            if ($verifiedAmount === null || !is_finite($verifiedAmount) || $verifiedAmount <= 0) {
+                throw new Exception("Provider-verified payment amount is missing for order {$orderId}.");
+            }
+            if (abs($verifiedAmount - $amount) > 0.01) {
+                AuditService::log('TOPUP_AMOUNT_MISMATCH', 'TOPUP_ORDER', (string)$orderDbId, [
+                    'order_id' => $orderId,
+                    'expected_amount' => $amount,
+                    'provider_amount' => $verifiedAmount,
+                    'provider_txn_id' => $providerTxnId,
+                    'utr' => $utr
+                ], $userId);
+                throw new Exception("Paid amount mismatch (expected {$amount}, received {$verifiedAmount}). Flagged for admin review.");
+            }
 
             // Credit wallet using WalletService with unique idempotency key
             $idempotencyKey = "TOPUP_ORDER_{$orderDbId}_{$orderId}";
@@ -672,19 +722,14 @@ class WalletController
                 $userId
             );
 
-            // Ensure is_credited column exists defensively
-            try {
-                $hasCol = $db->query("SHOW COLUMNS FROM `topup_orders` LIKE 'is_credited'")->fetch();
-                if (!$hasCol) {
-                    $db->exec("ALTER TABLE `topup_orders` ADD COLUMN `is_credited` TINYINT(1) NOT NULL DEFAULT 0 AFTER `status`");
-                }
-            } catch (\Throwable $e) {}
+            $creditedTxnId = !empty($creditResult['transaction_id']) ? (int)$creditResult['transaction_id'] : null;
 
-            // Update topup order atomically
+            // Update topup order atomically (never run DDL inside an active transaction)
             $upd = $db->prepare("
                 UPDATE topup_orders
                 SET status = 'PAID',
                     is_credited = 1,
+                    credited_wallet_txn_id = COALESCE(?, credited_wallet_txn_id),
                     provider_txn_id = COALESCE(?, provider_txn_id),
                     provider_utr = COALESCE(?, provider_utr),
                     credited_at = NOW(),
@@ -693,6 +738,7 @@ class WalletController
                 WHERE id = ?
             ");
             $upd->execute([
+                $creditedTxnId,
                 $providerTxnId,
                 $utr,
                 $rawPayload ? json_encode($rawPayload) : null,

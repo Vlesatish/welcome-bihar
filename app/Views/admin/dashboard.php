@@ -166,7 +166,7 @@
 
         <!-- Filter Controls Form with Short Labels -->
         <form method="GET" action="/admin/dashboard" id="filterForm">
-            <input type="hidden" name="status" id="filterStatusInput" value="<?= e($currentTab) ?>">
+            <input type="hidden" id="filterStatusInput" value="<?= e($currentTab) ?>">
             <input type="hidden" name="page" id="filterPageInput" value="1">
 
             <div class="admin-filters-grid pt-1">
@@ -474,3 +474,4 @@
 <?php require __DIR__ . '/dashboard_modals.php'; ?>
 <?php require __DIR__ . '/dashboard_scripts.php'; ?>
 <?php require dirname(__DIR__) . '/layouts/smartpds_status_widget.php'; ?>
+<?php require dirname(__DIR__) . '/layouts/footer.php'; ?>

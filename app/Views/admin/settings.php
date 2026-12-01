@@ -72,14 +72,14 @@
                         <!-- Merchant Name -->
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark mb-1">Merchant Name <span class="text-danger">*</span></label>
-                            <input type="text" name="gateway_merchant_name" class="form-control form-control-sm" value="<?= e($settings['gateway_merchant_name'] ?? 'JANTA TRADE ZONE') ?>" placeholder="e.g. JANTA TRADE ZONE" required>
+                            <input type="text" name="gateway_merchant_name" class="form-control form-control-sm" value="<?= e($settings['gateway_merchant_name'] ?? '') ?>" placeholder="Enter Merchant Display Name" required>
                             <div class="form-text small" style="font-size: 0.7rem;">Display name shown to retailers on the UPI payment screen.</div>
                         </div>
 
                         <!-- UPI ID -->
                         <div class="col-md-6">
                             <label class="form-label small fw-bold text-dark mb-1">UPI ID (VPA) <span class="text-danger">*</span></label>
-                            <input type="text" name="gateway_upi_id" class="form-control form-control-sm font-monospace" value="<?= e($settings['gateway_upi_id'] ?? 'Q346614576@ybl') ?>" placeholder="e.g. merchant@okhdfcbank" required>
+                            <input type="text" name="gateway_upi_id" class="form-control form-control-sm font-monospace" value="<?= e($settings['gateway_upi_id'] ?? '') ?>" placeholder="e.g. merchant@okhdfcbank" required>
                             <div class="form-text small" style="font-size: 0.7rem;">Official merchant UPI virtual payment address connected with provider.</div>
                         </div>
 
@@ -140,7 +140,7 @@
 
                             <div class="col-md-6">
                                 <label class="form-label small fw-bold text-dark mb-1">Callback / Webhook URL</label>
-                                <input type="text" name="allapi_callback_url" class="form-control form-control-sm font-monospace" value="<?= e($settings['allapi_callback_url'] ?? 'https://welcomebihar.in/wallet/webhook/allapi') ?>">
+                                <input type="text" name="allapi_callback_url" class="form-control form-control-sm font-monospace" value="<?= e($settings['allapi_callback_url'] ?? (\App\Config\Config::baseUrl() . '/api/webhook/allapi')) ?>">
                             </div>
                         </div>
                     </div>

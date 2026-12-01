@@ -57,7 +57,7 @@ class SettingsController
         ];
 
         // Security check for WhatsApp API Base URL: restrict strictly to wbapi.in and HTTPS
-        if (isset($_POST['whatsapp_api_base_url'])) {
+        if (isset($_POST['whatsapp_api_base_url']) && trim((string)$_POST['whatsapp_api_base_url']) !== '') {
             $wUrl = trim((string)$_POST['whatsapp_api_base_url']);
             $parsed = parse_url($wUrl);
             $scheme = strtolower($parsed['scheme'] ?? '');
@@ -66,6 +66,45 @@ class SettingsController
                 $_SESSION['flash_error'] = 'Security Error: WhatsApp API Base URL must use HTTPS and host wbapi.in';
                 header('Location: /admin/settings');
                 exit;
+            }
+        }
+
+        // Security check for ALL API Base URL: restrict strictly to HTTPS and allowed allapi.in host
+        if (isset($_POST['allapi_base_url']) && trim((string)$_POST['allapi_base_url']) !== '') {
+            $aUrl = trim((string)$_POST['allapi_base_url']);
+            $parsed = parse_url($aUrl);
+            $scheme = strtolower($parsed['scheme'] ?? '');
+            $host = strtolower($parsed['host'] ?? '');
+            $allowedAllApiHosts = ['allapi.in', 'www.allapi.in', 'api.allapi.in'];
+            if ($scheme !== 'https' || !in_array($host, $allowedAllApiHosts, true)) {
+                $_SESSION['flash_error'] = 'Security Error: ALL API Base URL must use HTTPS and an official allapi.in host.';
+                header('Location: /admin/settings');
+                exit;
+            }
+        }
+
+        // Security check for ALL API relative endpoint paths (prevent scheme/host override)
+        foreach (['allapi_create_endpoint', 'allapi_status_endpoint'] as $epKey) {
+            if (isset($_POST[$epKey]) && trim((string)$_POST[$epKey]) !== '') {
+                $epVal = trim((string)$_POST[$epKey]);
+                if (!str_starts_with($epVal, '/') || str_contains($epVal, '://') || str_starts_with($epVal, '//')) {
+                    $_SESSION['flash_error'] = 'Security Error: ALL API endpoint paths must be relative paths starting with /.';
+                    header('Location: /admin/settings');
+                    exit;
+                }
+            }
+        }
+
+        // Security check for redirect/callback URLs (only allow http/https, no javascript:/data:)
+        foreach (['allapi_redirect_url', 'allapi_callback_url'] as $cbKey) {
+            if (isset($_POST[$cbKey]) && trim((string)$_POST[$cbKey]) !== '') {
+                $cbVal = trim((string)$_POST[$cbKey]);
+                $cbScheme = strtolower((string)(parse_url($cbVal, PHP_URL_SCHEME) ?? ''));
+                if (!in_array($cbScheme, ['http', 'https'], true)) {
+                    $_SESSION['flash_error'] = 'Security Error: Callback and redirect URLs must use HTTP or HTTPS.';
+                    header('Location: /admin/settings');
+                    exit;
+                }
             }
         }
 

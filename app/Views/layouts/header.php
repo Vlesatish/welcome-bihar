@@ -28,7 +28,33 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= e(AuthService::generateCsrfToken()) ?>">
     <title><?= e(__('app_name')) ?> - <?= e(__('app_tagline')) ?></title>
+    <script>
+        (function () {
+            const origFetch = window.fetch;
+            if (typeof origFetch !== 'function') return;
+            window.fetch = function (input, init) {
+                const opts = init ? Object.assign({}, init) : {};
+                const method = String(opts.method || (input && input.method) || 'GET').toUpperCase();
+                if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const isSameOrigin = !/^https?:\/\//i.test(urlStr) || urlStr.startsWith(window.location.origin);
+                    if (isSameOrigin) {
+                        const meta = document.querySelector('meta[name="csrf-token"]');
+                        if (meta && meta.content) {
+                            const headers = new Headers(opts.headers || (input && input.headers) || {});
+                            if (!headers.has('X-CSRF-Token')) {
+                                headers.set('X-CSRF-Token', meta.content);
+                            }
+                            opts.headers = headers;
+                        }
+                    }
+                }
+                return origFetch.call(this, input, opts);
+            };
+        })();
+    </script>
     <!-- Bootstrap 5.3 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
@@ -356,7 +382,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <!-- Wallet Balance Badge -->
                 <a href="/wallet/passbook" class="btn btn-sm btn-light border d-flex align-items-center gap-1 rounded-pill px-3 py-1 text-decoration-none shadow-sm" title="Wallet Balance">
                     <i class="bi bi-wallet2 text-success fw-bold"></i>
-                    <span class="fw-bold text-dark">₹<?= number_format($walletBalance, 2) ?></span>
+                    <span class="fw-bold text-dark topbar-balance-text" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
                 </a>
 
                 <?php if ($currentRole === 'USER' && $activeMode === 'RETAILER'): ?>
@@ -368,7 +394,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
                 <!-- Notification Bell Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-sm btn-light border rounded-circle p-2 position-relative shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+                    <button class="btn btn-sm btn-light border rounded-circle p-2 position-relative shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications" aria-label="Notifications">
                         <i class="bi bi-bell-fill text-secondary fs-6"></i>
                         <?php if ($unreadNotifsCount > 0): ?>
                             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">

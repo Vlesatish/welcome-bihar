@@ -7,14 +7,22 @@ use Exception;
 
 class SystemUpdateService
 {
+    private const SCHEMA_VERSION = '2026_12_01_v2';
     private static bool $schemaChecked = false;
 
     /**
-     * Self-healing: quickly ensure critical schema columns exist
+     * Self-healing: ensure critical schema columns exist once per schema version
+     * (gated by a version marker file so normal HTTP requests execute zero DDL/SHOW queries).
      */
-    public static function ensureSchema(): void
+    public static function ensureSchema(bool $force = false): void
     {
-        if (self::$schemaChecked) {
+        if (self::$schemaChecked && !$force) {
+            return;
+        }
+
+        $markerFile = dirname(__DIR__, 2) . '/storage/logs/.schema_version';
+        if (!$force && is_file($markerFile) && trim((string)@file_get_contents($markerFile)) === self::SCHEMA_VERSION) {
+            self::$schemaChecked = true;
             return;
         }
 
@@ -442,14 +450,19 @@ class SystemUpdateService
 
             // application_field_values adjustments
             if (in_array('application_field_values', $tables, true)) {
-                $afvCols = $db->query("SHOW COLUMNS FROM `application_field_values`")->fetchAll(PDO::FETCH_COLUMN);
-                $afvCols = array_map('strtolower', $afvCols);
-                if (!in_array('code_field_id', $afvCols, true)) {
+                $afvCols = $db->query("SHOW COLUMNS FROM `application_field_values`")->fetchAll(PDO::FETCH_ASSOC);
+                $afvMap = [];
+                foreach ($afvCols as $colDef) {
+                    $afvMap[strtolower((string)$colDef['Field'])] = $colDef;
+                }
+                if (!isset($afvMap['code_field_id'])) {
                     $db->exec("ALTER TABLE `application_field_values` ADD COLUMN `code_field_id` INT NULL AFTER `field_id`, ADD KEY `idx_code_field_id` (`code_field_id`)");
                 }
-                try {
-                    $db->exec("ALTER TABLE `application_field_values` MODIFY `field_id` INT NULL");
-                } catch (\Throwable $e) {}
+                if (isset($afvMap['field_id']) && strtoupper((string)($afvMap['field_id']['Null'] ?? '')) !== 'YES') {
+                    try {
+                        $db->exec("ALTER TABLE `application_field_values` MODIFY `field_id` INT NULL");
+                    } catch (\Throwable $e) {}
+                }
             }
 
             // Seed default application_code_fields if none exist
@@ -493,14 +506,9 @@ class SystemUpdateService
                 }
             }
 
-            // Ensure allapi_mode is set to LIVE so real AllAPI gateway is active
-            $db->exec("UPDATE `settings` SET `setting_value` = 'LIVE' WHERE `setting_key` = 'allapi_mode' AND `setting_value` = 'SANDBOX'");
-            $db->exec("INSERT INTO `settings` (`setting_key`, `setting_value`, `setting_group`, `description`) 
-                       VALUES ('allapi_mode', 'LIVE', 'PAYMENT', 'ALL API mode: SANDBOX or LIVE') 
-                       ON DUPLICATE KEY UPDATE `setting_value` = IF(`setting_value` = 'SANDBOX', 'LIVE', `setting_value`)");
-
-            // Ensure allapi_token has active merchant token if empty or mock
-            $db->exec("UPDATE `settings` SET `setting_value` = '737bb1-df709c-d3e73f-e1fb9f-699985' WHERE `setting_key` = 'allapi_token' AND (`setting_value` = 'mock_dev_token' OR `setting_value` = '' OR `setting_value` IS NULL)");
+            // Ensure allapi_mode setting exists without overriding intentional admin choice or injecting hardcoded tokens
+            $db->exec("INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`, `setting_group`, `description`)
+                       VALUES ('allapi_mode', 'LIVE', 'PAYMENT', 'ALL API mode: SANDBOX or LIVE')");
 
             // Ensure any PENDING applications with confirmed SENT WhatsApp notifications are in IN_PROCESS
             if (in_array('whatsapp_notification_outbox', $tables, true)) {
@@ -569,6 +577,11 @@ class SystemUpdateService
             }
 
             self::$schemaChecked = true;
+            $markerDir = dirname($markerFile);
+            if (!is_dir($markerDir)) {
+                @mkdir($markerDir, 0755, true);
+            }
+            @file_put_contents($markerFile, self::SCHEMA_VERSION);
         } catch (Exception $e) {
             error_log("Schema auto-heal warning: " . $e->getMessage());
         }
@@ -634,17 +647,23 @@ class SystemUpdateService
             }
         }
 
-        // Step 3B: If Git CLI was not used or failed (standard cPanel shared hosting), download directly from GitHub via HTTP and extract!
+        // Step 3B: If Git CLI was not used or failed (standard cPanel shared hosting), download directly from GitHub via verified HTTPS
         if (!$gitPulled) {
             $archiveUrl = 'https://codeload.github.com/Vlesatish/welcome-bihar/tar.gz/refs/heads/main';
             $ch = curl_init($archiveUrl);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_USERAGENT, 'WelcomeBihar-Portal-Updater');
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            $caBundle = $repoDir . '/storage/cacert.pem';
+            if (is_file($caBundle)) {
+                curl_setopt($ch, CURLOPT_CAINFO, $caBundle);
+            }
             curl_setopt($ch, CURLOPT_TIMEOUT, 30);
             $archiveData = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
             curl_close($ch);
 
             if ($httpCode === 200 && !empty($archiveData)) {
@@ -655,7 +674,7 @@ class SystemUpdateService
                 try {
                     $phar = new \PharData($tempTarGz);
                     if (!is_dir($tempExtractDir)) {
-                        mkdir($tempExtractDir, 0777, true);
+                        mkdir($tempExtractDir, 0755, true);
                     }
                     $phar->extractTo($tempExtractDir, null, true);
 
@@ -663,7 +682,7 @@ class SystemUpdateService
                     $subdirs = glob($tempExtractDir . '/*', GLOB_ONLYDIR);
                     $sourceDir = !empty($subdirs) ? $subdirs[0] : $tempExtractDir;
 
-                    // Copy files recursively, skipping sensitive files
+                    // Copy files recursively, skipping sensitive files and directories
                     $updatedFileCount = self::copyDirectory($sourceDir, $repoDir, [
                         '.env', '.git', 'storage', 'public/uploads', 'uploads'
                     ]);
@@ -676,12 +695,14 @@ class SystemUpdateService
                     @unlink($tempTarGz);
                     self::deleteDirectory($tempExtractDir);
                 }
+            } elseif (!empty($curlErr)) {
+                $log[] = "GitHub HTTPS download error: " . $curlErr;
             }
         }
 
         // Re-run schema ensure on the newly updated codebase
         self::$schemaChecked = false;
-        self::ensureSchema();
+        self::ensureSchema(true);
 
         // Bust OPcache and web caches
         if (function_exists('opcache_reset')) {
@@ -704,7 +725,7 @@ class SystemUpdateService
         ];
     }
 
-    private static function copyDirectory(string $src, string $dst, array $skipPaths = []): int
+    private static function copyDirectory(string $src, string $dst, array $skipPaths = [], string $relPrefix = ''): int
     {
         $count = 0;
         $dir = opendir($src);
@@ -712,7 +733,9 @@ class SystemUpdateService
             return 0;
         }
 
-        @mkdir($dst, 0777, true);
+        if (!is_dir($dst)) {
+            @mkdir($dst, 0755, true);
+        }
 
         while (($file = readdir($dir)) !== false) {
             if ($file === '.' || $file === '..') {
@@ -721,10 +744,12 @@ class SystemUpdateService
 
             $srcFile = $src . '/' . $file;
             $dstFile = $dst . '/' . $file;
+            $relPath = $relPrefix === '' ? $file : ($relPrefix . '/' . $file);
 
             $skip = false;
             foreach ($skipPaths as $skipItem) {
-                if ($file === $skipItem) {
+                $normSkip = trim(str_replace('\\', '/', $skipItem), '/');
+                if ($file === $normSkip || $relPath === $normSkip) {
                     $skip = true;
                     break;
                 }
@@ -734,7 +759,7 @@ class SystemUpdateService
             }
 
             if (is_dir($srcFile)) {
-                $count += self::copyDirectory($srcFile, $dstFile, $skipPaths);
+                $count += self::copyDirectory($srcFile, $dstFile, $skipPaths, $relPath);
             } else {
                 copy($srcFile, $dstFile);
                 $count++;

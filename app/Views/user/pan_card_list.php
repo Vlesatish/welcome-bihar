@@ -455,14 +455,19 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                     <i class="bi bi-plus-circle me-1"></i> New Pan Card Apply
                 </a>
             <?php endif; ?>
+            <?php
+                $activeDateVal = strtolower(trim((string)($_GET['date'] ?? '')));
+                $dateLabelMap = ['today' => 'Today', 'this_month' => 'This Month'];
+                $activeDateLabel = $dateLabelMap[$activeDateVal] ?? 'All Date';
+            ?>
             <div class="dropdown">
                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle rounded-pill px-3" type="button" data-bs-toggle="dropdown">
-                    <i class="bi bi-calendar3 me-1"></i> All Date
+                    <i class="bi bi-calendar3 me-1"></i> <?= e($activeDateLabel) ?>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    <li><a class="dropdown-item" href="?status=<?= urlencode($statusFilter) ?>">All Time</a></li>
-                    <li><a class="dropdown-item" href="?status=<?= urlencode($statusFilter) ?>&date=today">Today</a></li>
-                    <li><a class="dropdown-item" href="?status=<?= urlencode($statusFilter) ?>&date=this_month">This Month</a></li>
+                    <li><a class="dropdown-item <?= $activeDateVal === '' ? 'active' : '' ?>" href="?status=<?= urlencode($statusFilter) ?>">All Time</a></li>
+                    <li><a class="dropdown-item <?= $activeDateVal === 'today' ? 'active' : '' ?>" href="?status=<?= urlencode($statusFilter) ?>&date=today">Today</a></li>
+                    <li><a class="dropdown-item <?= $activeDateVal === 'this_month' ? 'active' : '' ?>" href="?status=<?= urlencode($statusFilter) ?>&date=this_month">This Month</a></li>
                 </ul>
             </div>
         </div>
@@ -681,7 +686,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             </div>
                             <div class="col-12 col-md-4">
                                 <div class="req-grid-box">
-                                    <div class="req-field-label">DISTRIC NAME</div>
+                                    <div class="req-field-label">DISTRICT NAME</div>
                                     <div class="req-field-value text-uppercase"><?= e($fields['district_name'] ?? '-') ?></div>
                                 </div>
                             </div>

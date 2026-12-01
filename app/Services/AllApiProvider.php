@@ -46,10 +46,10 @@ class AllApiProvider implements PaymentProviderInterface
         $this->createEndpoint = !empty($settings['allapi_create_endpoint']) ? $settings['allapi_create_endpoint'] : ($_ENV['ALLAPI_CREATE_ENDPOINT'] ?? '/order/create');
         $this->statusEndpoint = !empty($settings['allapi_status_endpoint']) ? $settings['allapi_status_endpoint'] : ($_ENV['ALLAPI_STATUS_ENDPOINT'] ?? '/order/status');
 
-        // Priority: database setting first, then .env, fallback to default live allapi token
-        $tok = !empty($settings['allapi_token']) ? trim($settings['allapi_token']) : trim($_ENV['ALLAPI_TOKEN'] ?? '');
-        if (empty($tok) || $tok === 'mock_dev_token') {
-            $tok = '737bb1-df709c-d3e73f-e1fb9f-699985';
+        // Priority: database setting first, then .env (fail closed if unconfigured — never hardcode live tokens)
+        $tok = !empty($settings['allapi_token']) ? trim((string)$settings['allapi_token']) : trim((string)($_ENV['ALLAPI_TOKEN'] ?? ''));
+        if ($tok === 'mock_dev_token' || $tok === 'your_allapi_token_here' || $tok === 'REPLACE_WITH_PRODUCTION_ALLAPI_MERCHANT_TOKEN') {
+            $tok = '';
         }
         $this->token = $tok;
 
@@ -355,7 +355,11 @@ class AllApiProvider implements PaymentProviderInterface
     private function executeCurl(string $url, array $payload): array
     {
         $ch = curl_init();
-        $sslVerify = (bool)(\App\Config\Config::get('CURL_SSL_VERIFY', false));
+        $sslVerifyRaw = \App\Config\Config::get('CURL_SSL_VERIFY', 'true');
+        $sslVerify = filter_var($sslVerifyRaw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($sslVerify === null) {
+            $sslVerify = true;
+        }
 
         curl_setopt_array($ch, [
             CURLOPT_URL => $url,
