@@ -2448,7 +2448,7 @@
 
     const canvas = document.createElement('canvas');
     canvas.width = 1060;
-    canvas.height = 445;
+    canvas.height = 420;
     const ctx = canvas.getContext('2d');
 
     // Pure white background
@@ -2505,7 +2505,7 @@
     ctx.fillText(bCodeStr, 871, 180);
     ctx.textAlign = 'left';
 
-    // 5. 15 Table Rows (Alternating White & #e2e2e2 Gray Bands)
+    // 5. 14 Table Rows (Alternating White & #e2e2e2 Gray Bands)
     const rows = [
       [info.receivedLabel, info.applicantName || '-'],
       ['Application No./Coupon No.', info.formattedCoupon],
@@ -2519,7 +2519,6 @@
       ['Residence State', info.resState],
       ['Proof of Identity', info.poi],
       ['Proof of Address', info.poa],
-      ['Proof of DOB', info.podob],
       ['Date of Receipt', info.dateOfReceipt],
       ['Mode of PAN Card', info.modeOfPan]
     ];
