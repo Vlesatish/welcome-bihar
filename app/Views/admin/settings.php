@@ -354,6 +354,9 @@
         <!-- 3. CHROME EXTENSION (UTI PAN AUTO-PILOT) WORKER KEY -->
         <?php
             $envWorkerKey = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
+            if ($envWorkerKey !== '' && (str_starts_with($envWorkerKey, 'change-me') || str_starts_with($envWorkerKey, 'GENERATE_SECURE'))) {
+                $envWorkerKey = '';
+            }
             $dbWorkerKey = trim((string)($settings['pan_worker_api_key'] ?? ''));
             $effectiveWorkerKey = $envWorkerKey !== '' ? $envWorkerKey : $dbWorkerKey;
         ?>

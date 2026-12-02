@@ -711,6 +711,9 @@ class PanCardController
     private function hasValidWorkerKey(): bool
     {
         $configuredKey = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
+        if ($configuredKey !== '' && (str_starts_with($configuredKey, 'change-me') || str_starts_with($configuredKey, 'GENERATE_SECURE'))) {
+            $configuredKey = '';
+        }
         if ($configuredKey === '') {
             try {
                 $stmt = $this->db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'pan_worker_api_key' LIMIT 1");
