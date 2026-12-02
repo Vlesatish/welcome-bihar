@@ -53,7 +53,8 @@ class SettingsController
             'gateway_auto_upi', 'gateway_merchant_name', 'gateway_upi_id',
             'allapi_mode', 'allapi_base_url', 'allapi_create_endpoint', 'allapi_status_endpoint',
             'allapi_redirect_url', 'allapi_callback_url', 'allapi_token',
-            'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code'
+            'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code',
+            'pan_worker_api_key'
         ];
 
         // Security check for WhatsApp API Base URL: restrict strictly to wbapi.in and HTTPS

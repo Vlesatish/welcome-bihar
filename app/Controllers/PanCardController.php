@@ -723,7 +723,25 @@ class PanCardController
         if ($configuredKey === '' || str_starts_with($configuredKey, 'change-me') || str_starts_with($configuredKey, 'GENERATE_SECURE')) {
             return false;
         }
-        $provided = trim((string)($_SERVER['HTTP_X_WORKER_KEY'] ?? $_GET['worker_key'] ?? ''));
+        $provided = trim((string)(
+            $_SERVER['HTTP_X_WORKER_KEY']
+            ?? $_SERVER['REDIRECT_HTTP_X_WORKER_KEY']
+            ?? ''
+        ));
+        if ($provided === '' && function_exists('getallheaders')) {
+            $hdrs = getallheaders();
+            if (is_array($hdrs)) {
+                foreach ($hdrs as $hk => $hv) {
+                    if (strcasecmp((string)$hk, 'X-Worker-Key') === 0) {
+                        $provided = trim((string)$hv);
+                        break;
+                    }
+                }
+            }
+        }
+        if ($provided === '') {
+            $provided = trim((string)($_GET['worker_key'] ?? $_POST['worker_key'] ?? ''));
+        }
         return $provided !== '' && hash_equals($configuredKey, $provided);
     }
 

@@ -350,14 +350,78 @@
                 </div>
             </div>
         </div>
+
+        <!-- 3. CHROME EXTENSION (UTI PAN AUTO-PILOT) WORKER KEY -->
+        <?php
+            $envWorkerKey = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
+            $dbWorkerKey = trim((string)($settings['pan_worker_api_key'] ?? ''));
+            $effectiveWorkerKey = $envWorkerKey !== '' ? $envWorkerKey : $dbWorkerKey;
+        ?>
+        <div class="col-12" id="pan-extension-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-puzzle text-primary"></i>
+                        <span>PAN Chrome Extension Key</span>
+                    </h2>
+                    <span class="badge <?= $effectiveWorkerKey !== '' ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning' ?>">
+                        <?= $effectiveWorkerKey !== '' ? 'Configured' : 'Not Set' ?>
+                    </span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Worker API Key (X-Worker-Key)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="pan_worker_api_key" id="pan_worker_api_key_input"
+                                       class="form-control font-monospace fw-semibold"
+                                       value="<?= e($effectiveWorkerKey) ?>"
+                                       placeholder="Click Generate, then Save Settings"
+                                       <?= $envWorkerKey !== '' ? 'readonly' : '' ?>>
+                                <button type="button" class="btn btn-outline-secondary" onclick="copyPanWorkerKey()">
+                                    <i class="bi bi-clipboard me-1"></i>Copy
+                                </button>
+                                <?php if ($envWorkerKey === ''): ?>
+                                    <button type="button" class="btn btn-outline-primary" onclick="generatePanWorkerKey()">
+                                        <i class="bi bi-key me-1"></i>Generate
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="col-md-4 small text-muted">
+                            <?= $envWorkerKey !== '' ? 'Set via server .env (PAN_WORKER_API_KEY)' : 'Paste same key in Chrome Extension.' ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">
-        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4 py-1.5 fw-bold shadow-2xs">
+        <button type="submit" class="btn btn-sm btn-primary px-4 py-1.5 fw-bold">
             <i class="bi bi-save me-1"></i> Save Settings
         </button>
     </div>
 </form>
+
+<script>
+function generatePanWorkerKey() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let out = 'wb_pan_';
+    const arr = new Uint32Array(24);
+    (window.crypto || window.msCrypto).getRandomValues(arr);
+    for (let i = 0; i < arr.length; i++) {
+        out += chars[arr[i] % chars.length];
+    }
+    const inp = document.getElementById('pan_worker_api_key_input');
+    if (inp) inp.value = out;
+}
+function copyPanWorkerKey() {
+    const inp = document.getElementById('pan_worker_api_key_input');
+    if (!inp || !inp.value) return;
+    navigator.clipboard?.writeText(inp.value).then(() => alert('Copied!')).catch(() => { inp.select(); document.execCommand('copy'); });
+}
+</script>
 
 <!-- Dedicated Action Forms for WhatsApp Status and Unblock with CSRF Protection -->
 <form id="checkSessionForm" method="POST" action="/admin/whatsapp/check-session" class="d-none">

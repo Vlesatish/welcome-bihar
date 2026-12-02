@@ -16,6 +16,8 @@
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteCond %{HTTP:X-Worker-Key} .
+    RewriteRule .* - [E=HTTP_X_WORKER_KEY:%{HTTP:X-Worker-Key}]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [QSA,L]
