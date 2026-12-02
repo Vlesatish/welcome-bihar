@@ -3426,61 +3426,63 @@
     return c;
   }
 
-  // Helper to fetch candidate details by Name, App Ref or Coupon from BiharGo (even if already completed)
-  async function fetchCandidateBySearch(searchTerm) {
+  function queryPanQueueViaBackground(query) {
     return new Promise((resolve) => {
-      chrome.storage.local.get(['portalUrl', 'workerApiKey'], async (res) => {
-        const portalUrl = (res.portalUrl || 'https://bihargo.xyz').replace(/\/+$/, '');
-        const workerKey = String(res.workerApiKey || '').trim();
-        const fetchOpts = workerKey ? { headers: { 'X-Worker-Key': workerKey } } : {};
-        const cleanTerm = String(searchTerm || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-
-        try {
-          if (cleanTerm) {
-            const clean = encodeURIComponent(cleanTerm);
-            const resp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${clean}`, fetchOpts);
-            const json = await resp.json();
-            if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
-              resolve(sanitizeCandidate(json.data[0]));
-              return;
-            }
-
-            // Fallback: search individual name words
-            const words = cleanTerm.split(' ').filter(w => w.length >= 3);
-            for (const word of words) {
-              const pResp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${encodeURIComponent(word)}`, fetchOpts);
-              const pJson = await pResp.json();
-              if (pJson && pJson.success && Array.isArray(pJson.data) && pJson.data.length > 0) {
-                const found = pJson.data.find(c => {
-                  const fn = (c.full_name || '').toUpperCase();
-                  return fn.includes(cleanTerm.toUpperCase()) || cleanTerm.toUpperCase().includes(fn);
-                });
-                if (found) {
-                  resolve(sanitizeCandidate(found));
-                  return;
-                }
-              }
-            }
-
-            // CRITICAL: searchTerm was given but not matched -> return null! NEVER return another candidate!
+      try {
+        chrome.runtime.sendMessage({ action: 'searchPanQueue', query }, (resp) => {
+          if (chrome.runtime.lastError || !resp) {
             resolve(null);
             return;
           }
-
-          // Only when NO searchTerm was provided at all
-          const respAll = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&limit=25`, fetchOpts);
-          const jsonAll = await respAll.json();
-          if (jsonAll && jsonAll.success && Array.isArray(jsonAll.data) && jsonAll.data.length > 0) {
-            resolve(sanitizeCandidate(jsonAll.data[0]));
-            return;
-          }
-          resolve(null);
-        } catch (err) {
-          console.error('Error fetching candidate from Welcome Bihar:', err);
-          resolve(null);
-        }
-      });
+          resolve(resp);
+        });
+      } catch (e) {
+        resolve(null);
+      }
     });
+  }
+
+  // Helper to fetch candidate details by Name, App Ref or Coupon from BiharGo (via background worker — zero CORS)
+  async function fetchCandidateBySearch(searchTerm) {
+    const cleanTerm = String(searchTerm || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+    try {
+      if (cleanTerm) {
+        const clean = encodeURIComponent(cleanTerm);
+        const json = await queryPanQueueViaBackground(`status=ALL&search=${clean}`);
+        if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
+          return sanitizeCandidate(json.data[0]);
+        }
+
+        // Fallback: search individual name words
+        const words = cleanTerm.split(' ').filter(w => w.length >= 3);
+        for (const word of words) {
+          const pJson = await queryPanQueueViaBackground(`status=ALL&search=${encodeURIComponent(word)}`);
+          if (pJson && pJson.success && Array.isArray(pJson.data) && pJson.data.length > 0) {
+            const found = pJson.data.find(c => {
+              const fn = (c.full_name || '').toUpperCase();
+              return fn.includes(cleanTerm.toUpperCase()) || cleanTerm.toUpperCase().includes(fn);
+            });
+            if (found) {
+              return sanitizeCandidate(found);
+            }
+          }
+        }
+
+        // CRITICAL: searchTerm was given but not matched -> return null! NEVER return another candidate!
+        return null;
+      }
+
+      // Only when NO searchTerm was provided at all
+      const jsonAll = await queryPanQueueViaBackground('status=ALL&limit=25');
+      if (jsonAll && jsonAll.success && Array.isArray(jsonAll.data) && jsonAll.data.length > 0) {
+        return sanitizeCandidate(jsonAll.data[0]);
+      }
+      return null;
+    } catch (err) {
+      console.error('Error fetching candidate from Welcome Bihar:', err);
+      return null;
+    }
   }
 
   // Helper to extract first candidate info from visible UTI table

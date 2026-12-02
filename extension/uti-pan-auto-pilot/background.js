@@ -657,11 +657,18 @@ async function checkQueueAndLaunch(forceRestart = false, options = {}) {
       await chrome.storage.local.remove(['entryLaunchLockUntil']);
       await chrome.storage.local.set({ autoPollEnabled: true });
     }
-    const res = await fetch(`${cfg.portalUrl}/api/pan-card/queue`, {
+    let res = await fetch(`${cfg.portalUrl}/api/pan-card/queue`, {
       method: 'GET',
       headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
       cache: 'no-store'
     });
+    if ((res.status === 401 || res.status === 403) && cfg.workerApiKey) {
+      res = await fetch(`${cfg.portalUrl}/api/pan-card/queue?worker_key=${encodeURIComponent(cfg.workerApiKey)}`, {
+        method: 'GET',
+        headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
+        cache: 'no-store'
+      });
+    }
     if (!res.ok) {
       const errText = await res.text();
       let errMsg = `HTTP ${res.status}`;
@@ -867,11 +874,19 @@ async function checkQueueAndLaunch(forceRestart = false, options = {}) {
 
 async function postPortalAction(endpoint, payload) {
   const cfg = await getConfig();
-  const res = await fetch(`${cfg.portalUrl}${endpoint}`, {
+  let res = await fetch(`${cfg.portalUrl}${endpoint}`, {
     method: 'POST',
     headers: buildPortalHeaders(cfg, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload || {})
   });
+  if ((res.status === 401 || res.status === 403) && cfg.workerApiKey) {
+    const sep = endpoint.includes('?') ? '&' : '?';
+    res = await fetch(`${cfg.portalUrl}${endpoint}${sep}worker_key=${encodeURIComponent(cfg.workerApiKey)}`, {
+      method: 'POST',
+      headers: buildPortalHeaders(cfg, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload || {})
+    });
+  }
   return res.json();
 }
 
@@ -1130,6 +1145,35 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ success: Boolean(data && data.success), data, error: data?.error });
       } catch (err) {
         sendResponse({ success: false, error: err.message });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.action === 'searchPanQueue') {
+    (async () => {
+      try {
+        const cfg = await getConfig();
+        const portalBase = (cfg.portalUrl || DEFAULT_PORTAL_URL).replace(/\/+$/, '');
+        const query = String(msg.query || '').replace(/^\?+/, '');
+        const url = `${portalBase}/api/pan-card/queue${query ? '?' + query : ''}`;
+        let res = await fetch(url, {
+          method: 'GET',
+          headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
+          cache: 'no-store'
+        });
+        if ((res.status === 401 || res.status === 403) && cfg.workerApiKey) {
+          const sep = url.includes('?') ? '&' : '?';
+          res = await fetch(`${url}${sep}worker_key=${encodeURIComponent(cfg.workerApiKey)}`, {
+            method: 'GET',
+            headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
+            cache: 'no-store'
+          });
+        }
+        const json = await res.json();
+        sendResponse(json);
+      } catch (e) {
+        sendResponse({ success: false, error: e.message || 'Queue lookup failed' });
       }
     })();
     return true;
