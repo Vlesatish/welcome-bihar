@@ -127,7 +127,31 @@ if (str_starts_with($requestUri, '/uploads/')) {
     // Allow only non-PII public subfolders without authentication; all citizen uploads require auth or valid worker key
     $isPublicAsset = (bool)preg_match('#^/uploads/(?:notices|branding|qr)/#i', $decodedUri);
     $workerKeyConfigured = trim((string)\App\Config\Config::get('PAN_WORKER_API_KEY', ''));
-    $providedWorkerKey = trim((string)($_SERVER['HTTP_X_WORKER_KEY'] ?? $_GET['worker_key'] ?? ''));
+    if ($workerKeyConfigured === '') {
+        try {
+            $wkDb = \App\Config\Database::getConnection();
+            $wkStmt = $wkDb->prepare("SELECT setting_value FROM settings WHERE setting_key = 'pan_worker_api_key' LIMIT 1");
+            $wkStmt->execute();
+            $workerKeyConfigured = trim((string)($wkStmt->fetchColumn() ?: ''));
+        } catch (\Throwable $e) {
+            $workerKeyConfigured = '';
+        }
+    }
+    $providedWorkerKey = trim((string)($_SERVER['HTTP_X_WORKER_KEY'] ?? $_SERVER['REDIRECT_HTTP_X_WORKER_KEY'] ?? ''));
+    if ($providedWorkerKey === '' && function_exists('getallheaders')) {
+        $hdrs = getallheaders();
+        if (is_array($hdrs)) {
+            foreach ($hdrs as $hk => $hv) {
+                if (strcasecmp((string)$hk, 'X-Worker-Key') === 0) {
+                    $providedWorkerKey = trim((string)$hv);
+                    break;
+                }
+            }
+        }
+    }
+    if ($providedWorkerKey === '') {
+        $providedWorkerKey = trim((string)($_GET['worker_key'] ?? ''));
+    }
     $hasValidWorkerKey = ($workerKeyConfigured !== '' && $providedWorkerKey !== '' && hash_equals($workerKeyConfigured, $providedWorkerKey));
 
     if (!$isPublicAsset && !\App\Services\AuthService::check() && !$hasValidWorkerKey) {

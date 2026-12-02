@@ -1010,7 +1010,9 @@ class PanCardController
     {
         $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
         $portalOrigin = rtrim(\App\Config\Config::baseUrl(), '/');
-        if ($origin !== '' && (str_starts_with($origin, 'chrome-extension://') || strcasecmp($origin, $portalOrigin) === 0)) {
+        $allowedOrigins = [$portalOrigin, 'https://www.myutiitsl.com', 'https://myutiitsl.com'];
+        $isAllowedOrigin = ($origin !== '' && (str_starts_with($origin, 'chrome-extension://') || in_array(strtolower($origin), array_map('strtolower', $allowedOrigins), true)));
+        if ($isAllowedOrigin) {
             header('Access-Control-Allow-Origin: ' . $origin);
             header('Vary: Origin');
         }

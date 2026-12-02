@@ -820,7 +820,14 @@
     // 4. Message / Error Dialog (#errorDiv, #errorDialog, Bootstrap .modal, pincode & district popups)
     const errorDialog = getVisibleDialogs().find((d) => {
       const t = (d.innerText || d.textContent || '').toLowerCase();
-      if (t.includes('re-enter aadhaar') || t.includes('reference number') || t.includes('biometric')) return false;
+      if (
+        t.includes('re-enter aadhaar') ||
+        t.includes('reference number') ||
+        t.includes('biometric') ||
+        t.includes('instant epan') ||
+        t.includes('instant pan details') ||
+        t.includes('already allotted')
+      ) return false;
       return (
         t.includes('kindly enter pincode') ||
         t.includes('enter pincode') ||
@@ -2031,7 +2038,7 @@
   }
 
   function tryAdvanceStep() {
-    if (isAdvancing || isRejectingInvalidPincode || isRejectingDuplicateEmail || hasVisibleModal()) return;
+    if (isAdvancing || isRejectingInvalidPincode || isRejectingDuplicateEmail || isRejectingInstantEpan || hasVisibleModal()) return;
 
     const currentStep = getActiveWizardStep();
     if (!currentStep) return;
@@ -3402,10 +3409,10 @@
   function fixMediaUrl(url) {
     if (!url) return '';
     let u = String(url).trim();
-    u = u.replace(/^https?:\/\/welcome\.bihargo\.xyz/i, 'https://www.bihargo.xyz');
-    u = u.replace(/^https?:\/\/localhost(:\d+)?/i, 'https://www.bihargo.xyz');
+    u = u.replace(/^https?:\/\/(?:www\.|welcome\.)?bihargo\.xyz/i, 'https://bihargo.xyz');
+    u = u.replace(/^https?:\/\/localhost(:\d+)?/i, 'https://bihargo.xyz');
     if (u.startsWith('/')) {
-      u = 'https://www.bihargo.xyz' + u;
+      u = 'https://bihargo.xyz' + u;
     }
     return u;
   }
@@ -3422,14 +3429,16 @@
   // Helper to fetch candidate details by Name, App Ref or Coupon from BiharGo (even if already completed)
   async function fetchCandidateBySearch(searchTerm) {
     return new Promise((resolve) => {
-      chrome.storage.local.get(['portalUrl'], async (res) => {
+      chrome.storage.local.get(['portalUrl', 'workerApiKey'], async (res) => {
         const portalUrl = (res.portalUrl || 'https://bihargo.xyz').replace(/\/+$/, '');
+        const workerKey = String(res.workerApiKey || '').trim();
+        const fetchOpts = workerKey ? { headers: { 'X-Worker-Key': workerKey } } : {};
         const cleanTerm = String(searchTerm || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 
         try {
           if (cleanTerm) {
             const clean = encodeURIComponent(cleanTerm);
-            const resp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${clean}`);
+            const resp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${clean}`, fetchOpts);
             const json = await resp.json();
             if (json && json.success && Array.isArray(json.data) && json.data.length > 0) {
               resolve(sanitizeCandidate(json.data[0]));
@@ -3439,7 +3448,7 @@
             // Fallback: search individual name words
             const words = cleanTerm.split(' ').filter(w => w.length >= 3);
             for (const word of words) {
-              const pResp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${encodeURIComponent(word)}`);
+              const pResp = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&search=${encodeURIComponent(word)}`, fetchOpts);
               const pJson = await pResp.json();
               if (pJson && pJson.success && Array.isArray(pJson.data) && pJson.data.length > 0) {
                 const found = pJson.data.find(c => {
@@ -3459,7 +3468,7 @@
           }
 
           // Only when NO searchTerm was provided at all
-          const respAll = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&limit=25`);
+          const respAll = await fetch(`${portalUrl}/api/pan-card/queue?status=ALL&limit=25`, fetchOpts);
           const jsonAll = await respAll.json();
           if (jsonAll && jsonAll.success && Array.isArray(jsonAll.data) && jsonAll.data.length > 0) {
             resolve(sanitizeCandidate(jsonAll.data[0]));
@@ -3620,7 +3629,11 @@
           const remaining = getFirstVisibleTableRowCandInfo();
           try {
             if (!remaining) {
-              chrome.runtime.sendMessage({ action: 'docUploadIdleOrDone' });
+              if (!docUploadIdleNotified) {
+                docUploadIdleNotified = true;
+                try { sessionStorage.removeItem('wb_upload_just_succeeded'); } catch (e) {}
+                chrome.runtime.sendMessage({ action: 'docUploadIdleOrDone' });
+              }
             } else {
               chrome.storage.local.set({ awaitingDocUpload: true, awaitingDocUploadAt: Date.now() });
             }
@@ -3864,6 +3877,7 @@
 
     lastFilledOtpCode = code;
     lastFilledOtpAt = now;
+    isHandlingInvalidOtp = false;
     chrome.storage.local.remove(['pendingOtpCode', 'pendingOtpAt']);
 
     otpInput.value = code;
@@ -4022,7 +4036,7 @@
     document.getElementById('wb-btn-resume-after-otp')?.addEventListener('click', () => {
       bar.remove();
       isHandlingInvalidOtp = false;
-      chrome.storage.local.set({ autoPollEnabled: true, invalidOtpRetryCount: 0, invalidOtpWindowAt: 0 }, () => {
+      chrome.storage.local.set({ autoPollEnabled: true, invalidOtpRetryCount: 0, invalidOtpRestartCycles: 0, invalidOtpWindowAt: 0 }, () => {
         chrome.runtime.sendMessage({ action: 'checkQueueNow', force: true });
       });
     });
@@ -4052,12 +4066,15 @@
       }, (resp) => {
         void chrome.runtime.lastError;
         if (resp && resp.limitReached) {
-          updateBadge('🛑 Invalid OTP 3+ baar fail hua! Auto-Pilot paused — manually login/OTP check karein.', '#ef4444');
+          updateBadge('🛑 Invalid OTP kai baar fail hua! Auto-Pilot paused — manually login/OTP check karein.', '#ef4444');
           showInvalidOtpPausedBanner(rawMessage, resp.retryCount);
         } else if (resp && resp.retryingInPlace) {
-          updateBadge(`📧 Invalid OTP (Retry ${resp.retryCount}/3) • Gmail se latest OTP fetch kar rahe hain...`, '#f59e0b');
+          updateBadge(`📧 Invalid OTP (${resp.retryCount}/2) • Gmail se latest OTP try kar rahe hain (3rd par fresh tab start hoga)...`, '#f59e0b');
+          setTimeout(() => { isHandlingInvalidOtp = false; }, 4000);
+        } else if (resp && resp.restartedTab) {
+          updateBadge(`🔄 Invalid OTP (3rd baar) • Tab close karke fresh start kar rahe hain (naya OTP aayega)...`, '#f59e0b');
         } else if (resp && resp.retryCount) {
-          updateBadge(`⚠️ Invalid OTP (Retry ${resp.retryCount}/3) • Fresh page open ho raha hai...`, '#f59e0b');
+          updateBadge(`⚠️ Invalid OTP (${resp.retryCount}) • Fresh page open ho raha hai...`, '#f59e0b');
         }
       });
     } catch (e) {}
@@ -4364,10 +4381,66 @@
     });
   }
 
+  let isRejectingInstantEpan = false;
+
+  function isInstantEpanAlreadyAllottedModal() {
+    const matchesInstantEpanText = (text) => {
+      const t = String(text || '').toLowerCase();
+      return (
+        t.includes('instant epan facility') ||
+        (t.includes('already allotted') && (
+          t.includes('instant epan') ||
+          t.includes('instant pan') ||
+          t.includes('e-filling portal') ||
+          t.includes('e-filing portal')
+        )) ||
+        (t.includes('instant pan details') && t.includes('already allotted'))
+      );
+    };
+
+    const epanDialog = Array.from(document.querySelectorAll('.ui-dialog, .modal, div[role="dialog"], div[role="alertdialog"]')).find((d) => {
+      if (!isVisible(d)) return false;
+      return matchesInstantEpanText(d.innerText || d.textContent || '');
+    });
+    if (epanDialog) return true;
+
+    const pageText = document.body ? document.body.innerText : '';
+    return matchesInstantEpanText(pageText);
+  }
+
+  function handleInstantEpanAlreadyAllottedModal() {
+    if (isRejectingInstantEpan) return;
+    isRejectingInstantEpan = true;
+
+    const rejectionComment = 'Epan Card bana Hua hai';
+    updateBadge(`⚠️ ${rejectionComment} • Auto-Rejecting...`, '#ef4444');
+
+    chrome.storage.local.get(['currentCandidate', 'queueList'], (stored) => {
+      const cand = stored?.currentCandidate || (Array.isArray(stored?.queueList) && stored?.queueList[0]) || currentCandidate;
+      const appId = cand ? (cand.id || cand.app_id) : null;
+      const appRef = cand ? String(cand.app_ref || '').replace(/^#+/, '').trim() : null;
+
+      chrome.runtime.sendMessage({
+        action: 'candidateRejected',
+        appId: appId,
+        appRef: appRef,
+        reason: rejectionComment
+      }, () => {
+        updateBadge('❌ Marked as REJECTED on BiharGo (Epan Card bana Hua hai) • Closing tab in 1.5s...', '#ef4444');
+
+        // Auto close this UTI tab
+        setTimeout(() => {
+          chrome.runtime.sendMessage({ action: 'closeCurrentTab' });
+        }, 1500);
+      });
+    });
+  }
+
   // -----------------------------------------------------------------------
   // Router & Observers
   // -----------------------------------------------------------------------
   function runAutoFill(force = false) {
+    if (isRejectingInstantEpan) return;
     const url = (window.location.href || '').toLowerCase();
 
     // 0000000. Invalid OTP Alert ("Invalid OTP Code!! Please Try again") — Highest Priority
@@ -4399,6 +4472,12 @@
     // 000. Check Session Invalid Page (Image 1)
     if (isSessionInvalidPage()) {
       handleSessionInvalidPage();
+      return;
+    }
+
+    // 00A. Check if Instant ePAN is already allotted ("The PAN is already allotted through e-Filling portal Instant ePAN facility...")
+    if (isInstantEpanAlreadyAllottedModal()) {
+      handleInstantEpanAlreadyAllottedModal();
       return;
     }
 

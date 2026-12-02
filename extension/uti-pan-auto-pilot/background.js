@@ -11,12 +11,21 @@ const QUEUE_ALARM_NAME = 'WB_UTI_PAN_QUEUE_WATCH';
 const VLE_STANDBY_REFRESH_ALARM = 'WB_UTI_VLEHOME_REFRESH_10M';
 const LOW_BALANCE_RETRY_ALARM = 'WB_CSC_LOW_BALANCE_RETRY_5M';
 const LOW_BALANCE_RETRY_MS = 5 * 60 * 1000;
-const INVALID_OTP_RETRY_LIMIT = 3;
+const INVALID_OTP_INPLACE_LIMIT = 2;
+const INVALID_OTP_RESTART_CYCLE_LIMIT = 3;
 const INVALID_OTP_WINDOW_MS = 15 * 60 * 1000;
+const ENTRY_LAUNCH_LOCK_MS = 5000;
+const COMPLETED_CAND_LOCK_MS = 10 * 60 * 1000;
+const DOC_UPLOAD_PROTECT_MS = 3 * 60 * 1000;
+const DOC_UPLOAD_GRACE_MS = 12 * 1000;
 
 let isCycleLaunching = false;
 let isQueueCheckInFlight = false;
 let isCreatingStandbyTab = false;
+let standbyEnsurePromise = null;
+let pendingRoleLaunchTimer = null;
+let startupInitialized = false;
+let lastDocUploadDoneAt = 0;
 let activeCandidateKey = null;
 let lastLaunchedCandKey = null;
 let activeOtpUtiTabId = null;
@@ -70,10 +79,93 @@ function isWorkflowUrl(url) {
   );
 }
 
+function isDocUploadUrl(url) {
+  const u = String(url || '').toLowerCase();
+  return u.includes('docuploadlistpanapp') || u.includes('docupload');
+}
+
 function isInProgressNonVleHomeUrl(url) {
   const u = String(url || '').toLowerCase();
   if (!isWorkflowUrl(u)) return false;
   return !u.includes('vlehome');
+}
+
+function isProtectedActiveFormOrPaymentUrl(url) {
+  const u = String(url || '').toLowerCase();
+  if (!isInProgressNonVleHomeUrl(u)) return false;
+  if (isDocUploadUrl(u)) return false;
+  return true;
+}
+
+function collectCandidateKeys(candOrValues) {
+  const raw = Array.isArray(candOrValues)
+    ? candOrValues
+    : (candOrValues ? [candOrValues.app_ref, candOrValues.id, candOrValues.app_id] : []);
+  const keys = new Set();
+  for (const v of raw) {
+    if (v === undefined || v === null) continue;
+    const cleaned = String(v).replace(/^#+/, '').trim().toUpperCase();
+    if (cleaned) keys.add(cleaned);
+  }
+  return Array.from(keys);
+}
+
+async function getActiveFinishedCandLocks() {
+  const stored = await new Promise((r) => chrome.storage.local.get(['finishedCandLocks'], r));
+  const rawMap = (stored && stored.finishedCandLocks && typeof stored.finishedCandLocks === 'object')
+    ? stored.finishedCandLocks
+    : {};
+  const now = Date.now();
+  const active = {};
+  let pruned = false;
+  for (const [k, ts] of Object.entries(rawMap)) {
+    const numTs = Number(ts) || 0;
+    if (numTs > 0 && (now - numTs < COMPLETED_CAND_LOCK_MS)) {
+      active[k] = numTs;
+    } else {
+      pruned = true;
+    }
+  }
+  if (pruned) {
+    await chrome.storage.local.set({ finishedCandLocks: active });
+  }
+  return active;
+}
+
+async function recordFinishedCandidateKeys(candOrValues) {
+  const keys = collectCandidateKeys(candOrValues);
+  if (keys.length === 0) return;
+  const active = await getActiveFinishedCandLocks();
+  const now = Date.now();
+  for (const k of keys) {
+    active[k] = now;
+  }
+  // Keep storage compact (max 60 recent entries)
+  const entries = Object.entries(active).sort((a, b) => b[1] - a[1]).slice(0, 60);
+  const trimmed = Object.fromEntries(entries);
+  await chrome.storage.local.set({ finishedCandLocks: trimmed });
+}
+
+function isCandidateFinished(cand, lockMap) {
+  if (!cand || !lockMap) return false;
+  const keys = collectCandidateKeys(cand);
+  return keys.some((k) => Boolean(lockMap[k]));
+}
+
+async function closeExtraStrayDocUploadTabs(keepStandbyId = null, keepEntryId = null) {
+  const allTabs = await getAllOpenTabs();
+  const extraIds = allTabs
+    .filter((t) => {
+      if (!t || !t.id) return false;
+      if (keepStandbyId && t.id === keepStandbyId) return false;
+      if (keepEntryId && t.id === keepEntryId) return false;
+      const u = (t.url || t.pendingUrl || '').toLowerCase();
+      return isDocUploadUrl(u);
+    })
+    .map((t) => t.id);
+  if (extraIds.length > 0) {
+    chrome.tabs.remove(extraIds, () => void chrome.runtime.lastError);
+  }
 }
 
 async function getActiveWorkflowTabs(standbyId = null, savedEntryId = null) {
@@ -111,46 +203,60 @@ async function deduplicateVleHomeTabs(keepStandbyId = null, keepEntryId = null) 
 }
 
 async function ensureStandbyVleTab(allowCreate = false) {
-  const stored = await new Promise((r) => chrome.storage.local.get(['standbyVleTabId', 'activeEntryVleTabId'], r));
-  const savedStandbyId = stored?.standbyVleTabId || null;
-  const savedEntryId = stored?.activeEntryVleTabId || null;
+  // If a standby tab creation is already in flight, wait for it so callers never see null and create duplicates
+  if (standbyEnsurePromise) {
+    return standbyEnsurePromise;
+  }
 
-  if (savedStandbyId) {
-    const tab = await getTabIfAlive(savedStandbyId);
-    const u = (tab?.url || tab?.pendingUrl || '').toLowerCase();
-    if (tab && u.includes('vlehome')) {
-      return { tab, created: false };
+  const runEnsure = async () => {
+    const stored = await new Promise((r) => chrome.storage.local.get(['standbyVleTabId', 'activeEntryVleTabId'], r));
+    const savedStandbyId = stored?.standbyVleTabId || null;
+    const savedEntryId = stored?.activeEntryVleTabId || null;
+
+    if (savedStandbyId) {
+      const tab = await getTabIfAlive(savedStandbyId);
+      const u = (tab?.url || tab?.pendingUrl || '').toLowerCase();
+      if (tab && u.includes('vlehome')) {
+        return { tab, created: false };
+      }
     }
-  }
 
-  const vleTabs = await getVleHomeTabs();
-  const adoptable = vleTabs.find((t) => t.id !== savedEntryId) || null;
-  if (adoptable) {
-    await chrome.storage.local.set({ standbyVleTabId: adoptable.id });
-    return { tab: adoptable, created: false };
-  }
+    const vleTabs = await getVleHomeTabs();
+    const adoptable = vleTabs.find((t) => t.id !== savedEntryId) || null;
+    if (adoptable) {
+      await chrome.storage.local.set({ standbyVleTabId: adoptable.id });
+      return { tab: adoptable, created: false };
+    }
 
-  if (!allowCreate || isCreatingStandbyTab) {
-    return { tab: null, created: false };
-  }
+    if (!allowCreate) {
+      return { tab: null, created: false };
+    }
 
-  const cfg = await getConfig();
-  if (!cfg.autoPollEnabled) {
-    return { tab: null, created: false };
-  }
+    const cfg = await getConfig();
+    if (!cfg.autoPollEnabled) {
+      return { tab: null, created: false };
+    }
 
-  // Do not interrupt active CSC login / OTP verification flow
-  const allTabs = await getAllOpenTabs();
-  const isAuthFlowOpen = allTabs.some((t) => {
-    const u = (t?.url || t?.pendingUrl || '').toLowerCase();
-    return u.includes('csclogin') || u.includes('logincheckotp') || u.includes('connect.csc.gov.in');
-  });
-  if (isAuthFlowOpen) {
-    return { tab: null, created: false };
-  }
+    // Do not interrupt active CSC login / OTP verification flow
+    const allTabs = await getAllOpenTabs();
+    const isAuthFlowOpen = allTabs.some((t) => {
+      const u = (t?.url || t?.pendingUrl || '').toLowerCase();
+      return u.includes('csclogin') || u.includes('logincheckotp') || u.includes('connect.csc.gov.in');
+    });
+    if (isAuthFlowOpen) {
+      return { tab: null, created: false };
+    }
 
-  isCreatingStandbyTab = true;
-  try {
+    // Final re-check right before creating in case a vleHome tab opened during the async checks above
+    const freshStored = await new Promise((r) => chrome.storage.local.get(['activeEntryVleTabId'], r));
+    const latestEntryId = freshStored?.activeEntryVleTabId || savedEntryId;
+    const freshVleTabs = await getVleHomeTabs();
+    const lateAdoptable = freshVleTabs.find((t) => t.id !== latestEntryId) || null;
+    if (lateAdoptable) {
+      await chrome.storage.local.set({ standbyVleTabId: lateAdoptable.id });
+      return { tab: lateAdoptable, created: false };
+    }
+
     const createdTab = await new Promise((resolve) => {
       chrome.tabs.create({ url: VLE_HOME_URL, active: false }, (tab) => {
         void chrome.runtime.lastError;
@@ -159,11 +265,22 @@ async function ensureStandbyVleTab(allowCreate = false) {
     });
     if (createdTab && createdTab.id) {
       await chrome.storage.local.set({ standbyVleTabId: createdTab.id });
+      await deduplicateVleHomeTabs(createdTab.id, latestEntryId);
     }
     return { tab: createdTab, created: true };
-  } finally {
-    isCreatingStandbyTab = false;
+  };
+
+  if (!allowCreate) {
+    return runEnsure();
   }
+
+  // Acquire synchronous lock BEFORE any await so concurrent callers share one creation promise
+  isCreatingStandbyTab = true;
+  standbyEnsurePromise = runEnsure().finally(() => {
+    isCreatingStandbyTab = false;
+    standbyEnsurePromise = null;
+  });
+  return standbyEnsurePromise;
 }
 
 async function refreshStandbyVleTab() {
@@ -346,6 +463,7 @@ async function openDocUploadAndCloseSuccess(successTabId, triggerKey = '') {
     } else {
       await chrome.tabs.update(targetTab.id, { url: DOC_UPLOAD_URL, active: true });
     }
+    await chrome.storage.local.set({ activeEntryVleTabId: targetTab.id });
     const extraDocTabIds = matched.slice(1).map((t) => t.id).filter(Boolean);
     if (successTabId && successTabId !== targetTab.id) {
       extraDocTabIds.push(successTabId);
@@ -355,9 +473,15 @@ async function openDocUploadAndCloseSuccess(successTabId, triggerKey = '') {
     }
   } else {
     if (successTabId) {
-      chrome.tabs.update(successTabId, { url: DOC_UPLOAD_URL, active: true });
+      await chrome.storage.local.set({ activeEntryVleTabId: successTabId });
+      chrome.tabs.update(successTabId, { url: DOC_UPLOAD_URL, active: true }, () => void chrome.runtime.lastError);
     } else {
-      chrome.tabs.create({ url: DOC_UPLOAD_URL, active: true });
+      chrome.tabs.create({ url: DOC_UPLOAD_URL, active: true }, (tab) => {
+        void chrome.runtime.lastError;
+        if (tab && tab.id) {
+          chrome.storage.local.set({ activeEntryVleTabId: tab.id });
+        }
+      });
     }
   }
 }
@@ -374,11 +498,78 @@ async function closeErrorTabs() {
   }
 }
 
+function clearPendingRoleLaunchTimer() {
+  if (pendingRoleLaunchTimer) {
+    clearTimeout(pendingRoleLaunchTimer);
+    pendingRoleLaunchTimer = null;
+  }
+}
+
 async function openVleHomeOnly(cand, options = {}) {
   const forceNavigate = Boolean(options && options.forceNavigate);
+  const allowReuseDocUpload = Boolean(options && options.allowReuseDocUpload);
   if (isCycleLaunching) return { launched: false, reason: 'launching' };
   isCycleLaunching = true;
+  clearPendingRoleLaunchTimer();
+
+  let didLaunchOrReuse = false;
   try {
+    // Close any dead error tabs first
+    await closeErrorTabs();
+
+    // Keep persistent standby vleHome tab untouched; enforce strictly ONE active entry/workflow tab at a time
+    const storedIds = await new Promise((r) => chrome.storage.local.get([
+      'standbyVleTabId',
+      'activeEntryVleTabId',
+      'entryLaunchLockUntil'
+    ], r));
+    const { tab: standbyTab } = await ensureStandbyVleTab(false);
+    const standbyId = (standbyTab && standbyTab.id) ? standbyTab.id : (storedIds?.standbyVleTabId || null);
+    const savedEntryId = storedIds?.activeEntryVleTabId || null;
+
+    // Persisted short lock (survives MV3 service worker restarts) so we never spawn a 2nd entry tab
+    // while a recently created entry tab is still initializing/loading
+    if (!forceNavigate && !allowReuseDocUpload && savedEntryId && (!standbyId || savedEntryId !== standbyId)) {
+      const lockUntil = Number(storedIds?.entryLaunchLockUntil || 0);
+      if (lockUntil > Date.now()) {
+        const liveSaved = await getTabIfAlive(savedEntryId);
+        const liveUrl = (liveSaved?.url || liveSaved?.pendingUrl || '').toLowerCase();
+        if (liveSaved && !isErrorOrLogoutUrl(liveUrl)) {
+          await deduplicateVleHomeTabs(standbyId, liveSaved.id);
+          return { launched: false, reason: 'recently_launched', tabId: liveSaved.id };
+        }
+      }
+    }
+
+    const activeWorkflowTabs = await getActiveWorkflowTabs(standbyId, savedEntryId);
+
+    // STRICT SINGLE-LANE RULE: If ANY protected Form/Wallet/OTP/Receipt tab is actively running,
+    // NEVER spawn a 2nd tab and NEVER hijack it!
+    const protectedFormTab = activeWorkflowTabs.find((t) => isProtectedActiveFormOrPaymentUrl(t.url || t.pendingUrl || ''));
+    if (protectedFormTab) {
+      await chrome.storage.local.set({ activeEntryVleTabId: protectedFormTab.id });
+      await deduplicateVleHomeTabs(standbyId, protectedFormTab.id);
+      return { launched: false, reason: 'workflow_already_active', tabId: protectedFormTab.id };
+    }
+
+    // If a docUpload tab is open and we are NOT explicitly transitioning after docUpload finished, wait!
+    const docUploadTab = activeWorkflowTabs.find((t) => isDocUploadUrl(t.url || t.pendingUrl || '')) || null;
+    if (docUploadTab && !forceNavigate && !allowReuseDocUpload) {
+      await chrome.storage.local.set({ activeEntryVleTabId: docUploadTab.id });
+      await deduplicateVleHomeTabs(standbyId, docUploadTab.id);
+      return { launched: false, reason: 'doc_upload_active', tabId: docUploadTab.id };
+    }
+
+    const vleTabs = await getVleHomeTabs();
+    const loadingSavedEntryTab = activeWorkflowTabs.find((t) => t.id === savedEntryId && (!standbyId || t.id !== standbyId)) || null;
+    const existingEntryTab =
+      (allowReuseDocUpload && docUploadTab && (!standbyId || docUploadTab.id !== standbyId) ? docUploadTab : null) ||
+      vleTabs.find((t) => t.id === savedEntryId && (!standbyId || t.id !== standbyId)) ||
+      loadingSavedEntryTab ||
+      vleTabs.find((t) => !standbyId || t.id !== standbyId) ||
+      (forceNavigate && docUploadTab && (!standbyId || docUploadTab.id !== standbyId) ? docUploadTab : null) ||
+      null;
+
     if (cand) {
       const candKey = String(cand.app_ref || cand.id || '');
       await chrome.storage.local.set({
@@ -389,33 +580,6 @@ async function openVleHomeOnly(cand, options = {}) {
       });
     }
 
-    // Close any dead error tabs first
-    await closeErrorTabs();
-
-    // Keep persistent standby vleHome tab untouched; enforce strictly ONE active entry/workflow tab at a time
-    const storedIds = await new Promise((r) => chrome.storage.local.get(['standbyVleTabId', 'activeEntryVleTabId'], r));
-    const { tab: standbyTab } = await ensureStandbyVleTab(false);
-    const standbyId = (standbyTab && standbyTab.id) ? standbyTab.id : (storedIds?.standbyVleTabId || null);
-    const savedEntryId = storedIds?.activeEntryVleTabId || null;
-
-    const activeWorkflowTabs = await getActiveWorkflowTabs(standbyId, savedEntryId);
-
-    // If a non-vleHome workflow tab is ALREADY actively processing (Form 49A, CSC Wallet, OTP, Login, Receipt, DocUpload),
-    // NEVER spawn another tab!
-    const inProgressTab = activeWorkflowTabs.find((t) => isInProgressNonVleHomeUrl(t.url || t.pendingUrl || ''));
-    if (inProgressTab && !forceNavigate) {
-      await chrome.storage.local.set({ activeEntryVleTabId: inProgressTab.id });
-      await deduplicateVleHomeTabs(standbyId, inProgressTab.id);
-      return { launched: false, reason: 'workflow_already_active', tabId: inProgressTab.id };
-    }
-
-    const vleTabs = await getVleHomeTabs();
-    const existingEntryTab =
-      vleTabs.find((t) => t.id === savedEntryId && (!standbyId || t.id !== standbyId)) ||
-      vleTabs.find((t) => !standbyId || t.id !== standbyId) ||
-      (forceNavigate ? inProgressTab : null) ||
-      null;
-
     if (!existingEntryTab) {
       const createdEntryTab = await new Promise((resolve) => {
         chrome.tabs.create({ url: VLE_HOME_URL, active: true }, (tab) => {
@@ -424,36 +588,75 @@ async function openVleHomeOnly(cand, options = {}) {
         });
       });
       if (createdEntryTab && createdEntryTab.id) {
-        await chrome.storage.local.set({ activeEntryVleTabId: createdEntryTab.id });
+        didLaunchOrReuse = true;
+        await chrome.storage.local.set({
+          activeEntryVleTabId: createdEntryTab.id,
+          entryLaunchLockUntil: Date.now() + ENTRY_LAUNCH_LOCK_MS,
+          lastLaunchedAt: Date.now()
+        });
         await deduplicateVleHomeTabs(standbyId, createdEntryTab.id);
+        if (allowReuseDocUpload) {
+          await closeExtraStrayDocUploadTabs(standbyId, createdEntryTab.id);
+        }
         return { launched: true, tabId: createdEntryTab.id };
       }
       return { launched: false, reason: 'tab_create_failed' };
     } else {
-      await chrome.storage.local.set({ activeEntryVleTabId: existingEntryTab.id });
+      didLaunchOrReuse = true;
+      await chrome.storage.local.set({
+        activeEntryVleTabId: existingEntryTab.id,
+        entryLaunchLockUntil: Date.now() + ENTRY_LAUNCH_LOCK_MS,
+        lastLaunchedAt: Date.now()
+      });
       await deduplicateVleHomeTabs(standbyId, existingEntryTab.id);
+      if (allowReuseDocUpload) {
+        await closeExtraStrayDocUploadTabs(standbyId, existingEntryTab.id);
+      }
       chrome.tabs.update(existingEntryTab.id, { url: VLE_HOME_URL, active: true }, () => void chrome.runtime.lastError);
       return { launched: true, reused: true, tabId: existingEntryTab.id };
     }
   } finally {
-    setTimeout(() => {
+    if (didLaunchOrReuse) {
+      setTimeout(() => {
+        isCycleLaunching = false;
+      }, 2000);
+    } else {
       isCycleLaunching = false;
-    }, 2000);
+    }
   }
 }
 
-async function checkQueueAndLaunch(forceRestart = false) {
+async function checkQueueAndLaunch(forceRestart = false, options = {}) {
+  const allowReuseDocUpload = Boolean(options && options.allowReuseDocUpload);
   if (isCycleLaunching || isQueueCheckInFlight) {
     return { success: false, reason: 'busy' };
   }
 
-  const cfg = await getConfig();
-  if (!cfg.autoPollEnabled && !forceRestart) {
-    return { success: false, reason: 'paused' };
-  }
-
+  // Acquire synchronous mutex BEFORE any await so concurrent alarms/intervals/startup calls cannot overlap
   isQueueCheckInFlight = true;
   try {
+    const cfg = await getConfig();
+    if (!cfg.autoPollEnabled && !forceRestart && !allowReuseDocUpload) {
+      return { success: false, reason: 'paused' };
+    }
+
+    if (forceRestart) {
+      // Clear stale locks when user/system explicitly forces a queue check
+      const liveOtp = await hasLiveUtiOtpTab();
+      if (!liveOtp) {
+        await stopAllGmailOtpWatching(false);
+      }
+      const allOpen = await getAllOpenTabs();
+      const hasDocTab = allOpen.some((t) => {
+        const u = (t?.url || t?.pendingUrl || '').toLowerCase();
+        return isDocUploadUrl(u);
+      });
+      if (!hasDocTab) {
+        await chrome.storage.local.remove(['awaitingDocUpload', 'awaitingDocUploadAt']);
+      }
+      await chrome.storage.local.remove(['entryLaunchLockUntil']);
+      await chrome.storage.local.set({ autoPollEnabled: true });
+    }
     const res = await fetch(`${cfg.portalUrl}/api/pan-card/queue`, {
       method: 'GET',
       headers: buildPortalHeaders(cfg, { 'Accept': 'application/json' }),
@@ -471,7 +674,11 @@ async function checkQueueAndLaunch(forceRestart = false) {
       throw new Error(errMsg);
     }
     const json = await res.json();
-    const queue = json && json.success && Array.isArray(json.data) ? json.data : [];
+    const rawQueue = json && json.success && Array.isArray(json.data) ? json.data : [];
+
+    // DOUBLE-ENTRY SAFETY LOCK: Never re-pick any candidate completed or rejected within the last 10 minutes
+    const finishedLocks = await getActiveFinishedCandLocks();
+    const queue = rawQueue.filter((q) => !isCandidateFinished(q, finishedLocks));
 
     await chrome.storage.local.set({
       lastQueueCheckAt: Date.now(),
@@ -487,6 +694,7 @@ async function checkQueueAndLaunch(forceRestart = false) {
       'otpRequestedAt',
       'currentCandidate',
       'lastLaunchedCandKey',
+      'lastLaunchedAt',
       'standbyVleTabId',
       'activeEntryVleTabId',
       'lowBalanceRetryAt'
@@ -530,6 +738,7 @@ async function checkQueueAndLaunch(forceRestart = false) {
         'awaitingDocUpload',
         'awaitingDocUploadAt',
         'activeEntryVleTabId',
+        'entryLaunchLockUntil',
         'lastLaunchedCandKey',
         'lastLaunchedAt',
         'lowBalanceRetryAt'
@@ -557,7 +766,7 @@ async function checkQueueAndLaunch(forceRestart = false) {
         return { success: true, count: queue.length, waitingLowBalanceRetry: true, remainingMs };
       } else {
         // 5 minutes completed! Clear cooldown and force fresh launch
-        await chrome.storage.local.remove(['lowBalanceRetryAt', 'lastLaunchedCandKey', 'activeEntryVleTabId']);
+        await chrome.storage.local.remove(['lowBalanceRetryAt', 'lastLaunchedCandKey', 'activeEntryVleTabId', 'entryLaunchLockUntil']);
         activeCandidateKey = null;
         lastLaunchedCandKey = null;
         lastLowBalanceUrl = '';
@@ -570,27 +779,52 @@ async function checkQueueAndLaunch(forceRestart = false) {
       return { success: true, count: queue.length, waitingForOtp: true };
     }
 
-    // Do not steal focus / overwrite candidate while document upload for just-finished PAN is actively running (< 60s)
-    if (!forceRestart && stored && stored.awaitingDocUpload) {
+    // Do not steal focus / overwrite candidate while document upload for just-finished PAN is actively running (up to 3 min)
+    // Also honor a 12s grace window right after candidateCompleted while redirectSuccess -> docUpload is opening!
+    if (!forceRestart && !allowReuseDocUpload && stored && stored.awaitingDocUpload) {
       const uploadElapsed = Date.now() - Number(stored.awaitingDocUploadAt || 0);
-      if (uploadElapsed < 60000) {
+      const allOpenNow = await getAllOpenTabs();
+      const hasDocTabNow = allOpenNow.some((t) => isDocUploadUrl(t?.url || t?.pendingUrl || ''));
+      if (uploadElapsed < DOC_UPLOAD_GRACE_MS || (hasDocTabNow && uploadElapsed < DOC_UPLOAD_PROTECT_MS)) {
         return { success: true, count: queue.length, waitingForDocUpload: true };
       }
+      await chrome.storage.local.remove(['awaitingDocUpload', 'awaitingDocUploadAt']);
     }
 
-    // Check if an active workflow tab is ALREADY running (prevents multiple tabs opening when bulk data arrives!)
+    // Check if an active workflow tab is ALREADY running (strict 1-by-1 serial mode when bulk data arrives!)
     const { tab: standbyTab } = await ensureStandbyVleTab(false);
     const standbyId = (standbyTab && standbyTab.id) ? standbyTab.id : (stored?.standbyVleTabId || null);
     const activeWorkflowTabs = await getActiveWorkflowTabs(standbyId, stored?.activeEntryVleTabId || null);
+    const protectedFormTab = activeWorkflowTabs.find((t) => isProtectedActiveFormOrPaymentUrl(t.url || t.pendingUrl || '')) || null;
+    const docUploadTab = activeWorkflowTabs.find((t) => isDocUploadUrl(t.url || t.pendingUrl || '')) || null;
+    const hasInProgressTab = Boolean(protectedFormTab || docUploadTab);
+    const launchedAgeMs = Date.now() - Number(stored?.lastLaunchedAt || 0);
+    const isStuckIdleVleTab = !hasInProgressTab && activeWorkflowTabs.length > 0 && launchedAgeMs > 25000;
+
+    // STRICT DOUBLE-ENTRY GUARD: If a Form 49A / CSC Wallet / OTP / Receipt tab is ALREADY running,
+    // NEVER overwrite currentCandidate in storage and NEVER spawn another tab!
+    if (protectedFormTab) {
+      await chrome.storage.local.set({ activeEntryVleTabId: protectedFormTab.id });
+      await deduplicateVleHomeTabs(standbyId, protectedFormTab.id);
+      return { success: true, count: queue.length, active: stored?.currentCandidate || queue[0], alreadyRunning: true };
+    }
+
+    // If a docUpload tab is still open and we are NOT explicitly transitioning after docUpload finished, WAIT!
+    if (docUploadTab && !allowReuseDocUpload && !forceRestart) {
+      await chrome.storage.local.set({ activeEntryVleTabId: docUploadTab.id });
+      await deduplicateVleHomeTabs(standbyId, docUploadTab.id);
+      return { success: true, count: queue.length, waitingForDocUpload: true };
+    }
 
     // If we already have an active candidate in-flight AND it is still present in the queue, keep locked to it
+    // UNLESS the entry tab has been stuck idle on vleHome.action for > 25s without moving to Form 49A!
     const existingCand = stored?.currentCandidate || null;
     const existingCandKey = existingCand ? String(existingCand.app_ref || existingCand.id || '') : '';
     const existingStillQueued = existingCandKey
       ? queue.find((q) => String(q.app_ref || q.id || '') === existingCandKey)
       : null;
 
-    if (!forceRestart && activeWorkflowTabs.length > 0 && existingStillQueued) {
+    if (!forceRestart && !allowReuseDocUpload && !isStuckIdleVleTab && activeWorkflowTabs.length > 0 && existingStillQueued) {
       activeCandidateKey = existingCandKey;
       lastLaunchedCandKey = existingCandKey;
       // Deduplicate any accidental extra vleHome tabs without disturbing active workflow
@@ -609,16 +843,14 @@ async function checkQueueAndLaunch(forceRestart = false) {
       lastStatusColor: '#38bdf8'
     });
 
-    // Launch ONLY if forced, OR new candidate with no active workflow tab, OR active workflow tab was closed
+    // Launch if forced, OR transitioning from finished docUpload, OR stuck idle on vleHome, OR no active workflow tab, OR new candidate
     const hasLiveWorkflowTab = activeWorkflowTabs.length > 0;
-    if (forceRestart || !hasLiveWorkflowTab || persistedLaunchedKey !== candKey) {
-      if (!forceRestart && hasLiveWorkflowTab) {
-        // An active workflow tab is already open — do not spawn a duplicate tab!
-        await deduplicateVleHomeTabs(standbyId, activeWorkflowTabs[0].id);
-        return { success: true, count: queue.length, active: firstCand, alreadyRunning: true };
-      }
+    if (forceRestart || allowReuseDocUpload || isStuckIdleVleTab || !hasLiveWorkflowTab || persistedLaunchedKey !== candKey) {
       lastLaunchedCandKey = candKey;
-      await openVleHomeOnly(firstCand, { forceNavigate: forceRestart });
+      await openVleHomeOnly(firstCand, {
+        forceNavigate: forceRestart || isStuckIdleVleTab,
+        allowReuseDocUpload
+      });
     }
 
     return { success: true, count: queue.length, active: firstCand };
@@ -840,8 +1072,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (data && data.success) {
           activeCandidateKey = null;
           lastLaunchedCandKey = null;
+          // Record completed candidate in 10-min double-entry lock list so it can NEVER be re-picked!
+          await recordFinishedCandidateKeys([appRef, appId, cand.app_ref, cand.id, cand.app_id]);
           // Completed candidate ko storage se remove karo, par awaitingDocUpload true rakho jab tak docUpload poora na ho
-          await chrome.storage.local.remove(['currentCandidate', 'currentUtiRefNo', 'completedReceiptNo', 'lastLaunchedCandKey', 'lastLaunchedAt']);
+          await chrome.storage.local.remove([
+            'currentCandidate',
+            'currentUtiRefNo',
+            'completedReceiptNo',
+            'lastLaunchedCandKey',
+            'lastLaunchedAt',
+            'entryLaunchLockUntil'
+          ]);
           await chrome.storage.local.set({
             awaitingDocUpload: true,
             awaitingDocUploadAt: Date.now(),
@@ -851,19 +1092,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           sendResponse({ success: true, data });
 
-          // Auto-close and proceed only if autoClose is true
+          // Auto-open Doc Upload on the SAME tab; next candidate will start ONLY after docUploadIdleOrDone!
           if (msg.autoClose !== false) {
             const successTabId = sender && sender.tab ? sender.tab.id : null;
             const triggerKey = String(appRef || appId || utiRef || 'cand_completed');
             setTimeout(() => {
               openDocUploadAndCloseSuccess(successTabId, triggerKey);
             }, 1200);
+          } else {
+            // Manual completion without auto docUpload navigation -> check queue safely
+            setTimeout(() => {
+              checkQueueAndLaunch(false);
+            }, 2000);
           }
-
-          // Re-check queue: agar koi naya application aaya hoga toh turant auto-start hoga
-          setTimeout(() => {
-            checkQueueAndLaunch(false);
-          }, 2000);
         } else {
           sendResponse({ success: false, data, error: data?.error || 'Portal update failed' });
         }
@@ -897,24 +1138,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.action === 'fetchAssetData') {
     (async () => {
       try {
+        const cfg = await getConfig();
+        const portalBase = (cfg.portalUrl || DEFAULT_PORTAL_URL).replace(/\/+$/, '');
         let cleanUrl = String(msg.url || '').trim();
         let isAsset = false;
         if (cleanUrl.startsWith('assets/')) {
           cleanUrl = chrome.runtime.getURL(cleanUrl);
           isAsset = true;
         } else {
-          cleanUrl = cleanUrl.replace(/^https?:\/\/welcome\.bihargo\.xyz/i, 'https://www.bihargo.xyz');
-          cleanUrl = cleanUrl.replace(/^https?:\/\/localhost(:\d+)?/i, 'https://www.bihargo.xyz');
+          cleanUrl = cleanUrl.replace(/^https?:\/\/(?:www\.|welcome\.)?bihargo\.xyz/i, portalBase);
+          cleanUrl = cleanUrl.replace(/^https?:\/\/localhost(:\d+)?/i, portalBase);
           if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
-            const cfg = await getConfig();
-            const base = (cfg.portalUrl || 'https://www.bihargo.xyz').replace(/\/+$/, '');
-            cleanUrl = `${base}/${cleanUrl.replace(/^\/+/, '')}`;
+            cleanUrl = `${portalBase}/${cleanUrl.replace(/^\/+/, '')}`;
           }
         }
 
-        const cfg = await getConfig();
         const fetchOpts = isAsset ? {} : { cache: 'no-cache', headers: buildPortalHeaders(cfg) };
-        const res = await fetch(cleanUrl, fetchOpts);
+        let res = await fetch(cleanUrl, fetchOpts);
+        // Fallback if server redirects across www/non-www and strips custom header
+        if (!isAsset && (res.status === 401 || res.status === 403) && cfg.workerApiKey) {
+          const sep = cleanUrl.includes('?') ? '&' : '?';
+          res = await fetch(`${cleanUrl}${sep}worker_key=${encodeURIComponent(cfg.workerApiKey)}`, { cache: 'no-cache', headers: buildPortalHeaders(cfg) });
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status} when fetching ${cleanUrl}`);
 
         const buf = await res.arrayBuffer();
@@ -956,11 +1201,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.action === 'docUploadIdleOrDone') {
     (async () => {
-      await chrome.storage.local.remove(['awaitingDocUpload', 'awaitingDocUploadAt']);
-      await ensureStandbyVleTab(true);
-      const r = await checkQueueAndLaunch(true);
+      const now = Date.now();
+      if (now - lastDocUploadDoneAt < 5000) {
+        sendResponse({ success: true, deduplicated: true });
+        return;
+      }
+      lastDocUploadDoneAt = now;
+
+      const senderTabId = sender && sender.tab ? sender.tab.id : null;
+      await chrome.storage.local.remove(['awaitingDocUpload', 'awaitingDocUploadAt', 'entryLaunchLockUntil']);
+      const { tab: standbyTab } = await ensureStandbyVleTab(true);
+      const standbyId = (standbyTab && standbyTab.id) ? standbyTab.id : null;
+
+      // Reuse the finished docUpload tab as the single Entry tab for the next candidate instead of opening a new tab!
+      if (senderTabId && (!standbyId || senderTabId !== standbyId)) {
+        await chrome.storage.local.set({ activeEntryVleTabId: senderTabId });
+      }
+
+      const r = await checkQueueAndLaunch(false, { allowReuseDocUpload: true });
       if (r && r.success && r.count === 0) {
         await closeAllIdleUtiTabs({ includeDocUpload: true });
+      } else {
+        const latestIds = await new Promise((res) => chrome.storage.local.get(['standbyVleTabId', 'activeEntryVleTabId'], res));
+        await closeExtraStrayDocUploadTabs(latestIds?.standbyVleTabId || standbyId, latestIds?.activeEntryVleTabId || null);
       }
       sendResponse({ success: true, result: r });
     })();
@@ -978,19 +1241,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         activeCandidateKey = null;
         lastLaunchedCandKey = null;
+        // Record rejected candidate in 10-min double-entry lock list so it can NEVER be re-picked!
+        await recordFinishedCandidateKeys([msg.appRef, msg.appId]);
         await chrome.storage.local.remove([
           'currentCandidate',
           'currentUtiRefNo',
           'lastLaunchedCandKey',
           'lastLaunchedAt',
-          'activeEntryVleTabId'
+          'activeEntryVleTabId',
+          'entryLaunchLockUntil'
         ]);
         await chrome.storage.local.set({
           lastStatus: `❌ Rejected: ${msg.reason || 'Rejected from UTI PAN Auto-Pilot'}`,
           lastStatusColor: '#ef4444'
         });
-        // Close the rejected entry tab first (if requested) before launching the next candidate cleanly
-        setTimeout(() => checkQueueAndLaunch(true), 1800);
+        // Wait for rejected tab to close (1.5s) then launch next candidate cleanly without force-hijacking
+        setTimeout(() => checkQueueAndLaunch(false), 2000);
         sendResponse({ success: Boolean(data && data.success), data, senderTabId });
       } catch (err) {
         sendResponse({ success: false, error: err.message });
@@ -1041,7 +1307,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         activeCandidateKey = null;
         lastLaunchedCandKey = null;
         isCycleLaunching = false;
-        await chrome.storage.local.remove(['isWaitingForOtp', 'otpRequestedAt', 'lastLaunchedCandKey', 'lastLaunchedAt']);
+        clearPendingRoleLaunchTimer();
+        await chrome.storage.local.remove([
+          'isWaitingForOtp',
+          'otpRequestedAt',
+          'lastLaunchedCandKey',
+          'lastLaunchedAt',
+          'entryLaunchLockUntil'
+        ]);
 
         // Launch fresh PAN entry tab FIRST (so Chrome never closes a 1-tab window before opening vleHome)
         const queueRes = await checkQueueAndLaunch(true);
@@ -1107,47 +1380,38 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const senderTabId = sender && sender.tab ? sender.tab.id : null;
         const stored = await new Promise((r) => chrome.storage.local.get([
           'invalidOtpRetryCount',
+          'invalidOtpRestartCycles',
           'invalidOtpWindowAt',
           'standbyVleTabId',
           'activeEntryVleTabId',
-          'currentCandidate'
+          'currentCandidate',
+          'otpRequestedAt'
         ], r));
 
         const prevWindowAt = Number(stored?.invalidOtpWindowAt || 0);
-        const prevCount = (prevWindowAt > 0 && (now - prevWindowAt < INVALID_OTP_WINDOW_MS))
-          ? Number(stored?.invalidOtpRetryCount || 0)
-          : 0;
+        const withinWindow = prevWindowAt > 0 && (now - prevWindowAt < INVALID_OTP_WINDOW_MS);
+        const prevCount = withinWindow ? Number(stored?.invalidOtpRetryCount || 0) : 0;
+        const prevCycles = withinWindow ? Number(stored?.invalidOtpRestartCycles || 0) : 0;
         const nextCount = prevCount + 1;
 
         // Clear waiting OTP flags (keep lastSubmittedOtp so Gmail won't pick the same invalid code again!)
         await chrome.storage.local.remove(['isWaitingForOtp', 'otpRequestedAt']);
 
-        if (nextCount > INVALID_OTP_RETRY_LIMIT) {
-          // Exceeded 3 retries: DO NOT reject candidate PAN application; pause Auto-Pilot & alert operator
-          await chrome.storage.local.set({
-            autoPollEnabled: false,
-            invalidOtpRetryCount: 0,
-            invalidOtpWindowAt: 0,
-            lastStatus: `🛑 Invalid OTP ${INVALID_OTP_RETRY_LIMIT} baar se jyada fail hua! Auto-Pilot paused — manually OTP/login check karein.`,
-            lastStatusColor: '#ef4444'
-          });
-          sendResponse({ success: true, limitReached: true, retryCount: nextCount });
-          return;
-        }
-
         const hasOtpInputOnPage = Boolean(msg.hasOtpInputOnPage);
 
-        // If the OTP input box is RIGHT HERE on loginCheckOtpVerify.action, DO NOT close the tab
-        // and DO NOT re-trigger CSC login / resend OTP — just go to Gmail, grab the latest OTP, and try here!
-        if (hasOtpInputOnPage && senderTabId) {
+        // Attempt 1 & Attempt 2: Stay on OTP page (if OTP box visible) and re-check Gmail for latest OTP
+        if (hasOtpInputOnPage && senderTabId && nextCount <= INVALID_OTP_INPLACE_LIMIT) {
           activeOtpUtiTabId = senderTabId;
+          const prevOtpReqAt = Number(stored?.otpRequestedAt || 0);
+          const effectiveReqAt = (prevOtpReqAt > 0 && (now - prevOtpReqAt < 5 * 60 * 1000)) ? prevOtpReqAt : now;
           await chrome.storage.local.set({
             invalidOtpRetryCount: nextCount,
+            invalidOtpRestartCycles: prevCycles,
             invalidOtpWindowAt: now,
             isWaitingForOtp: true,
-            otpRequestedAt: now,
+            otpRequestedAt: effectiveReqAt,
             activeOtpUtiTabId: senderTabId,
-            lastStatus: `📧 Invalid OTP (Retry ${nextCount}/${INVALID_OTP_RETRY_LIMIT}) • Page band kiye bina Gmail se latest OTP try kar rahe hain...`,
+            lastStatus: `📧 Invalid OTP (${nextCount}/${INVALID_OTP_INPLACE_LIMIT}) • Gmail se latest OTP try kar rahe hain (3rd par tab close karke fresh start hoga)...`,
             lastStatusColor: '#f59e0b'
           });
           await chrome.storage.local.remove(['pendingOtpCode', 'pendingOtpAt']);
@@ -1161,7 +1425,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           const sendSignal = (tabId) => {
             if (!tabId) return;
-            chrome.tabs.sendMessage(tabId, { action: 'readOtpNow', triggerTime: now }, () => {
+            chrome.tabs.sendMessage(tabId, { action: 'readOtpNow', triggerTime: effectiveReqAt }, () => {
               if (chrome.runtime.lastError) {
                 chrome.scripting.executeScript({
                   target: { tabId },
@@ -1169,7 +1433,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 }, () => {
                   void chrome.runtime.lastError;
                   setTimeout(() => {
-                    chrome.tabs.sendMessage(tabId, { action: 'readOtpNow', triggerTime: now }, () => {
+                    chrome.tabs.sendMessage(tabId, { action: 'readOtpNow', triggerTime: effectiveReqAt }, () => {
                       void chrome.runtime.lastError;
                     });
                   }, 350);
@@ -1205,10 +1469,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           return;
         }
 
+        // 3rd Invalid OTP (or OTP input missing): Close OTP tab & restart fresh so UTI sends a brand-new OTP!
+        const nextCycles = prevCycles + 1;
+        if (nextCycles > INVALID_OTP_RESTART_CYCLE_LIMIT) {
+          await stopAllGmailOtpWatching(true);
+          await chrome.storage.local.set({
+            autoPollEnabled: false,
+            invalidOtpRetryCount: 0,
+            invalidOtpRestartCycles: 0,
+            invalidOtpWindowAt: 0,
+            lastStatus: `🛑 Invalid OTP ${INVALID_OTP_RESTART_CYCLE_LIMIT} full restarts ke baad bhi fail hua! Auto-Pilot paused — manually check karein.`,
+            lastStatusColor: '#ef4444'
+          });
+          sendResponse({ success: true, limitReached: true, retryCount: nextCount, restartCycles: nextCycles });
+          return;
+        }
+
+        // Stop old Gmail OTP watch & clear stale OTP request timestamp so the fresh login generates a brand-new OTP
+        await stopAllGmailOtpWatching(true);
+
         await chrome.storage.local.set({
-          invalidOtpRetryCount: nextCount,
+          invalidOtpRetryCount: 0,
+          invalidOtpRestartCycles: nextCycles,
           invalidOtpWindowAt: now,
-          lastStatus: `⚠️ Invalid OTP (Retry ${nextCount}/${INVALID_OTP_RETRY_LIMIT}) • Page close karke fir se try kar rahe hain...`,
+          lastStatus: `🔄 Invalid OTP (3rd baar) • Tab close karke fresh start kar rahe hain taaki naya OTP aaye (Restart ${nextCycles}/${INVALID_OTP_RESTART_CYCLE_LIMIT})...`,
           lastStatusColor: '#f59e0b'
         });
 
@@ -1233,26 +1517,46 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
 
         // Open a brand-new fresh vleHome.action tab FIRST (so Chrome never closes a 1-tab window)
-        const freshTab = await new Promise((resolve) => {
-          chrome.tabs.create({ url: VLE_HOME_URL, active: true }, (tab) => {
-            void chrome.runtime.lastError;
-            resolve(tab || null);
+        isCycleLaunching = true;
+        clearPendingRoleLaunchTimer();
+        let freshTab = null;
+        try {
+          freshTab = await new Promise((resolve) => {
+            chrome.tabs.create({ url: VLE_HOME_URL, active: true }, (tab) => {
+              void chrome.runtime.lastError;
+              resolve(tab || null);
+            });
           });
-        });
 
-        if (freshTab && freshTab.id) {
-          idsToClose.delete(freshTab.id);
-          await chrome.storage.local.set({ activeEntryVleTabId: freshTab.id });
+          if (freshTab && freshTab.id) {
+            idsToClose.delete(freshTab.id);
+            await chrome.storage.local.set({
+              activeEntryVleTabId: freshTab.id,
+              entryLaunchLockUntil: Date.now() + ENTRY_LAUNCH_LOCK_MS,
+              lastLaunchedAt: Date.now()
+            });
+          }
+
+          // Now close the failed Invalid OTP tab(s)
+          if (idsToClose.size > 0) {
+            chrome.tabs.remove(Array.from(idsToClose), () => {
+              void chrome.runtime.lastError;
+            });
+          }
+
+          if (freshTab && freshTab.id) {
+            const standbyKeep = stored?.standbyVleTabId && !idsToClose.has(stored.standbyVleTabId)
+              ? stored.standbyVleTabId
+              : null;
+            await deduplicateVleHomeTabs(standbyKeep, freshTab.id);
+          }
+        } finally {
+          setTimeout(() => {
+            isCycleLaunching = false;
+          }, 2000);
         }
 
-        // Now close the failed Invalid OTP tab(s)
-        if (idsToClose.size > 0) {
-          chrome.tabs.remove(Array.from(idsToClose), () => {
-            void chrome.runtime.lastError;
-          });
-        }
-
-        sendResponse({ success: true, limitReached: false, retryCount: nextCount, freshTabId: freshTab?.id || null });
+        sendResponse({ success: true, limitReached: false, restartedTab: true, retryCount: nextCount, restartCycles: nextCycles, freshTabId: freshTab?.id || null });
       } catch (err) {
         sendResponse({ success: false, error: err.message });
       }
@@ -1264,7 +1568,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       const stored = await new Promise((r) => chrome.storage.local.get(['createdGmailTabId'], r));
       const tempGmailId = createdGmailTabId || stored?.createdGmailTabId || null;
-      await chrome.storage.local.set({ invalidOtpRetryCount: 0, invalidOtpWindowAt: 0 });
+      await chrome.storage.local.set({ invalidOtpRetryCount: 0, invalidOtpRestartCycles: 0, invalidOtpWindowAt: 0 });
       await chrome.storage.local.remove(['pendingOtpCode', 'pendingOtpAt', 'createdGmailTabId']);
       // Close temporary Gmail tab ONLY after login actually succeeded!
       if (tempGmailId) {
@@ -1419,9 +1723,52 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       try {
         const senderTabId = sender && sender.tab ? sender.tab.id : null;
-        const stored = await new Promise((r) => chrome.storage.local.get(['standbyVleTabId', 'activeEntryVleTabId', 'currentCandidate', 'queueList'], r));
+        const stored = await new Promise((r) => chrome.storage.local.get([
+          'standbyVleTabId',
+          'activeEntryVleTabId',
+          'currentCandidate',
+          'queueList'
+        ], r));
         const hasCandidate = Boolean(stored?.currentCandidate || (Array.isArray(stored?.queueList) && stored.queueList.length > 0));
         const cand = stored?.currentCandidate || (Array.isArray(stored?.queueList) && stored.queueList[0]) || null;
+
+        const scheduleEntryLaunchFromStandby = (targetCand, standbyTabId) => {
+          // Never schedule a duplicate launch if queue polling or a cycle launch is already running
+          if (!targetCand || isQueueCheckInFlight || isCycleLaunching || pendingRoleLaunchTimer) {
+            return;
+          }
+          pendingRoleLaunchTimer = setTimeout(async () => {
+            pendingRoleLaunchTimer = null;
+            if (isQueueCheckInFlight || isCycleLaunching) return;
+            try {
+              const cfgNow = await getConfig();
+              if (!cfgNow.autoPollEnabled) return;
+              const guardState = await new Promise((r) => chrome.storage.local.get([
+                'lowBalanceRetryAt',
+                'isWaitingForOtp',
+                'awaitingDocUpload',
+                'awaitingDocUploadAt',
+                'activeEntryVleTabId',
+                'entryLaunchLockUntil',
+                'currentCandidate',
+                'queueList'
+              ], r));
+              const inLowBalCooldown = guardState?.lowBalanceRetryAt && Number(guardState.lowBalanceRetryAt) > Date.now();
+              const inLaunchLock = guardState?.entryLaunchLockUntil && Number(guardState.entryLaunchLockUntil) > Date.now();
+              const docUploadActive = guardState?.awaitingDocUpload && (Date.now() - Number(guardState.awaitingDocUploadAt || 0) < DOC_UPLOAD_PROTECT_MS);
+              const finishedLocks = await getActiveFinishedCandLocks();
+              const rawLatest = guardState?.currentCandidate || (Array.isArray(guardState?.queueList) && guardState.queueList[0]) || null;
+              const latestCand = (rawLatest && !isCandidateFinished(rawLatest, finishedLocks)) ? rawLatest : null;
+              if (!latestCand || inLowBalCooldown || guardState?.isWaitingForOtp || docUploadActive || inLaunchLock) {
+                return;
+              }
+              const liveWorkflow = await getActiveWorkflowTabs(standbyTabId, guardState?.activeEntryVleTabId || null);
+              if (liveWorkflow.length === 0 && !isQueueCheckInFlight && !isCycleLaunching) {
+                await openVleHomeOnly(latestCand);
+              }
+            } catch (e) {}
+          }, 400);
+        };
 
         // If this tab was explicitly launched as an Entry tab (and queue has work), treat as Entry tab
         if (senderTabId && stored?.activeEntryVleTabId === senderTabId && hasCandidate) {
@@ -1446,17 +1793,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             await chrome.storage.local.remove(['activeEntryVleTabId']);
           }
           // If a queued candidate was waiting (e.g. user just logged in), open an Entry tab ONLY if no workflow tab is already open!
-          const liveWorkflow = await getActiveWorkflowTabs(senderTabId, null);
-          if (hasCandidate && cand && !isCycleLaunching && liveWorkflow.length === 0) {
-            setTimeout(() => {
-              openVleHomeOnly(cand);
-            }, 300);
+          const liveWorkflow = await getActiveWorkflowTabs(senderTabId, stored?.activeEntryVleTabId || null);
+          if (hasCandidate && cand && !isQueueCheckInFlight && !isCycleLaunching && liveWorkflow.length === 0) {
+            scheduleEntryLaunchFromStandby(cand, senderTabId);
           }
           sendResponse({ isStandby: true, hasCandidate });
           return;
         }
 
         const isStandby = Boolean(standbyTab && senderTabId && standbyTab.id === senderTabId);
+        // Prevent standby vleHome tab from getting stuck forever on "Launching Entry Tab..." when no entry tab exists!
+        if (isStandby && hasCandidate && cand && !isQueueCheckInFlight && !isCycleLaunching) {
+          const liveWorkflow = await getActiveWorkflowTabs(senderTabId, stored?.activeEntryVleTabId || null);
+          if (liveWorkflow.length === 0) {
+            scheduleEntryLaunchFromStandby(cand, senderTabId);
+          }
+        }
         sendResponse({ isStandby, hasCandidate });
       } catch (err) {
         sendResponse({ isStandby: true, hasCandidate: false });
@@ -1486,7 +1838,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           ? `\nCandidate: ${cand.full_name || '-'} (${cand.app_ref || cand.id || '-'})`
           : '';
 
-        const toEmail = String(msg.recipientEmail || 'sat397842@gmail.com').trim();
+        const toEmail = String(msg.recipientEmail || 'sati397842@gmail.com').trim();
         const coreMsg = String(msg.alertMessage || 'csc me paisa katm ho gaya add kigiue').trim();
         const subject = coreMsg;
         const body = `${coreMsg}\n\nCSC Wallet Error Code: 810 (Insufficient Wallet Balance, Error ID: no_balance)${candInfo}`;
@@ -1632,7 +1984,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     }
     const toRemove = [];
     if (res?.standbyVleTabId === tabId) toRemove.push('standbyVleTabId');
-    if (res?.activeEntryVleTabId === tabId) toRemove.push('activeEntryVleTabId');
+    if (res?.activeEntryVleTabId === tabId) {
+      toRemove.push('activeEntryVleTabId', 'entryLaunchLockUntil');
+    }
     if (res?.lowBalanceGmailTabId === tabId) toRemove.push('lowBalanceGmailTabId');
     if (res?.createdGmailTabId === tabId) toRemove.push('createdGmailTabId');
     if (toRemove.length > 0) {
@@ -1654,7 +2008,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   });
 });
 
-chrome.alarms.create(QUEUE_ALARM_NAME, { periodInMinutes: 0.5 });
+chrome.alarms.create(QUEUE_ALARM_NAME, { periodInMinutes: 0.25 });
 chrome.alarms.create(VLE_STANDBY_REFRESH_ALARM, { periodInMinutes: 10 });
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === QUEUE_ALARM_NAME) {
@@ -1665,7 +2019,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     activeCandidateKey = null;
     lastLaunchedCandKey = null;
     lastLowBalanceUrl = '';
-    await chrome.storage.local.remove(['lowBalanceRetryAt', 'lastLaunchedCandKey', 'activeEntryVleTabId']);
+    await chrome.storage.local.remove(['lowBalanceRetryAt', 'lastLaunchedCandKey', 'activeEntryVleTabId', 'entryLaunchLockUntil']);
     await chrome.storage.local.set({
       autoPollEnabled: true,
       lastStatus: '🔄 5 मिनट पूरे हो गए • CSC Payment फिर से Try किया जा रहा है...',
@@ -1680,12 +2034,18 @@ setInterval(() => {
 }, 5000);
 
 chrome.runtime.onStartup.addListener(async () => {
+  startupInitialized = true;
   await ensureStandbyVleTab(true);
   checkQueueAndLaunch(true);
 });
 chrome.runtime.onInstalled.addListener(async () => {
+  startupInitialized = true;
   await ensureStandbyVleTab(true);
   checkQueueAndLaunch(true);
 });
 
-checkQueueAndLaunch(false);
+setTimeout(() => {
+  if (!startupInitialized) {
+    checkQueueAndLaunch(false);
+  }
+}, 600);

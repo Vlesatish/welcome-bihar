@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.set({ autoPollEnabled: autoPollToggle.checked }, () => {
       renderState();
       if (autoPollToggle.checked) {
-        chrome.runtime.sendMessage({ action: 'checkQueueNow', force: false });
+        chrome.runtime.sendMessage({ action: 'checkQueueNow', force: true });
       }
     });
   });
@@ -103,13 +103,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const key = workerKeyInput ? (workerKeyInput.value || '').trim() : '';
     chrome.storage.local.set({ portalUrl: url, workerApiKey: key }, () => {
       setStatus('Portal URL & Worker Key saved ✅');
-      chrome.runtime.sendMessage({ action: 'checkQueueNow', force: false });
+      chrome.runtime.sendMessage({ action: 'checkQueueNow', force: true });
     });
   });
 
   btnCheckNow.addEventListener('click', () => {
-    setStatus('Checking queue...', '#38bdf8');
-    chrome.runtime.sendMessage({ action: 'checkQueueNow', force: false }, (res) => {
+    setStatus('Checking queue & launching...', '#38bdf8');
+    chrome.runtime.sendMessage({ action: 'checkQueueNow', force: true }, (res) => {
       if (res && res.success) {
         setStatus(`Queue checked (${res.count} pending) ✅`);
         if (res.count === 0) {

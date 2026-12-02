@@ -52,7 +52,7 @@
     if (insufficientBalanceHandled) return true;
     insufficientBalanceHandled = true;
 
-    const statusMsg = '⚠️ CSC में पैसा खत्म हो गया (Error 810)! sat397842@gmail.com पर मैसेज भेजा जा रहा है...';
+    const statusMsg = '⚠️ CSC में पैसा खत्म हो गया (Error 810)! sati397842@gmail.com पर मैसेज भेजा जा रहा है...';
     updateWalletBadge(statusMsg, '#ef4444');
     showFloatingWalletAlert(statusMsg, '#ef4444');
 
@@ -69,14 +69,14 @@
           errorCode: '810',
           errorId: 'no_balance',
           errorUrl: window.location.href,
-          recipientEmail: 'sat397842@gmail.com',
+          recipientEmail: 'sati397842@gmail.com',
           alertMessage: 'csc me paisa katm ho gaya add kigiue'
         },
         (resp) => {
           void chrome.runtime.lastError;
           if (resp && resp.success) {
             showFloatingWalletAlert(
-              '📧 sat397842@gmail.com पर मैसेज भेजा जा रहा है: "csc me paisa katm ho gaya add kigiue"',
+              '📧 sati397842@gmail.com पर मैसेज भेजा जा रहा है: "csc me paisa katm ho gaya add kigiue"',
               '#f59e0b'
             );
           }

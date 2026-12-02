@@ -18,15 +18,21 @@
   let isOtpWatchActive = false;
   let hasFoundOtp = false;
   let isSettling = false;
+  let isWaitingBeforeOpen = false;
   let isReturningToMailList = false;
   let countdownTimer = null;
   let returnToListTimer = null;
+  let openDelayTimer = null;
   let rowClicked = false;
   let emptyExtractionCount = 0;
   let returnLoopCount = 0;
   let otpWatchStartedAt = 0;
-  const MAX_RETURN_LOOPS = 5;
-  const MAX_OTP_WATCH_MS = 90000;
+  let otpRequestedAtMs = 0;
+  let lastInboxRefreshAt = 0;
+  let detectedSnippetOtp = '';
+  const MAX_RETURN_LOOPS = 6;
+  const MAX_OTP_WATCH_MS = 120000;
+  const OPEN_DELAY_SECONDS = 5;
   let lastUsedOtp = '';
   let isLowBalanceSendInProgress = false;
   let hasSentLowBalanceEmail = false;
@@ -34,11 +40,15 @@
   function stopOtpWatchSession(hideBadge = true) {
     isOtpWatchActive = false;
     isSettling = false;
+    isWaitingBeforeOpen = false;
     isReturningToMailList = false;
     rowClicked = false;
     emptyExtractionCount = 0;
     returnLoopCount = 0;
     otpWatchStartedAt = 0;
+    otpRequestedAtMs = 0;
+    lastInboxRefreshAt = 0;
+    detectedSnippetOtp = '';
     clearAllTimers();
     if (hideBadge) {
       const b = document.getElementById('wb-gmail-otp-badge');
@@ -71,7 +81,7 @@
 
   function isLowBalanceComposeMode() {
     const href = String(window.location.href || '').toLowerCase();
-    return href.includes('wb_csc_low_balance=1') || (href.includes('view=cm') && href.includes('sat397842'));
+    return href.includes('wb_csc_low_balance=1') || (href.includes('view=cm') && href.includes('sati397842'));
   }
 
   function findGmailSendButton() {
@@ -156,7 +166,7 @@
     if (hasSentLowBalanceEmail || isLowBalanceSendInProgress) return;
     isLowBalanceSendInProgress = true;
 
-    const toEmail = (customData && customData.to) || 'sat397842@gmail.com';
+    const toEmail = (customData && customData.to) || 'sati397842@gmail.com';
     const subjectText = (customData && customData.subject) || 'csc me paisa katm ho gaya add kigiue';
     const bodyText =
       (customData && customData.body) ||
@@ -220,6 +230,10 @@
       clearInterval(returnToListTimer);
       returnToListTimer = null;
     }
+    if (openDelayTimer) {
+      clearInterval(openDelayTimer);
+      openDelayTimer = null;
+    }
   }
 
   function isVisibleEl(el) {
@@ -276,18 +290,156 @@
     return null;
   }
 
-  // Get ONLY currently visible UTI / panonline email rows in Mail List (top = latest)
-  function getVisibleUtiInboxRows() {
+  function formatShortTime(ms) {
+    if (!ms || Number.isNaN(ms)) return '--:--';
+    try {
+      return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    } catch (e) {
+      return '--:--';
+    }
+  }
+
+  // Strictly verify that the Gmail Inbox row is from sender "panonline" (left sender column)
+  function isPanonlineSenderRow(row) {
+    if (!row) return false;
+    const senderCells = row.querySelectorAll('td.yX, .yW, span[email], span.bA4, span.yP, span.zF');
+    for (const el of senderCells) {
+      const txt = String(el.textContent || el.innerText || '').toLowerCase();
+      const emailAttr = String(el.getAttribute('email') || '').toLowerCase();
+      const nameAttr = String(el.getAttribute('name') || '').toLowerCase();
+      if (
+        txt.includes('panonline') ||
+        emailAttr.includes('panonline') ||
+        nameAttr.includes('panonline')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Parse Gmail row right-side timestamp (e.g. title="Fri, Nov 27, 2026, 8:15 AM" or text="8:15 AM")
+  function parseGmailRowTimestamp(row) {
+    if (!row) return { timeMs: null, label: '' };
+
+    const timeCell = row.querySelector('td.xW') || row.querySelector('td.xY.xW');
+    const spanWithTitle =
+      (timeCell && (timeCell.querySelector('span[title]') || timeCell.querySelector('span[aria-label]'))) ||
+      row.querySelector('td.xW span[title], td.xW span[aria-label]');
+
+    const titleRaw = spanWithTitle
+      ? String(spanWithTitle.getAttribute('title') || spanWithTitle.getAttribute('aria-label') || '').trim()
+      : '';
+    const visibleLabel = String(
+      (timeCell && (timeCell.innerText || timeCell.textContent)) ||
+      (spanWithTitle && (spanWithTitle.innerText || spanWithTitle.textContent)) ||
+      ''
+    ).replace(/\s+/g, ' ').trim();
+
+    // 1. Try parsing full date+time from title/aria-label (e.g. "Fri, Nov 27, 2026, 8:15 AM" or "... at 8:15 AM")
+    if (titleRaw) {
+      const cleaned = titleRaw
+        .replace(/\bat\b/i, ' ')
+        .replace(/\u202f|\u00a0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const parsedFull = Date.parse(cleaned);
+      if (!Number.isNaN(parsedFull)) {
+        return {
+          timeMs: Math.floor(parsedFull / 60000) * 60000,
+          label: visibleLabel || formatShortTime(parsedFull)
+        };
+      }
+    }
+
+    // 2. Parse time-only string (Gmail displays "8:15 AM" or "08:15" for emails received TODAY)
+    const timeSource = (visibleLabel || titleRaw).replace(/\u202f|\u00a0/g, ' ').trim();
+    const ampmMatch = timeSource.match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+    if (ampmMatch) {
+      let hr = parseInt(ampmMatch[1], 10);
+      const min = parseInt(ampmMatch[2], 10);
+      const mer = ampmMatch[3].toUpperCase();
+      if (mer === 'PM' && hr < 12) hr += 12;
+      if (mer === 'AM' && hr === 12) hr = 0;
+      const d = new Date();
+      d.setHours(hr, min, 0, 0);
+      // Handle midnight rollover if email was 11:59 PM and current clock just passed 12:00 AM
+      if (d.getTime() - Date.now() > 12 * 60 * 60 * 1000) {
+        d.setDate(d.getDate() - 1);
+      }
+      return { timeMs: d.getTime(), label: visibleLabel || timeSource };
+    }
+
+    const h24Match = timeSource.match(/^\s*(\d{1,2}):(\d{2})\s*$/);
+    if (h24Match) {
+      const hr = parseInt(h24Match[1], 10);
+      const min = parseInt(h24Match[2], 10);
+      if (hr >= 0 && hr <= 23 && min >= 0 && min <= 59) {
+        const d = new Date();
+        d.setHours(hr, min, 0, 0);
+        if (d.getTime() - Date.now() > 12 * 60 * 60 * 1000) {
+          d.setDate(d.getDate() - 1);
+        }
+        return { timeMs: d.getTime(), label: visibleLabel || timeSource };
+      }
+    }
+
+    // 3. Past date without time (e.g. "Nov 26", "26 Nov", "11/26/26") -> definitely older than current OTP request
+    if (visibleLabel) {
+      return { timeMs: 0, label: visibleLabel };
+    }
+
+    return { timeMs: null, label: '' };
+  }
+
+  // Get ONLY currently visible email rows strictly from sender "panonline" (top = latest)
+  function getVisiblePanonlineRows() {
     const rows = Array.from(document.querySelectorAll('.zA, tr[role="row"]')).filter(isVisibleEl);
-    return rows.filter((r) => {
-      const t = (r.innerText || '').toLowerCase();
-      return (
-        t.includes('panonline') ||
-        t.includes('utiitsl') ||
-        t.includes('login verification code') ||
-        t.includes('लॉगिन सत्यापन कोड')
-      );
-    });
+    return rows.filter((r) => isPanonlineSenderRow(r));
+  }
+
+  // Find a fresh "panonline" row whose timestamp is >= OTP sent time
+  function findFreshPanonlineRow() {
+    const rows = getVisiblePanonlineRows();
+    if (rows.length === 0) {
+      return { match: null, latestLabel: '', reason: 'no_panonline_row' };
+    }
+
+    const reqBaseMs = otpRequestedAtMs > 0 ? otpRequestedAtMs : (otpWatchStartedAt || Date.now());
+    const reqMinuteMs = Math.floor(reqBaseMs / 60000) * 60000;
+    let topRowLabel = '';
+
+    for (let i = 0; i < Math.min(rows.length, 5); i++) {
+      const row = rows[i];
+      const { timeMs, label } = parseGmailRowTimestamp(row);
+      if (i === 0) topRowLabel = label;
+
+      const isUnread = row.classList.contains('zE');
+      const snippetOtp = extractOtpFromText(row.innerText || '');
+
+      // If row snippet explicitly still shows the previously used OTP, wait for the newer email!
+      if (snippetOtp && lastUsedOtp && snippetOtp === lastUsedOtp) {
+        continue;
+      }
+
+      if (timeMs !== null) {
+        // Exact match: email arrived in the same minute or after OTP was sent
+        if (timeMs >= reqMinuteMs) {
+          return { match: row, timeLabel: label, snippetOtp, isUnread };
+        }
+        // Small clock-skew allowance (1 minute earlier) ONLY if row is clearly unread & fresh
+        if (timeMs >= (reqMinuteMs - 60000) && isUnread && (!lastUsedOtp || (snippetOtp && snippetOtp !== lastUsedOtp))) {
+          return { match: row, timeLabel: label, snippetOtp, isUnread };
+        }
+      }
+    }
+
+    return {
+      match: null,
+      latestLabel: topRowLabel,
+      reqLabel: formatShortTime(reqMinuteMs),
+      reason: 'waiting_for_newer_time'
+    };
   }
 
   // 1. Primary: Extract from the innermost VISIBLE "Code Requested" widget (e.g. "8 5 6 2 6 4" + "Copy code")
@@ -484,6 +636,7 @@
     hasFoundOtp = true;
     isOtpWatchActive = false;
     isSettling = false;
+    isWaitingBeforeOpen = false;
     isReturningToMailList = false;
     clearAllTimers();
 
@@ -511,17 +664,23 @@
       return;
     }
 
-    // 1. Primary: Read from "Code Requested" widget box (8 5 6 2 6 4)
-    const widgetCode = extractFromCodeRequestedWidget();
-    // 2. Fallback: Read from latest visible message body (EN / Hindi)
+    // 1. Primary: Read from latest visible message body in open thread (newest message first, EN / Hindi)
     const threadCode = extractFromOpenThread();
+    // 2. Also read from "Code Requested" widget box (8 5 6 2 6 4)
+    const widgetCode = extractFromCodeRequestedWidget();
 
-    // Prefer "Code Requested" widget if fresh, otherwise latest visible thread body if fresh
+    // Prefer the fresh code matching our inbox snippet if detected, then newest thread message, then widget
     let freshCode = null;
-    if (widgetCode && (!lastUsedOtp || widgetCode !== lastUsedOtp)) {
-      freshCode = widgetCode;
-    } else if (threadCode && (!lastUsedOtp || threadCode !== lastUsedOtp)) {
+    if (detectedSnippetOtp && (!lastUsedOtp || detectedSnippetOtp !== lastUsedOtp)) {
+      if (threadCode === detectedSnippetOtp || widgetCode === detectedSnippetOtp) {
+        freshCode = detectedSnippetOtp;
+      }
+    }
+    if (!freshCode && threadCode && (!lastUsedOtp || threadCode !== lastUsedOtp)) {
       freshCode = threadCode;
+    }
+    if (!freshCode && widgetCode && (!lastUsedOtp || widgetCode !== lastUsedOtp)) {
+      freshCode = widgetCode;
     }
 
     if (freshCode) {
@@ -529,29 +688,100 @@
       return;
     }
 
-    const oldCode = widgetCode || threadCode;
+    const oldCode = threadCode || widgetCode;
     if (oldCode && lastUsedOtp && oldCode === lastUsedOtp) {
-      // Previous OTP detected -> wait 5s, go back to Mail List (#inbox), refresh, and open latest email
+      // Previous OTP detected -> wait 5s, go back to Mail List (#inbox), refresh, and wait for newer panonline email
       returnToMailListAfterDelay(`Previous OTP (${oldCode}) detected`, 5);
       return;
     }
 
     emptyExtractionCount++;
-    if (emptyExtractionCount >= 3) {
-      returnToMailListAfterDelay('Code Requested / OTP content nahi mila', 5);
+    if (emptyExtractionCount >= 4) {
+      returnToMailListAfterDelay('panonline mail me fresh OTP nahi mila', 5);
       return;
     }
 
-    showGmailBadge('⏳ Waiting for Code Requested / email content to load...', '#38bdf8');
-    setTimeout(extractFromOpenEmailView, 1500);
+    showGmailBadge('⏳ Email open • OTP content load hone ka wait kar rahe hain...', '#38bdf8');
+    setTimeout(extractFromOpenEmailView, 1000);
   }
 
-  function startSettlingCountdown(seconds = 5) {
+  // Wait 5 seconds AFTER latest panonline mail arrives, then open it, extract OTP, and verify on UTI
+  function scheduleOpenLatestPanonlineEmail(timeLabel, snippetOtp, seconds = OPEN_DELAY_SECONDS) {
+    if (!isOtpWatchActive || hasFoundOtp || isWaitingBeforeOpen || isReturningToMailList) return;
+    isWaitingBeforeOpen = true;
+    detectedSnippetOtp = snippetOtp || '';
+    clearAllTimers();
+
+    let remaining = seconds;
+    const labelStr = timeLabel ? ` (${timeLabel})` : '';
+    showGmailBadge(`✅ Latest panonline mail aa gaya${labelStr}! ${remaining}s baad open karke OTP verify karenge...`, '#10b981');
+
+    openDelayTimer = setInterval(() => {
+      if (!isOtpWatchActive || hasFoundOtp) {
+        clearAllTimers();
+        isWaitingBeforeOpen = false;
+        return;
+      }
+
+      remaining--;
+      if (remaining > 0) {
+        showGmailBadge(`✅ Latest panonline mail aa gaya${labelStr}! ${remaining}s baad open karke OTP verify karenge...`, '#10b981');
+        return;
+      }
+
+      clearInterval(openDelayTimer);
+      openDelayTimer = null;
+
+      verifyOtpTabStillOpen(() => {
+        // Re-locate the latest fresh panonline row right before clicking (DOM may have refreshed during 5s wait)
+        const fresh = findFreshPanonlineRow();
+        const targetRow = fresh.match || getVisiblePanonlineRows()[0];
+        if (!targetRow) {
+          isWaitingBeforeOpen = false;
+          rowClicked = false;
+          showGmailBadge('🔄 panonline mail re-checking...', '#38bdf8');
+          return;
+        }
+
+        if (fresh.snippetOtp) {
+          detectedSnippetOtp = fresh.snippetOtp;
+        }
+
+        rowClicked = true;
+        isWaitingBeforeOpen = false;
+        showGmailBadge(`⚡ 5s done! Opening latest panonline mail${fresh.timeLabel ? ` (${fresh.timeLabel})` : ''}...`, '#10b981');
+        clickEmailRow(targetRow);
+
+        // Wait briefly for opened thread + Code Requested widget to render, then extract & verify immediately
+        setTimeout(() => {
+          if (!isOtpWatchActive || hasFoundOtp || isReturningToMailList) return;
+          if (isOpenEmailView()) {
+            extractFromOpenEmailView();
+          } else {
+            // Retry click once if Gmail didn't open on first click
+            rowClicked = false;
+            const retryRows = getVisiblePanonlineRows();
+            if (retryRows.length > 0) {
+              rowClicked = true;
+              clickEmailRow(retryRows[0]);
+              setTimeout(() => {
+                if (isOtpWatchActive && !hasFoundOtp && !isReturningToMailList) {
+                  extractFromOpenEmailView();
+                }
+              }, 1100);
+            }
+          }
+        }, 1200);
+      });
+    }, 1000);
+  }
+
+  function startSettlingCountdown(seconds = 2) {
     if (!isOtpWatchActive || hasFoundOtp || isSettling || isReturningToMailList) return;
     isSettling = true;
 
     let remaining = seconds;
-    showGmailBadge(`⏳ Email open • Waiting ${remaining}s for newest Code Requested OTP...`, '#38bdf8');
+    showGmailBadge(`⏳ Email open • ${remaining}s me latest panonline OTP utha rahe hain...`, '#38bdf8');
 
     if (countdownTimer) clearInterval(countdownTimer);
 
@@ -565,47 +795,54 @@
       remaining--;
 
       if (remaining > 0) {
-        showGmailBadge(`⏳ Email open • Waiting ${remaining}s for newest Code Requested OTP...`, '#38bdf8');
+        showGmailBadge(`⏳ Email open • ${remaining}s me latest panonline OTP utha rahe hain...`, '#38bdf8');
       } else {
         clearInterval(countdownTimer);
         countdownTimer = null;
         isSettling = false;
-        showGmailBadge('⚡ 5s completed! Extracting OTP from Code Requested box...', '#10b981');
-        setTimeout(extractFromOpenEmailView, 350);
+        showGmailBadge('⚡ Extracting OTP from panonline email...', '#10b981');
+        setTimeout(extractFromOpenEmailView, 250);
       }
     }, 1000);
   }
 
   function monitorAndTriggerFlow() {
-    if (!isOtpWatchActive || hasFoundOtp || isSettling || isReturningToMailList) return;
+    if (!isOtpWatchActive || hasFoundOtp || isSettling || isWaitingBeforeOpen || isReturningToMailList) return;
 
     verifyOtpTabStillOpen(() => {
-      // If email is ALREADY open (after we clicked the top row), start 5s settle & extract from Code Requested box
+      // If we ALREADY opened the fresh panonline email, extract immediately
       if (isOpenEmailView()) {
-        startSettlingCountdown(5);
+        if (rowClicked) {
+          startSettlingCountdown(2);
+        } else {
+          // If Gmail was already sitting on an old open email, go back to Mail List (#inbox) first to verify sender + time!
+          navigateToMailList();
+        }
         return;
       }
 
-      // On Mail List (#inbox) -> ALWAYS CLICK & OPEN the top/latest UTI email row
+      // On Mail List (#inbox) -> Check sender === "panonline" AND timestamp >= OTP sent time
       if (isInboxListView()) {
-        const utiRows = getVisibleUtiInboxRows();
-        if (utiRows.length > 0 && !rowClicked) {
-          rowClicked = true;
-          showGmailBadge('⚡ Opening latest UTI email from Mail List...', '#38bdf8');
-          clickEmailRow(utiRows[0]);
+        if (rowClicked) return;
 
-          // Wait briefly for email thread + "Code Requested" widget to mount, then start 5s countdown
-          setTimeout(() => {
-            if (isOtpWatchActive && !hasFoundOtp && !isReturningToMailList) {
-              if (isOpenEmailView()) {
-                startSettlingCountdown(5);
-              } else {
-                rowClicked = false;
-              }
-            }
-          }, 900);
-        } else if (utiRows.length === 0) {
-          showGmailBadge('🔍 Locating latest UTI email in Mail List...', '#38bdf8');
+        const result = findFreshPanonlineRow();
+        if (result.match) {
+          // Latest panonline mail arrived! Wait 5 seconds, then open, extract, and verify!
+          scheduleOpenLatestPanonlineEmail(result.timeLabel, result.snippetOtp, OPEN_DELAY_SECONDS);
+          return;
+        }
+
+        const reqStr = result.reqLabel || formatShortTime(otpRequestedAtMs || otpWatchStartedAt);
+        const latestStr = result.latestLabel ? ` • Last seen: ${result.latestLabel}` : '';
+        showGmailBadge(
+          `⏳ Waiting for new "panonline" mail (>= ${reqStr})${latestStr}...`,
+          '#f59e0b'
+        );
+
+        // Refresh inbox every 3.5 seconds while waiting for the new panonline email
+        const now = Date.now();
+        if (now - lastInboxRefreshAt >= 3500) {
+          lastInboxRefreshAt = now;
           triggerGmailRefresh();
         }
         return;
@@ -615,38 +852,47 @@
     });
   }
 
-  function startOtpWatchSession() {
+  function startOtpWatchSession(triggerTime = 0) {
     clearAllTimers();
     isOtpWatchActive = true;
     hasFoundOtp = false;
     isSettling = false;
+    isWaitingBeforeOpen = false;
     isReturningToMailList = false;
     rowClicked = false;
     emptyExtractionCount = 0;
     returnLoopCount = 0;
+    lastInboxRefreshAt = 0;
+    detectedSnippetOtp = '';
     otpWatchStartedAt = Date.now();
 
     verifyOtpTabStillOpen(() => {
-      chrome.storage.local.get(['lastSubmittedOtp'], (res) => {
+      chrome.storage.local.get(['lastSubmittedOtp', 'otpRequestedAt'], (res) => {
         lastUsedOtp = (res && res.lastSubmittedOtp) ? res.lastSubmittedOtp : '';
+        const storedReqAt = (res && res.otpRequestedAt) ? Number(res.otpRequestedAt) : 0;
+        otpRequestedAtMs = Number(triggerTime) || storedReqAt || otpWatchStartedAt;
 
-        // Always go to Mail List (#inbox) first, refresh, and then click & open the latest UTI email!
+        const reqStr = formatShortTime(otpRequestedAtMs);
+
+        // Always go to Mail List (#inbox) first to check sender="panonline" + timestamp >= OTP sent time
         if (!isInboxListView()) {
-          showGmailBadge('📥 Mail List (#inbox) par jakar latest UTI email open kar rahe hain...', '#38bdf8');
+          showGmailBadge(`📥 Mail List (#inbox) me "panonline" (>= ${reqStr}) check kar rahe hain...`, '#38bdf8');
           navigateToMailList();
           setTimeout(() => {
             if (!isOtpWatchActive) return;
+            lastInboxRefreshAt = Date.now();
             triggerGmailRefresh();
             setTimeout(() => {
               monitorAndTriggerFlow();
-            }, 1200);
-          }, 800);
+            }, 1000);
+          }, 700);
         } else {
-          showGmailBadge('🔄 Mail List refresh karke latest UTI email open kar rahe hain...', '#38bdf8');
+          showGmailBadge(`🔄 Inbox refresh karke "panonline" (>= ${reqStr}) check kar rahe hain...`, '#38bdf8');
+          lastInboxRefreshAt = Date.now();
           triggerGmailRefresh();
           setTimeout(() => {
             monitorAndTriggerFlow();
-          }, 1200);
+          }, 1000);
         }
       });
     });
@@ -669,7 +915,7 @@
         sendResponse({ started: false, composeMode: true });
         return true;
       }
-      startOtpWatchSession();
+      startOtpWatchSession(msg.triggerTime || 0);
       sendResponse({ started: true });
       return true;
     }
@@ -683,10 +929,13 @@
     if (changes.lastSubmittedOtp) {
       lastUsedOtp = changes.lastSubmittedOtp.newValue || '';
     }
+    if (changes.otpRequestedAt && changes.otpRequestedAt.newValue) {
+      otpRequestedAtMs = Number(changes.otpRequestedAt.newValue) || otpRequestedAtMs;
+    }
     if (changes.isWaitingForOtp) {
       if (changes.isWaitingForOtp.newValue) {
         if (!isOtpWatchActive) {
-          startOtpWatchSession();
+          startOtpWatchSession(otpRequestedAtMs);
         }
       } else {
         stopOtpWatchSession(true);
@@ -710,6 +959,7 @@
       if (isWaiting && reqTime > 0 && (Date.now() - reqTime < 180000)) {
         isOtpWatchActive = true;
         otpWatchStartedAt = reqTime;
+        otpRequestedAtMs = reqTime;
         setTimeout(monitorAndTriggerFlow, 700);
       }
     });
@@ -717,7 +967,7 @@
 
   // Re-check every 1.5 seconds ONLY while actively waiting for OTP
   setInterval(() => {
-    if (!isLowBalanceComposeMode() && isOtpWatchActive && !hasFoundOtp && !isSettling && !isReturningToMailList) {
+    if (!isLowBalanceComposeMode() && isOtpWatchActive && !hasFoundOtp && !isSettling && !isWaitingBeforeOpen && !isReturningToMailList) {
       monitorAndTriggerFlow();
     }
   }, 1500);
