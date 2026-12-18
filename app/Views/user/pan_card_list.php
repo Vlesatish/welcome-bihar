@@ -562,6 +562,9 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             <?php if (str_starts_with($req['app_ref'], 'WB-COR-')): ?>
                             <strong class="badge text-bg-warning">PAN Correction · Manual</strong>
                             <div class="small fw-bold">PAN <?= e($req['fields']['existing_pan'] ?? '') ?> · <?= e($req['fields']['correction_fields'] ?? '') ?></div>
+                            <?php if (!empty($req['fields']['old_pan'])): ?>
+                                <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener noreferrer" href="/services/pan-card/correction/old-pan?id=<?= (int)$req['id'] ?>"><i class="bi bi-file-earmark-person"></i> View Old PAN Card</a>
+                            <?php endif ?>
                             <?php else: ?><strong class="text-dark fs-6">New Pan Card Apply</strong><?php endif ?>
                             <span class="badge <?= $badgeClass ?> px-2.5 py-1 fw-bold text-uppercase" style="font-size: 0.72rem;">
                                 <?= e($st) ?>

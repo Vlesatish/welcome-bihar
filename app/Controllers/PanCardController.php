@@ -39,6 +39,39 @@ class PanCardController
         return $correction ? '/services/pan-card/correction/list' : '/services/pan-card/list';
     }
 
+    public function oldPan(): void
+    {
+        $user = AuthService::user();
+        $id = (int)($_GET['id'] ?? 0);
+        if (!$user || !$id) {
+            http_response_code(403);
+            return;
+        }
+        $stmt = $this->db->prepare("SELECT a.user_id, f.field_value FROM applications a
+            JOIN application_field_values f ON f.application_id=a.id
+            WHERE a.id=? AND a.app_ref LIKE 'WB-COR-%' AND f.field_name='old_pan' LIMIT 1");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $uid = (int)$user['id'];
+        if (!$row || ((int)$row['user_id'] !== $uid && !AuthService::isAdmin()
+            && !(AuthService::isOperator() && AuthService::canOperatorAccessApplication($uid, $id)))) {
+            http_response_code(404);
+            return;
+        }
+        $path = $row['field_value'];
+        $file = dirname(__DIR__, 2).'/storage'.$path;
+        if (!preg_match('~^/private/old-pan/\d{4}/\d{2}/old_pan_[a-f0-9]{20}\.(pdf|jpe?g|png)$~D', $path, $match) || !is_file($file)) {
+            http_response_code(404);
+            return;
+        }
+        $mime = ['pdf'=>'application/pdf','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg'];
+        header('Content-Type: '.$mime[$match[1]]);
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="old-pan.'.$match[1].'"');
+        readfile($file);
+    }
+
     public function index(bool $correction = false): void
     {
         if (!AuthService::check()) {
@@ -379,6 +412,15 @@ class PanCardController
             if (empty($aadharPath)) throw new Exception('AADHAR CARD is required (PDF, JPG, PNG max 2MB).');
             // Date of birth proof / PAN Form is optional (defaults to standard format in auto-pilot if omitted)
 
+            if ($correction) {
+                $error = $_FILES['old_pan']['error'] ?? UPLOAD_ERR_NO_FILE;
+                if (!in_array($error, [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true)) {
+                    throw new Exception('Old PAN upload failed. Please select a file up to 2 MB.');
+                }
+                $oldPan = $this->saveUploadedDocument('old_pan', 'Old PAN Card', ['pdf','jpg','jpeg','png'], 2, $trackedFiles);
+                if ($oldPan) $details['old_pan'] = $oldPan;
+            }
+
             // 4. Wallet Balance Verification
             $isAdmin = in_array($user['role'] ?? '', ['ADMIN', 'SUPER_ADMIN'], true);
             $currentBalance = WalletService::getBalance($userId);
@@ -674,7 +716,7 @@ class PanCardController
             $this->validateFileMimeAndExt((string)$file['tmp_name'], true, $ext, $allowedExts, $label);
 
             $baseDir = dirname(__DIR__, 2);
-            $relFolder = 'uploads/pancard/' . date('Y/m');
+            $relFolder = ($inputName === 'old_pan' ? 'private/old-pan/' : 'uploads/pancard/') . date('Y/m');
             $storDir = $baseDir . '/storage/' . $relFolder;
 
             if (!is_dir($storDir)) {
@@ -717,7 +759,7 @@ class PanCardController
                     $this->validateFileMimeAndExt($decoded, false, $ext, $allowedExts, $label);
 
                     $baseDir = dirname(__DIR__, 2);
-                    $relFolder = 'uploads/pancard/' . date('Y/m');
+                    $relFolder = ($inputName === 'old_pan' ? 'private/old-pan/' : 'uploads/pancard/') . date('Y/m');
                     $storDir = $baseDir . '/storage/' . $relFolder;
 
                     if (!is_dir($storDir)) {

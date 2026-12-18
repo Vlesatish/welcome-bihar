@@ -632,6 +632,12 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             <div class="border rounded-3 p-3 mb-4 bg-light">
                 <label for="existing_pan" class="pan-label">Existing PAN number *</label>
                 <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" required>
+                <div class="mb-3">
+                    <label class="pan-label" for="old_pan">Old PAN Card · पुराना पैन कार्ड (वैकल्पिक)</label>
+                    <input class="form-control" id="old_pan" name="old_pan" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
+                        onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
+                    <small id="old_pan_help" class="text-muted">PDF, JPG, JPEG या PNG · अधिकतम 2 MB</small>
+                </div>
                 <fieldset><legend class="fs-6 fw-bold">अतिरिक्त बदलाव (वैकल्पिक)</legend>
                 <p class="small">पहले से शामिल हैं <strong><?= e(\App\Services\PanCorrection::commonLabel()) ?></strong>। सिर्फ इन्हीं के लिए कोई विकल्प चुनने की ज़रूरत नहीं है।</p>
                 <div class="d-flex flex-wrap gap-3">
