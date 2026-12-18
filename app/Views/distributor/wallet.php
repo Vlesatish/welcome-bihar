@@ -53,7 +53,6 @@
 <?php else: ?><input class="form-control" name="upi" aria-label="Your UPI ID" placeholder="Your UPI ID" required><?php endif ?>
 <input class="form-control amount" name="amount" type="number" inputmode="decimal" min=".01" step=".01" placeholder="Amount (₹)" aria-label="Amount (₹)" required>
 <button class="btn btn-primary" name="action" value="<?= $kind ?>"><?= $send?'Transfer':'Request' ?></button></form>
-<small class="d-block mt-2"><?= $send?'Instant transfer. Check retailer ID.':'Debited now. Admin pays manually. Rejected requests are refunded.' ?></small>
 <?php endif ?>
 </section>
 <?php endforeach ?>
@@ -62,13 +61,13 @@
 <h2><i class="bi bi-credit-card"></i>PAN summary</h2>
 <?php foreach ($partners as $p): $rate=$p['amount']??$base; ?>
 <dl class="metrics mb-2">
-<?php foreach (['Own'=>$p['own_count'],'Team'=>$p['total']-$p['own_count'],'Completed'=>$p['completed'],'Own earned'=>$money($p['own_paid']),'Pending (est.)'=>$money($p['correction_pending']+$p['waiting']*$rate+($selfEnabled?5*$p['own_pending']:0)),'Received'=>$money($p['earned'])] as $label=>$value): ?>
+<?php foreach (['Own'=>$p['own_count'],'Team'=>$p['total']-$p['own_count'],'Completed'=>$p['completed'],'Own earned'=>$money($p['own_paid']),'Pending'=>$money($p['correction_pending']+$p['waiting']*$rate+($selfEnabled?5*$p['own_pending']:0)),'Received'=>$money($p['earned'])] as $label=>$value): ?>
 <div><dt><?= $label ?></dt><dd><?= $esc($value) ?></dd></div>
 <?php endforeach ?>
 </dl>
-<small class="d-block mb-3">New PAN on completion · Own <?= $selfEnabled?'₹5':'Off' ?> · Team <?= $money($rate) ?> · Corrections <?= $selfEnabled?'at separate rates':'separate rates, own off' ?></small>
+<small class="d-block mb-3">Rate · Own <?= $selfEnabled?'₹5':'Off' ?> · Team <?= $money($rate) ?></small>
 <?php endforeach ?>
-<div class="links"><a href="/services/pan-card">+ Apply for PAN</a><a href="/services/pan-card/list">New PAN Card List</a><a href="/services/pan-card/correction/list">PAN Correction List</a></div>
+<div class="links"><a href="/services/pan-card">+ PAN Apply</a><a href="/services/pan-card/correction">+ PAN Correction</a><a href="/services/pan-card/list">New PAN List</a><a href="/services/pan-card/correction/list">Correction List</a></div>
 </section>
 <section class="panel mb-3">
 <h2><i class="bi bi-people"></i>Invite retailers <span class="badge bg-light text-primary">WB<?= (int)$id ?></span></h2>
