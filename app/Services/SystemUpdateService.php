@@ -7,7 +7,7 @@ use Exception;
 
 class SystemUpdateService
 {
-    private const SCHEMA_VERSION = '2026_12_01_v2';
+    private const SCHEMA_VERSION = '2026_12_19_v1';
     private static bool $schemaChecked = false;
 
     /**
@@ -575,6 +575,33 @@ class SystemUpdateService
             } catch (Exception $e) {
                 // Ignore if tables not yet populated
             }
+
+            // Ensure aadhaar_pan_logs table and default Aadhaar-to-PAN settings exist
+            if (!in_array('aadhaar_pan_logs', $tables, true)) {
+                $db->exec("
+                    CREATE TABLE IF NOT EXISTS `aadhaar_pan_logs` (
+                        `id` INT AUTO_INCREMENT PRIMARY KEY,
+                        `user_id` INT NOT NULL,
+                        `user_role` VARCHAR(32) NOT NULL DEFAULT 'USER',
+                        `aadhaar_no` VARCHAR(12) NOT NULL,
+                        `pan_no` VARCHAR(20) NULL,
+                        `status` ENUM('SUCCESS','FAILED') NOT NULL DEFAULT 'FAILED',
+                        `message` VARCHAR(255) NULL,
+                        `fee_charged` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX `idx_apl_user` (`user_id`),
+                        INDEX `idx_apl_aadhaar` (`aadhaar_no`),
+                        INDEX `idx_apl_created` (`created_at`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            }
+
+            $db->exec("INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`, `setting_group`, `description`)
+                       VALUES
+                       ('aadhaar_pan_enabled', '1', 'PAN', 'Enable Aadhaar to PAN Finder service'),
+                       ('aadhaar_pan_api_url', 'https://tech4point.shop/api/v12/pan-find.php', 'PAN', 'Tech4Point Aadhaar to PAN API Endpoint URL'),
+                       ('aadhaar_pan_api_key', 'AK474217', 'PAN', 'Tech4Point Aadhaar to PAN API Key'),
+                       ('aadhaar_pan_fee', '0.00', 'PAN', 'Wallet fee per successful Aadhaar to PAN lookup (0 = free)')");
 
             self::$schemaChecked = true;
             $markerDir = dirname($markerFile);

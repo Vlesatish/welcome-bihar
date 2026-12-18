@@ -783,6 +783,25 @@ try {
             $ctrl->apply();
             break;
 
+        // Aadhaar to PAN Finder (Tech4Point API v12)
+        case '/services/aadhaar-to-pan':
+        case '/aadhaar-to-pan':
+        case '/services/pan-find':
+            $ctrl = new \App\Controllers\AadhaarPanController();
+            if ($requestMethod === 'POST') $ctrl->lookup();
+            else $ctrl->index();
+            break;
+
+        case '/api/aadhaar-to-pan':
+            if ($requestMethod !== 'POST') {
+                http_response_code(405);
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'message' => 'Method Not Allowed']);
+                exit;
+            }
+            (new \App\Controllers\AadhaarPanController())->lookup();
+            break;
+
         case '/api/uti-crop':
             $ctrl = new \App\Controllers\PanCardController();
             $ctrl->utiCrop();

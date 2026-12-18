@@ -398,6 +398,71 @@
                 </div>
             </div>
         </div>
+
+        <!-- 4. AADHAAR TO PAN API SETTINGS -->
+        <?php
+            $a2pEnabled = ((int)($settings['aadhaar_pan_enabled'] ?? 1) === 1);
+            $a2pApiUrl = trim((string)($settings['aadhaar_pan_api_url'] ?? \App\Services\AadhaarPanService::DEFAULT_API_URL));
+            $a2pHasKey = !empty($settings['aadhaar_pan_api_key']) || !empty($_ENV['AADHAAR_PAN_API_KEY']) || getenv('AADHAAR_PAN_API_KEY') !== false || \App\Services\AadhaarPanService::DEFAULT_API_KEY !== '';
+            $a2pFee = number_format(max(0.0, (float)($settings['aadhaar_pan_fee'] ?? 0)), 2, '.', '');
+        ?>
+        <div class="col-12" id="aadhaar-pan-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-credit-card-2-front text-primary"></i>
+                        <span>Aadhaar to PAN API</span>
+                    </h2>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge <?= $a2pEnabled ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
+                            <?= $a2pEnabled ? 'Active' : 'Disabled' ?>
+                        </span>
+                        <a href="/services/aadhaar-to-pan" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                            Open Tool
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12">
+                            <div class="form-check form-switch p-2.5 bg-light rounded-3 border d-flex align-items-center justify-content-between m-0">
+                                <label class="form-check-label small fw-bold text-dark" for="aadhaar_pan_enabled">
+                                    Enable Aadhaar to PAN Service
+                                </label>
+                                <input class="form-check-input ms-2" type="checkbox" role="switch" name="aadhaar_pan_enabled" id="aadhaar_pan_enabled" value="1"
+                                       <?= $a2pEnabled ? 'checked' : '' ?>>
+                            </div>
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold text-secondary mb-1">API Endpoint URL</label>
+                            <input type="url" name="aadhaar_pan_api_url" class="form-control form-control-sm font-monospace"
+                                   value="<?= e($a2pApiUrl) ?>"
+                                   placeholder="https://tech4point.shop/api/v12/pan-find.php" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary mb-1">
+                                API Key
+                                <?php if ($a2pHasKey): ?>
+                                    <span class="badge bg-success-subtle text-success border border-success ms-1" style="font-size: 0.65rem;">Configured</span>
+                                <?php endif; ?>
+                            </label>
+                            <input type="password" name="aadhaar_pan_api_key" class="form-control form-control-sm font-monospace"
+                                   value=""
+                                   placeholder="<?= $a2pHasKey ? '•••••••• (Leave blank to keep existing)' : 'Enter API Key' ?>"
+                                   autocomplete="new-password">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Fee per Lookup (₹)</label>
+                            <input type="number" name="aadhaar_pan_fee" class="form-control form-control-sm"
+                                   min="0" step="0.01" value="<?= e($a2pFee) ?>">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">

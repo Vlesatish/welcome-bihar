@@ -54,8 +54,32 @@ class SettingsController
             'allapi_mode', 'allapi_base_url', 'allapi_create_endpoint', 'allapi_status_endpoint',
             'allapi_redirect_url', 'allapi_callback_url', 'allapi_token',
             'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code',
-            'pan_worker_api_key'
+            'pan_worker_api_key',
+            'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee'
         ];
+
+        // Security check for Aadhaar to PAN API URL: must use HTTPS
+        if (isset($_POST['aadhaar_pan_api_url']) && trim((string)$_POST['aadhaar_pan_api_url']) !== '') {
+            $apUrl = trim((string)$_POST['aadhaar_pan_api_url']);
+            $apParsed = parse_url($apUrl);
+            $apScheme = strtolower($apParsed['scheme'] ?? '');
+            $apHost = strtolower($apParsed['host'] ?? '');
+            if ($apScheme !== 'https' || $apHost === '') {
+                $_SESSION['flash_error'] = 'Security Error: Aadhaar to PAN API URL must be a valid HTTPS URL.';
+                header('Location: /admin/settings#aadhaar-pan-settings');
+                exit;
+            }
+        }
+
+        // Validate Aadhaar to PAN fee is non-negative numeric
+        if (isset($_POST['aadhaar_pan_fee']) && trim((string)$_POST['aadhaar_pan_fee']) !== '') {
+            if (!is_numeric($_POST['aadhaar_pan_fee']) || (float)$_POST['aadhaar_pan_fee'] < 0) {
+                $_SESSION['flash_error'] = 'Aadhaar to PAN lookup fee must be 0 or greater.';
+                header('Location: /admin/settings#aadhaar-pan-settings');
+                exit;
+            }
+            $_POST['aadhaar_pan_fee'] = number_format(max(0.0, (float)$_POST['aadhaar_pan_fee']), 2, '.', '');
+        }
 
         // Security check for WhatsApp API Base URL: restrict strictly to wbapi.in and HTTPS
         if (isset($_POST['whatsapp_api_base_url']) && trim((string)$_POST['whatsapp_api_base_url']) !== '') {
@@ -134,6 +158,9 @@ class SettingsController
                 if ($key === 'whatsapp_api_token' && $val === '') {
                     continue;
                 }
+                if ($key === 'aadhaar_pan_api_key' && $val === '') {
+                    continue;
+                }
                 $stmt->execute([$key, $val]);
                 $updatedCount++;
                 if (str_starts_with($key, 'whatsapp_')) {
@@ -156,6 +183,9 @@ class SettingsController
             $stmt->execute(['whatsapp_enabled', '0']);
             $waUpdated = true;
         }
+        if (!isset($_POST['aadhaar_pan_enabled'])) {
+            $stmt->execute(['aadhaar_pan_enabled', '0']);
+        }
 
         AuditService::log('SETTINGS_UPDATED', 'SETTINGS', 'SYSTEM', ['updated_keys' => $updatedCount]);
         if ($waUpdated) {
@@ -168,8 +198,8 @@ class SettingsController
             }
         }
 
-        $_SESSION['flash_success'] = 'System and WhatsApp notification settings updated successfully.';
-        header('Location: /admin/settings#whatsapp-settings');
+        $_SESSION['flash_success'] = 'System settings updated successfully.';
+        header('Location: /admin/settings');
         exit;
     }
 
