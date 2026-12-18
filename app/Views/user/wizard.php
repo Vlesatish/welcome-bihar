@@ -108,10 +108,14 @@
     .entry-table .entry-row > td:last-child { justify-self: end; }
     .entry-table .entry-row > td:nth-child(n+2):nth-child(-n+5) { grid-column: auto; }
 }
-@media (max-width: 575px) {
-    .batch-heading > div { display: contents !important; }
-    .batch-heading h1 { flex-wrap: wrap; }
-    .batch-heading > div > div { flex-basis: 100%; order: -1; }
+@container (max-width: 1100px) {
+    .entry-table .entry-row:only-child > td:is(:first-child,:last-child),
+    .entry-table td:has(.row-rate):has(.row-rate-spinner.d-none):not(:has(.row-rate:not(.text-muted))) { display: none; }
+    .entry-table .entry-row { gap: 10px; }
+    .entry-table .entry-label { margin-bottom: 3px; }
+    .batch-entry .card-footer > div { justify-content: space-between !important; }
+    .batch-entry .card-footer > div > div { flex: 1; min-width: 0; padding-inline: 6px !important; }
+    .batch-entry .card-footer #btnSubmitAll { flex: 1; padding-inline: 8px !important; }
 }
 </style>
 
@@ -120,37 +124,11 @@
 
 <div class="container-fluid px-2 px-md-4 py-2 mb-5" style="max-width: 1400px;">
 
-    <!-- TOP BAR: CLEAN SERVICE HEADER -->
-    <div class="batch-heading d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
-        <div class="d-flex align-items-center gap-2">
-            <a href="/applications" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs">
-                <i class="bi bi-arrow-left"></i>
-                <span>Back</span>
-            </a>
-            <div class="ms-1">
-                <h1 class="h6 fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-                    <span><?= e($activeDataType['name_en'] ?? 'New Application Entry') ?></span>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-0.5 rounded text-uppercase" style="font-size: 0.68rem;">
-                        <?= e($activeDataType['badge'] ?? 'FAST TRACK') ?>
-                    </span>
-                </h1>
-                <span class="text-muted small" style="font-size: 0.72rem;">
-                    Batch Entry &bull; Processing Time: <?= e($activeDataType['processing_time'] ?? '10-30 MIN') ?>
-                </span>
-            </div>
-        </div>
-
-        <a href="/applications" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold shadow-2xs">
-            <i class="bi bi-folder2-open me-1"></i> Application List
-        </a>
-    </div>
-
     <?php if (empty($districts)): ?>
         <div class="alert alert-warning py-3 px-3.5 mb-3 rounded-3 shadow-2xs d-flex align-items-center gap-2">
             <i class="bi bi-info-circle-fill text-warning fs-5"></i>
             <div>
-                <strong>No Rate-Configured Locations Available:</strong>
-                Applications are currently unavailable because no block-specific rates have been configured by administration. Please check back later.
+                कोई ब्लॉक उपलब्ध नहीं है। एडमिन से संपर्क करें।
             </div>
         </div>
     <?php endif; ?>
@@ -158,19 +136,12 @@
     <!-- FULL-WIDTH EDITABLE APPLICATIONS TABLE CARD -->
 
     <div class="batch-entry card shadow-sm border rounded-3 bg-white mb-3" style="border: 1px solid #e2e8f0;">
-        <!-- Card Header -->
-        <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-table text-primary"></i>
-                <h2 class="h6 fw-bold mb-0 text-dark" style="font-size: 0.85rem;">Application Entries</h2>
-                <span class="badge bg-light text-secondary border font-monospace" id="headerCountBadge">1 Row</span>
-            </div>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0.5 px-2.5 rounded-2 shadow-2xs" onclick="resetAllRows()" style="font-size: 0.75rem;">
-                <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Table
-            </button>
+        <div class="card-header bg-white d-flex align-items-center gap-2 px-3 py-2">
+            <h1 class="h6 fw-bold mb-0 me-auto">New Application</h1>
+            <a href="/applications" class="btn btn-sm btn-outline-primary" aria-label="Application List"><i class="bi bi-list-ul"></i> List</a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetAllRows()" aria-label="Reset all entries" title="Reset all entries"><i class="bi bi-arrow-counterclockwise"></i></button>
         </div>
 
-        <!-- Horizontal Scrollable Table Wrapper -->
         <div class="table-responsive" style="min-height: 220px;">
             <table class="table table-sm table-bordered align-middle mb-0 entry-table" style="min-width: 950px;">
                 <thead>
@@ -197,20 +168,20 @@
             <!-- Left: + Add Row Button -->
             <button type="button" id="btnAddRow" class="btn btn-primary btn-sm px-3.5 py-2 fw-bold rounded-2 shadow-xs d-flex align-items-center gap-1.5" onclick="addNewRow()">
                 <i class="bi bi-plus-lg"></i>
-                <span id="btnAddRowText">+ Add Row</span>
+                <span id="btnAddRowText">+ Add Entry</span>
             </button>
 
             <!-- Right: Total Fee and Submit All Button -->
             <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
                 <div class="d-flex align-items-center gap-1 px-3 py-1.5 bg-light border rounded-2 shadow-2xs">
-                    <span class="text-muted small">Total Fee:</span>
+                    <span class="text-muted small">Total</span>
                     <strong class="text-primary font-monospace" id="metricTotalFee">₹0.00</strong>
                 </div>
 
                 <!-- Submit All Button (Green) -->
                 <button type="button" id="btnSubmitAll" class="btn btn-success btn-sm px-4 py-2 fw-bold rounded-2 shadow-sm d-flex align-items-center gap-2" onclick="handleSubmitAll()">
                     <i class="bi bi-send-check" id="submitIcon"></i>
-                    <span id="submitBtnText">Submit All (1 Row — ₹0.00)</span>
+                    <span id="submitBtnText">Submit</span>
                 </button>
             </div>
         </div>

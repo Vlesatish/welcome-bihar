@@ -2,12 +2,10 @@
 document.addEventListener('DOMContentLoaded', function () {
     const tableBody = document.getElementById('entriesTableBody');
     const btnAddRow = document.getElementById('btnAddRow');
-    const btnAddRowText = document.getElementById('btnAddRowText');
     const btnSubmitAll = document.getElementById('btnSubmitAll');
     const submitBtnText = document.getElementById('submitBtnText');
     const submitIcon = document.getElementById('submitIcon');
     const metricTotalFee = document.getElementById('metricTotalFee');
-    const headerCountBadge = document.getElementById('headerCountBadge');
     const walletShortfallAlert = document.getElementById('walletShortfallAlert');
     const shortfallAmount = document.getElementById('shortfallAmount');
 
@@ -80,23 +78,23 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
             <td>
                 <select class="form-select form-select-sm fw-semibold row-block rounded-2" required disabled>
-                    <option value="">-- Select District First --</option>
+                    <option value="">Select district first</option>
                 </select>
                 <span class="row-err-block text-danger small d-none" style="font-size: 0.7rem;">Select Block</span>
             </td>
             <td>
                 <select class="form-select form-select-sm fw-semibold row-code rounded-2" required disabled>
-                    <option value="">-- Select Block First --</option>
+                    <option value="">Select block first</option>
                 </select>
                 <div class="row-code-status text-muted small mt-0.5" style="font-size: 0.68rem;"></div>
                 <span class="row-err-code text-danger small d-none" style="font-size: 0.7rem;">Select Service Code</span>
             </td>
             <td>
-                <input type="text" class="form-control form-control-sm font-monospace fw-bold text-uppercase row-number rounded-2" placeholder="Application Number" value="${escapeHtml(defNumber)}">
+                <input type="text" class="form-control form-control-sm font-monospace fw-bold text-uppercase row-number rounded-2" placeholder="Enter number" value="${escapeHtml(defNumber)}">
                 <span class="row-err-number text-danger small d-none" style="font-size: 0.7rem;"></span>
             </td>
             <td>
-                <input type="text" class="form-control form-control-sm fw-semibold row-name rounded-2" placeholder="Applicant Full Name" value="${escapeHtml(defName)}">
+                <input type="text" class="form-control form-control-sm fw-semibold row-name rounded-2" placeholder="Enter full name" value="${escapeHtml(defName)}">
                 <span class="row-err-name text-danger small d-none" style="font-size: 0.7rem;">Name is required</span>
             </td>
             <td class="align-middle">
@@ -157,7 +155,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setRowRate(tr, 0, '—');
             const codeSelect = tr.querySelector('.row-code');
             if (codeSelect) {
-                codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+                codeSelect.innerHTML = '<option value="">Select block first</option>';
                 codeSelect.disabled = true;
             }
             populateBlocksForRow(tr, this.value, null, null);
@@ -553,9 +551,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const codeSelect = tr.querySelector('.row-code');
 
         if (!districtId) {
-            blockSelect.innerHTML = '<option value="">-- Select District First --</option>';
+            blockSelect.innerHTML = '<option value="">Select district first</option>';
             blockSelect.disabled = true;
-            codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+            codeSelect.innerHTML = '<option value="">Select block first</option>';
             codeSelect.disabled = true;
             setRowRate(tr, 0, '—');
             updateTotals();
@@ -570,7 +568,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         blockSelect.innerHTML = '<option value="">Loading blocks...</option>';
         blockSelect.disabled = true;
-        codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+        codeSelect.innerHTML = '<option value="">Select block first</option>';
         codeSelect.disabled = true;
         setRowRate(tr, 0, '—');
 
@@ -592,14 +590,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!blocks || blocks.length === 0) {
             selectEl.innerHTML = '<option value="">No rate-configured blocks</option>';
             selectEl.disabled = true;
-            codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+            codeSelect.innerHTML = '<option value="">Select block first</option>';
             codeSelect.disabled = true;
             setRowRate(tr, 0, '—');
             updateTotals();
             return;
         }
 
-        let html = '<option value="">-- Select Block --</option>';
+        let html = '<option value="">Select block</option>';
         blocks.forEach(b => {
             const isSel = (preselectBlockId && String(b.id) === String(preselectBlockId)) ? 'selected' : '';
             html += `<option value="${b.id}" data-name="${escapeHtml(b.name)}" ${isSel}>${escapeHtml(b.name)}</option>`;
@@ -614,7 +612,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const distVal = tr.querySelector('.row-district')?.value || '';
             populateCodesForRow(tr, distVal, blocks[0].id, null);
         } else {
-            codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+            codeSelect.innerHTML = '<option value="">Select block first</option>';
             codeSelect.disabled = true;
             setRowRate(tr, 0, '—');
             updateTotals();
@@ -626,7 +624,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const codeSelect = tr.querySelector('.row-code');
 
         if (!districtId || !blockId) {
-            codeSelect.innerHTML = '<option value="">-- Select Block First --</option>';
+            codeSelect.innerHTML = '<option value="">Select block first</option>';
             codeSelect.disabled = true;
             setRowRate(tr, 0, '—');
             updateTotals();
@@ -771,9 +769,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (serialEl) serialEl.textContent = (index + 1);
         });
 
-        const count = rows.length;
-        headerCountBadge.textContent = count === 1 ? '1 Row' : `${count} Rows`;
-        btnAddRowText.textContent = `+ Add Row (Entry #${count + 1})`;
     }
 
     // 8. UPDATE TOTALS
@@ -843,7 +838,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (completedCount === 0 || hasIncompleteRow) {
             btnSubmitAll.disabled = true;
-            submitBtnText.textContent = `Submit All (${completedCount} ${completedCount === 1 ? 'Row' : 'Rows'} — ₹${totalFee.toFixed(2)})`;
+            submitBtnText.textContent = completedCount > 1 ? 'Submit (' + completedCount + ')' : 'Submit';
         } else {
             const remaining = currentWallet - totalFee;
             if (remaining >= 0) {
@@ -855,7 +850,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 walletShortfallAlert.classList.remove('d-none');
                 btnSubmitAll.disabled = true;
             }
-            submitBtnText.textContent = `Submit All (${completedCount} ${completedCount === 1 ? 'Row' : 'Rows'} — ₹${totalFee.toFixed(2)})`;
+            submitBtnText.textContent = completedCount > 1 ? 'Submit (' + completedCount + ')' : 'Submit';
         }
     }
 
@@ -1250,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function buildDistrictOptionsHtml(preselectedId = '') {
         const dOpts = (window.DISTRICTS && window.DISTRICTS.length > 0) ? window.DISTRICTS : (window.DISTRICTS_DATA || []);
-        let html = '<option value="">-- Select District --</option>';
+        let html = '<option value="">Select district</option>';
         dOpts.forEach(d => {
             const isSel = (preselectedId && String(d.id) === String(preselectedId)) ? 'selected' : '';
             html += `<option value="${d.id}" ${isSel}>${escapeHtml(d.name)}</option>`;
