@@ -1994,7 +1994,15 @@ updateMinorGuardianVisibility();
         submit.disabled = !fee || !enough;
         submit.textContent = submit.disabled ? message : 'Submit PAN Correction · ₹' + fee;
     }
-    inputs.forEach(i=>i.addEventListener('change',refresh));
+    const nameOptions = inputs.filter(i => i.value === 'name' || i.value === 'full');
+    inputs.forEach(input => input.addEventListener('change', () => {
+        if (input.checked && nameOptions.includes(input)) {
+            nameOptions.forEach(other => {
+                if (other !== input) other.checked = false;
+            });
+        }
+        refresh();
+    }));
     window.addEventListener('pageshow',refresh);
     refresh();
 })();
