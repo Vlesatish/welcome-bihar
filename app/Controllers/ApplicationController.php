@@ -230,6 +230,28 @@ class ApplicationController
 
         $walletBalance = \App\Services\WalletService::getBalance($userId);
 
+        // Fetch user's recent 8 submissions for quick reference & 1-click copy below the form
+        $recentWizardApps = [];
+        try {
+            $rwStmt = $db->prepare("
+                SELECT a.id, a.app_ref, a.application_code, a.applicant_name, a.applicant_identifier,
+                       a.fee_debited, a.status, a.created_at,
+                       dt.name_en AS dt_name_en,
+                       d.name AS district_name, b.name AS block_name
+                FROM applications a
+                LEFT JOIN data_types dt ON a.data_type_id = dt.id
+                LEFT JOIN districts d ON a.district_id = d.id
+                LEFT JOIN blocks b ON a.block_id = b.id
+                WHERE a.user_id = ?
+                ORDER BY a.id DESC
+                LIMIT 8
+            ");
+            $rwStmt->execute([$userId]);
+            $recentWizardApps = $rwStmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            $recentWizardApps = [];
+        }
+
         require dirname(__DIR__) . '/Views/user/wizard.php';
     }
 

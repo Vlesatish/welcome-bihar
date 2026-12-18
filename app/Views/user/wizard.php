@@ -5,58 +5,100 @@
 ?>
 
 <style>
-/* Clean Full-Width Editable Table Styles (Labour Card 2.0 Row-Entry Flow) */
-.table-card {
+/* Modern Full-Width Batch Application Entry */
+.wiz-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 0.65rem;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+.wiz-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0.9rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+.wiz-icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+.entry-table {
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
 }
 .entry-table th {
-    font-size: 0.74rem;
+    font-size: 0.71rem;
     font-weight: 700;
     color: #475569;
     text-transform: uppercase;
-    letter-spacing: 0.025em;
+    letter-spacing: 0.04em;
     background-color: #f8fafc;
-    border-bottom: 1.5px solid #cbd5e1;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-top: 0 !important;
     white-space: nowrap;
-    padding: 0.6rem 0.5rem;
+    padding: 0.7rem 0.6rem;
 }
 .entry-table td {
-    font-size: 0.82rem;
+    font-size: 0.83rem;
     vertical-align: top;
-    padding: 0.5rem 0.45rem;
-    border-color: #f1f5f9;
+    padding: 0.65rem 0.55rem;
+    border-color: #f1f5f9 !important;
 }
 .entry-table tbody tr:hover {
     background-color: #f8fafc;
 }
+.entry-table .form-select-sm,
+.entry-table .form-control-sm {
+    min-height: 36px;
+    border-color: #cbd5e1;
+    font-size: 0.83rem;
+    padding: 0.35rem 0.65rem;
+}
+.entry-table .form-select-sm:focus,
+.entry-table .form-control-sm:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
 .row-serial-badge {
     width: 26px;
     height: 26px;
-    border-radius: 50%;
-    background-color: #0f172a;
-    color: #ffffff;
+    border-radius: 8px;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 800;
 }
-.bottom-bar {
+.wiz-footer {
     background: #f8fafc;
     border-top: 1px solid #e2e8f0;
-    border-bottom-left-radius: 0.65rem;
-    border-bottom-right-radius: 0.65rem;
-    padding: 0.75rem 1rem;
+    padding: 0.9rem 1.25rem;
 }
-.metric-badge {
+.wiz-total-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    padding: 0.35rem 0.75rem;
-    border-radius: 0.5rem;
-    font-size: 0.8rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.42rem 0.9rem;
 }
 /* Stack the existing controls when the table would overflow the workspace. */
 .entry-label { display: none; }
@@ -69,7 +111,7 @@
     .entry-table thead { display: none; }
     .entry-table .entry-row {
         display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px;
-        padding: 12px; border: none; scroll-margin-top: 84px;
+        padding: 14px; border: none; scroll-margin-top: 84px;
     }
     .entry-table .entry-row + .entry-row { border-top: 7px solid #edf2fa; }
     .entry-table .entry-row > td {
@@ -96,12 +138,11 @@
         background: #eff6ff; border-radius: 8px; padding: 9px 12px; color: #1e40af; font-weight: 600;
     }
     .entry-table .entry-row > td:has(.row-rate)::before { content: "Entry fee"; float: left; }
-    .batch-entry .card-header { flex-wrap: wrap; gap: 6px; padding: 10px 12px !important; }
+    .batch-entry .wiz-header { flex-wrap: wrap; gap: 8px; padding: 12px !important; }
     .batch-entry .card-footer { padding: 12px !important; }
     .batch-entry .card-footer > *, .batch-entry .card-footer button, .batch-entry .card-footer > div > div {
         width: 100%; justify-content: center !important; min-height: 44px;
     }
-    .batch-entry #btnAddRow .bi-plus-lg { display: none; }
 }
 @container (min-width: 560px) and (max-width: 1100px) {
     .entry-table .entry-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -114,47 +155,76 @@
     .entry-table .entry-row { gap: 10px; }
     .entry-table .entry-label { margin-bottom: 3px; }
     .batch-entry .card-footer > div { justify-content: space-between !important; }
-    .batch-entry .card-footer > div > div { flex: 1; min-width: 0; padding-inline: 6px !important; }
-    .batch-entry .card-footer #btnSubmitAll { flex: 1; padding-inline: 8px !important; }
+    .batch-entry .card-footer > div > div { flex: 1; min-width: 0; padding-inline: 8px !important; }
+    .batch-entry .card-footer #btnSubmitAll { flex: 1; padding-inline: 10px !important; }
 }
 </style>
 
 <!-- TOAST CONTAINER -->
 <div id="toast-container" class="position-fixed top-0 end-0 p-3" style="z-index: 1080;"></div>
 
-<div class="container-fluid px-2 px-md-4 py-2 mb-5" style="max-width: 1400px;">
+<div class="py-2 mb-4">
 
     <?php if (empty($districts)): ?>
         <div class="alert alert-warning py-3 px-3.5 mb-3 rounded-3 shadow-2xs d-flex align-items-center gap-2">
             <i class="bi bi-info-circle-fill text-warning fs-5"></i>
-            <div>
-                कोई ब्लॉक उपलब्ध नहीं है। एडमिन से संपर्क करें।
-            </div>
+            <div>कोई ब्लॉक उपलब्ध नहीं है। एडमिन से संपर्क करें।</div>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($copyUnavailableNotice)): ?>
+        <div class="alert alert-info py-2.5 px-3 mb-3 rounded-3 small d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle-fill"></i>
+            <span><?= e((string)$copyUnavailableNotice) ?></span>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($activeDataType['notice'])): ?>
+        <div class="alert alert-primary bg-primary-subtle border-primary-subtle text-dark py-2 px-3 mb-3 rounded-3 small d-flex align-items-center gap-2">
+            <i class="bi bi-megaphone-fill text-primary"></i>
+            <span><?= e((string)$activeDataType['notice']) ?></span>
         </div>
     <?php endif; ?>
 
     <!-- FULL-WIDTH EDITABLE APPLICATIONS TABLE CARD -->
-
-    <div class="batch-entry card shadow-sm border rounded-3 bg-white mb-3" style="border: 1px solid #e2e8f0;">
-        <div class="card-header bg-white d-flex align-items-center gap-2 px-3 py-2">
-            <h1 class="h6 fw-bold mb-0 me-auto">New Application</h1>
-            <a href="/applications" class="btn btn-sm btn-outline-primary" aria-label="Application List"><i class="bi bi-list-ul"></i> List</a>
-            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetAllRows()" aria-label="Reset all entries" title="Reset all entries"><i class="bi bi-arrow-counterclockwise"></i></button>
+    <div class="batch-entry wiz-card mb-3">
+        <div class="wiz-header">
+            <div class="d-flex align-items-center gap-2.5">
+                <span class="wiz-icon-box"><i class="bi bi-file-earmark-plus-fill"></i></span>
+                <div>
+                    <h1 class="h6 fw-bold mb-0 text-dark">New Application</h1>
+                    <div class="text-muted" style="font-size: 0.74rem;">
+                        <?= count($districts) ?> Live Districts · Multiple entries supported in one batch
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="/wallet/topup" class="btn btn-sm btn-light border fw-semibold text-dark d-none d-sm-inline-flex align-items-center gap-1.5" title="Wallet Balance">
+                    <i class="bi bi-wallet2 text-success"></i>
+                    <span class="font-monospace" data-wallet-balance>₹<?= number_format((float)($walletBalance ?? 0), 2) ?></span>
+                </a>
+                <a href="/applications" class="btn btn-sm btn-outline-primary fw-semibold" aria-label="Application List">
+                    <i class="bi bi-list-ul me-1"></i>My List
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" onclick="resetAllRows()" aria-label="Reset all entries" title="Reset all entries">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+                </button>
+            </div>
         </div>
 
-        <div class="table-responsive" style="min-height: 220px;">
-            <table class="table table-sm table-bordered align-middle mb-0 entry-table" style="min-width: 950px;">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle entry-table" style="min-width: 980px;">
                 <thead>
                     <tr>
-                        <th style="width: 40px;" class="text-center">#</th>
+                        <th style="width: 48px;" class="text-center">#</th>
                         <th style="width: 175px;">District *</th>
                         <th style="width: 175px;">Block *</th>
-                        <th style="width: 165px;">Application Code *</th>
+                        <th style="width: 175px;">Application Code *</th>
                         <th style="width: 220px;">Application Number *</th>
-                        <th style="min-width: 210px;">Applicant Name *</th>
-                        <th style="width: 200px;">Additional Fields</th>
-                        <th style="width: 95px;" class="text-end">Rate</th>
-                        <th style="width: 50px;" class="text-center">Action</th>
+                        <th style="min-width: 200px;">Applicant Name *</th>
+                        <th style="width: 210px;">Additional Fields</th>
+                        <th style="width: 100px;" class="text-end">Rate</th>
+                        <th style="width: 60px;" class="text-center">Action</th>
                     </tr>
                 </thead>
                 <tbody id="entriesTableBody">
@@ -163,23 +233,25 @@
             </table>
         </div>
 
-        <!-- Bottom Action Bar (Left: + Add Row | Right: Total Fee & Submit Button) -->
-        <div class="card-footer bg-white border-top p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <!-- Left: + Add Row Button -->
-            <button type="button" id="btnAddRow" class="btn btn-primary btn-sm px-3.5 py-2 fw-bold rounded-2 shadow-xs d-flex align-items-center gap-1.5" onclick="addNewRow()">
-                <i class="bi bi-plus-lg"></i>
-                <span id="btnAddRowText">+ Add Entry</span>
-            </button>
+        <!-- Bottom Action Bar -->
+        <div class="card-footer wiz-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2.5 flex-wrap">
+                <button type="button" id="btnAddRow" class="btn btn-primary btn-sm px-3.5 py-2 fw-bold rounded-2 shadow-2xs d-inline-flex align-items-center gap-1.5" onclick="addNewRow()">
+                    <i class="bi bi-plus-lg"></i>
+                    <span id="btnAddRowText">Add Entry</span>
+                </button>
+                <span class="text-muted d-none d-md-inline" style="font-size: 0.76rem;">
+                    <i class="bi bi-lightning-charge text-warning me-1"></i>District &amp; Block auto-copy to next row
+                </span>
+            </div>
 
-            <!-- Right: Total Fee and Submit All Button -->
-            <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
-                <div class="d-flex align-items-center gap-1 px-3 py-1.5 bg-light border rounded-2 shadow-2xs">
-                    <span class="text-muted small">Total</span>
-                    <strong class="text-primary font-monospace" id="metricTotalFee">₹0.00</strong>
+            <div class="d-flex align-items-center gap-2.5 flex-wrap justify-content-end">
+                <div class="wiz-total-pill">
+                    <span class="text-muted small fw-semibold">Total Fee</span>
+                    <strong class="text-primary font-monospace fs-6" id="metricTotalFee">₹0.00</strong>
                 </div>
 
-                <!-- Submit All Button (Green) -->
-                <button type="button" id="btnSubmitAll" class="btn btn-success btn-sm px-4 py-2 fw-bold rounded-2 shadow-sm d-flex align-items-center gap-2" onclick="handleSubmitAll()">
+                <button type="button" id="btnSubmitAll" class="btn btn-success btn-sm px-4 py-2 fw-bold rounded-2 shadow-sm d-inline-flex align-items-center gap-2" onclick="handleSubmitAll()">
                     <i class="bi bi-send-check" id="submitIcon"></i>
                     <span id="submitBtnText">Submit</span>
                 </button>
@@ -188,12 +260,91 @@
     </div>
 
     <!-- Shortfall Alert -->
-    <div id="walletShortfallAlert" class="alert alert-danger py-2 px-3 rounded-2 shadow-2xs d-flex align-items-center justify-content-between small d-none mb-3">
+    <div id="walletShortfallAlert" class="alert alert-danger py-2.5 px-3 rounded-3 shadow-2xs d-flex align-items-center justify-content-between small d-none mb-3">
         <div>
             <i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>
             <span>Insufficient Wallet Balance! Shortfall: <strong id="shortfallAmount" class="font-monospace">₹0.00</strong></span>
         </div>
-        <a href="/wallet/topup" class="btn btn-xs btn-danger py-0.5 px-3 fw-bold rounded-pill">Recharge Wallet</a>
+        <a href="/wallet/topup" class="btn btn-sm btn-danger py-0.5 px-3 fw-bold rounded-pill">Recharge Wallet</a>
+    </div>
+
+    <!-- RECENT SUBMISSIONS PANEL -->
+    <?php $recentWizardApps = isset($recentWizardApps) && is_array($recentWizardApps) ? $recentWizardApps : []; ?>
+    <div class="wiz-card mt-3">
+        <div class="wiz-header py-2.5">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-clock-history text-primary"></i>
+                <h2 class="h6 fw-bold mb-0 text-dark">Recent Submissions</h2>
+                <span class="badge bg-light text-secondary border font-monospace"><?= count($recentWizardApps) ?></span>
+            </div>
+            <a href="/applications" class="btn btn-sm btn-outline-primary py-1 px-2.5 fw-semibold" style="font-size: 0.76rem;">
+                View All &rarr;
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light text-muted text-uppercase" style="font-size: 0.7rem;">
+                    <tr>
+                        <th class="ps-3 py-2.5">Reference</th>
+                        <th class="py-2.5">Service / Code</th>
+                        <th class="py-2.5">Applicant</th>
+                        <th class="py-2.5">District / Block</th>
+                        <th class="py-2.5">Fee</th>
+                        <th class="py-2.5">Status</th>
+                        <th class="py-2.5">Date</th>
+                        <th class="text-end pe-3 py-2.5">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($recentWizardApps)): ?>
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox fs-4 d-block mb-1 opacity-50"></i>
+                                No recent applications submitted yet.
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($recentWizardApps as $ra): ?>
+                            <tr>
+                                <td class="ps-3">
+                                    <a href="/applications/view?id=<?= (int)$ra['id'] ?>" class="fw-bold font-monospace text-decoration-none text-primary">
+                                        <?= e((string)$ra['app_ref']) ?>
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border font-monospace"><?= e((string)($ra['application_code'] ?: 'APP')) ?></span>
+                                    <?php if (!empty($ra['applicant_identifier'])): ?>
+                                        <div class="text-muted font-monospace mt-0.5" style="font-size: 0.7rem;"><?= e((string)$ra['applicant_identifier']) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="fw-semibold text-dark"><?= e((string)$ra['applicant_name']) ?></td>
+                                <td class="text-muted">
+                                    <?= e((string)($ra['district_name'] ?: '—')) ?>
+                                    <?php if (!empty($ra['block_name'])): ?>
+                                        <span class="text-secondary">· <?= e((string)$ra['block_name']) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="fw-semibold text-dark text-nowrap">₹<?= number_format((float)($ra['fee_debited'] ?? 0), 2) ?></td>
+                                <td>
+                                    <span class="badge-status badge-<?= strtolower((string)$ra['status']) ?>">
+                                        <?= e(__('status_' . strtolower((string)$ra['status']))) ?>
+                                    </span>
+                                </td>
+                                <td class="text-muted text-nowrap"><?= date('d M, h:i A', strtotime((string)$ra['created_at'])) ?></td>
+                                <td class="text-end pe-3 text-nowrap">
+                                    <a href="/applications/new?copy_id=<?= (int)$ra['id'] ?>" class="btn btn-sm btn-outline-secondary py-0.5 px-2" title="Copy to New Entry">
+                                        <i class="bi bi-copy"></i>
+                                    </a>
+                                    <a href="/applications/view?id=<?= (int)$ra['id'] ?>" class="btn btn-sm btn-outline-primary py-0.5 px-2" title="View Details">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
     </div>
 
 </div>
