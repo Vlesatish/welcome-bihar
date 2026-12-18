@@ -598,6 +598,15 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 .pan-crop-mini-btn:hover {
     background: #dbeafe;
 }
+.pan-proof-fields { display: grid; gap: 14px; }
+.pan-proof-fields > div { min-width: 0; }
+@media (min-width: 768px) {
+    .pan-proof-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); max-width: 970px; gap: 24px; }
+    .pan-proof-fields .pan-label { line-height: 20px; }
+    .pan-proof-fields :is(#existing_pan, #old_pan) { height: 46px; }
+    .pan-proof-fields #old_pan { padding-block: 10px; }
+    .pan-proof-fields #old_pan::file-selector-button { margin-block: -10px; padding-block: 10px; }
+}
 .pan-correction .change-options {
     display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:8px;
 }
@@ -666,13 +675,17 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             <?php if ($correction): ?>
             <input type="hidden" name="quoted_fee" id="correctionFee" value="">
             <div class="border rounded-3 p-3 mb-4 bg-light">
-                <label for="existing_pan" class="pan-label">Existing PAN number *</label>
-                <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" autocapitalize="characters" spellcheck="false" placeholder="ABCDE1234F" required>
-                <div class="mb-3">
-                    <label class="pan-label" for="old_pan">पुराना PAN कार्ड <span class="req-star">*</span></label>
-                    <input class="form-control" id="old_pan" name="old_pan" type="file" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
-                        onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
-                    <small id="old_pan_help" class="text-muted">PDF, JPG या PNG · अधिकतम 2 MB</small>
+                <div class="pan-proof-fields mb-3">
+                    <div>
+                        <label for="existing_pan" class="pan-label">Existing PAN number *</label>
+                        <input class="pan-input text-uppercase" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" autocapitalize="characters" spellcheck="false" placeholder="ABCDE1234F" required>
+                    </div>
+                    <div>
+                        <label class="pan-label" for="old_pan">पुराना PAN कार्ड <span class="req-star">*</span></label>
+                        <input class="form-control" id="old_pan" name="old_pan" type="file" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
+                            onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
+                        <small id="old_pan_help" class="text-muted">PDF, JPG या PNG · अधिकतम 2 MB</small>
+                    </div>
                 </div>
                 <fieldset><legend class="fs-6 fw-bold">अतिरिक्त बदलाव (वैकल्पिक)</legend>
                 <p class="small">शामिल हैं <strong><?= e(\App\Services\PanCorrection::commonLabel()) ?></strong>।</p>
