@@ -68,16 +68,22 @@ $totalLogs = count($recentLogs);
                             </div>
                         </div>
 
+                        <?php $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : number_format($serviceFee, 2); ?>
                         <button type="submit" id="a2pSubmitBtn" class="btn btn-warning btn-lg w-100 fw-bold shadow-sm py-2.5 d-flex align-items-center justify-content-center gap-2">
                             <span class="btn-label d-inline-flex align-items-center gap-2">
                                 <i class="bi bi-search"></i>
-                                <span>Find PAN Number</span>
+                                <span>Find PAN Number<?php if (!$isAdmin && $serviceFee > 0): ?> · ₹<?= e($feeLabel) ?><?php endif; ?></span>
                             </span>
                             <span class="btn-spin d-none">
                                 <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
                                 Checking...
                             </span>
                         </button>
+                        <?php if (!$isAdmin && $serviceFee > 0): ?>
+                            <div class="text-center text-muted small mt-2 fw-semibold" style="font-size: 0.76rem;">
+                                शुल्क: <strong class="text-dark">₹<?= e($feeLabel) ?></strong> वॉलेट से कटेगा (PAN मिलने पर)
+                            </div>
+                        <?php endif; ?>
                     </form>
 
                     <!-- Inline Instant Result -->

@@ -2098,6 +2098,11 @@ document.getElementById('panCardForm')?.addEventListener('submit', function(e) {
 </script>
 
 <?php if ($correction): ?>
+<?php
+    $a2pCfg = \App\Services\AadhaarPanService::getSettings();
+    $a2pFee = (float)($a2pCfg['fee'] ?? 0);
+    $a2pFeeLabel = fmod($a2pFee, 1.0) == 0.0 ? number_format($a2pFee, 0) : number_format($a2pFee, 2);
+?>
 <!-- Instant Aadhaar to PAN Finder Modal -->
 <div class="modal fade" id="modalFindPanByAadhaar" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
@@ -2117,9 +2122,16 @@ document.getElementById('panCardForm')?.addEventListener('submit', function(e) {
                         <input type="text" id="corrA2pAadhaar" class="form-control form-control-lg font-monospace fw-bold" inputmode="numeric" maxlength="12" placeholder="12-digit Aadhaar" required>
                     </div>
                     <button type="submit" id="corrA2pBtn" class="btn btn-warning w-100 fw-bold py-2">
-                        <span class="lbl"><i class="bi bi-search me-1"></i>Find PAN Number</span>
+                        <span class="lbl">
+                            <i class="bi bi-search me-1"></i>Find PAN Number<?php if (!$isAdmin && $a2pFee > 0): ?> · ₹<?= e($a2pFeeLabel) ?><?php endif; ?>
+                        </span>
                         <span class="spn d-none"><span class="spinner-border spinner-border-sm me-1"></span>Checking...</span>
                     </button>
+                    <?php if (!$isAdmin && $a2pFee > 0): ?>
+                        <div class="text-center text-muted small mt-2 fw-semibold" style="font-size: 0.76rem;">
+                            शुल्क: <strong class="text-dark">₹<?= e($a2pFeeLabel) ?></strong> वॉलेट से कटेगा (PAN मिलने पर)
+                        </div>
+                    <?php endif; ?>
                 </form>
                 <div id="corrA2pResult" class="d-none mt-3"></div>
             </div>
