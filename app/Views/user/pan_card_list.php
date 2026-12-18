@@ -441,7 +441,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
          ======================================================== -->
     <div class="req-section-header">
         <div class="d-flex align-items-center gap-2">
-            <h5 class="mb-0 fw-bold text-dark"><?= $isStaffOrAdmin ? 'PAN Card Application Requests' : 'PAN Card List' ?></h5>
+            <h5 class="mb-0 fw-bold text-dark"><?= $correction ? 'PAN Correction List' : 'New PAN Card List' ?></h5>
             <span class="badge bg-primary rounded-pill px-2.5 py-1" style="font-size: 0.78rem;"><?= $totalRequests ?></span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -892,7 +892,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             <form id="modalProcessForm" action="/applications/update-status" method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                 <input type="hidden" name="application_id" id="modalProcAppId" value="">
-                <input type="hidden" name="redirect_to" value="/services/pan-card/list">
+                <input type="hidden" name="redirect_to" value="<?= e($listUrl) ?>">
                 <input type="hidden" name="result_file_base64" id="modalResultFileBase64" value="">
 
                 <div class="modal-body p-4">

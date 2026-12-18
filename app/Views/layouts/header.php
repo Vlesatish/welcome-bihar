@@ -122,11 +122,8 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-folder2-open"></i>
                     <span>Applications</span>
                 </a>
-                <a class="wb-sidebar-link <?= (strpos($currentUri, '/services/pan-card') === 0 || strpos($currentUri, '/pan-card') === 0) ? 'active' : '' ?>" href="/services/pan-card/list">
-                    <i class="bi bi-card-checklist text-warning"></i>
-                    <span>PAN Card List</span>
-                    <span class="badge bg-danger ms-auto" style="font-size: 0.65rem;">New</span>
-                </a>
+                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/services/pan-processor') === 0 || strpos($currentUri, '/pan-processor') === 0) ? 'active' : '' ?>" href="/services/pan-processor">
                     <i class="bi bi-file-earmark-pdf-fill text-info"></i>
                     <span>PAN Form Processor</span>
@@ -200,7 +197,8 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/list' ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>My PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
                 <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
                 <a class="wb-sidebar-link <?= $currentUri === '/distributor/dashboard' ? 'active' : '' ?>" href="/distributor/dashboard">
@@ -244,10 +242,8 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     $headerHasPanAssigned = in_array('PAN', $headerOpAssignedCodes, true) || in_array('PAN_CARD', $headerOpAssignedCodes, true);
                 ?>
                 <?php if ($headerHasPanAssigned): ?>
-                <a class="wb-sidebar-link <?= (strpos($currentUri, '/services/pan-card') === 0 || strpos($currentUri, '/pan-card') === 0) ? 'active' : '' ?>" href="/services/pan-card/list">
-                    <i class="bi bi-card-checklist text-primary"></i>
-                    <span>PAN Card List</span>
-                </a>
+                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <?php endif; ?>
                 <a class="wb-sidebar-link <?= ($currentUri === '/admin/applications' && ($_GET['status'] ?? '') === 'PENDING') ? 'active' : '' ?>" href="/admin/applications?status=PENDING">
                     <i class="bi bi-hourglass-split text-warning"></i>
@@ -294,7 +290,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <?php
                 $isPanApplyActive = ($currentUri === '/services/pan-card' || $currentUri === '/pan-card' || $currentUri === '/services/pan-card/apply');
                 $isPanListActive = ($currentUri === '/services/pan-card/list' || $currentUri === '/pan-card/list' || $currentUri === '/services/pan-card-list');
-                $isPanParentActive = $currentUri === '/services/pan-card/correction' || $isPanApplyActive || $isPanListActive;
+                $isPanParentActive = $currentUri === '/services/pan-card/correction/list' || $currentUri === '/services/pan-card/correction' || $isPanApplyActive || $isPanListActive;
                 ?>
                 <div class="wb-sidebar-dropdown <?= $isPanParentActive ? 'open' : '' ?>">
                     <a class="wb-sidebar-link wb-sidebar-dropdown-toggle <?= $isPanParentActive ? 'active' : 'collapsed' ?>" 
@@ -315,10 +311,8 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                                 <span>New Pan Card Apply</span>
                             </a>
                             <a class="wb-submenu-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
-                            <a class="wb-submenu-link <?= $isPanListActive ? 'active' : '' ?>" href="/services/pan-card/list">
-                                <i class="bi bi-card-checklist"></i>
-                                <span>PAN Card List</span>
-                            </a>
+                            <a class="wb-submenu-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
+                            <a class="wb-submenu-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                         </div>
                     </div>
                 </div>

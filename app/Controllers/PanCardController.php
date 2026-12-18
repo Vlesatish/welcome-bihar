@@ -34,6 +34,11 @@ class PanCardController
     /**
      * Retailer View: New Pan Card Apply Page (Form Only)
      */
+    private static function listUrl(bool $correction): string
+    {
+        return $correction ? '/services/pan-card/correction/list' : '/services/pan-card/list';
+    }
+
     public function index(bool $correction = false): void
     {
         if (!AuthService::check()) {
@@ -52,7 +57,7 @@ class PanCardController
 
         // Staff and Admin manage applications directly on the list page
         if ($isStaffOrAdmin) {
-            header('Location: /services/pan-card/list');
+            header('Location: '.self::listUrl($correction));
             exit;
         }
 
@@ -63,10 +68,11 @@ class PanCardController
         WalletService::getOrCreateWallet($userId);
         $walletBalance = WalletService::getBalance($userId);
 
-        // Count user's previous requests for header badge
+        $listUrl = self::listUrl($correction);
+        $kind = $correction ? 'LIKE' : 'NOT LIKE';
         $countStmt = $this->db->prepare("
             SELECT COUNT(*) FROM applications 
-            WHERE user_id = :uid AND (application_code = 'PAN_CARD' OR data_type_id = :pan_dt_id)
+            WHERE user_id = :uid AND app_ref {$kind} 'WB-COR-%' AND (application_code = 'PAN_CARD' OR data_type_id = :pan_dt_id)
         ");
         $countStmt->execute([':uid' => $userId, ':pan_dt_id' => $panDataTypeId]);
         $totalRequests = (int)$countStmt->fetchColumn();
@@ -78,7 +84,7 @@ class PanCardController
     /**
      * New Pan Card List Page (History & Cards for Retailers, Staff and Admins)
      */
-    public function list(): void
+    public function list(bool $correction = false): void
     {
         if (!AuthService::check()) {
             $_SESSION['flash_error'] = 'Please log in to access Pan Card List.';
@@ -125,6 +131,10 @@ class PanCardController
             $where[] = "a.user_id = :user_id";
             $params[':user_id'] = $userId;
         }
+
+        $listUrl = self::listUrl($correction);
+        $kindFilter = $correction ? "a.app_ref LIKE 'WB-COR-%'" : "a.app_ref NOT LIKE 'WB-COR-%'";
+        $where[] = $kindFilter;
 
         if ($statusFilter === 'PENDING') {
             $where[] = "a.status IN ('PENDING', 'IN_PROCESS', 'UNDER_REVIEW')";
@@ -212,7 +222,7 @@ class PanCardController
                 SUM(CASE WHEN a.status IN ('COMPLETED', 'APPROVED') THEN 1 ELSE 0 END) as completed_count,
                 SUM(CASE WHEN a.status = 'REJECTED' THEN 1 ELSE 0 END) as rejected_count
             FROM applications a
-            WHERE (a.application_code = 'PAN_CARD' OR a.data_type_id = :pan_dt_id) {$countUserWhere}
+            WHERE (a.application_code = 'PAN_CARD' OR a.data_type_id = :pan_dt_id) AND {$kindFilter} {$countUserWhere}
         ");
         $countStmt->execute($countParams);
         $counts = $countStmt->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -579,14 +589,14 @@ class PanCardController
                     'app_id' => $appId,
                     'app_ref' => $appRef,
                     'new_balance' => $newBal,
-                    'redirect_url' => '/services/pan-card/list',
+                    'redirect_url' => self::listUrl($correction),
                     'message' => "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($panFee, 2) . " debited from wallet."
                 ]);
                 exit;
             }
 
             $_SESSION['flash_success'] = "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($panFee, 2) . " debited from wallet.";
-            header('Location: /services/pan-card/list');
+            header('Location: '.self::listUrl($correction));
             exit;
 
         } catch (\Throwable $e) {

@@ -79,7 +79,7 @@ $start = static function($target=0) { ?>
 <label><input type="checkbox" name="enabled" value="1" <?= $selfEnabled ? 'checked' : '' ?>> Enable for all distributors</label>
 <button class="btn btn-outline-primary btn-sm" name="action" value="self_rate">Save option</button></form>
 <?php else: ?>
-<div><?= $selfEnabled ? 'Enabled' : 'Disabled' ?> · <a href="/services/pan-card">Apply for PAN</a> · <a href="/services/pan-card/list">My PAN Card List</a></div>
+<div><?= $selfEnabled ? 'Enabled' : 'Disabled' ?> · <a href="/services/pan-card">Apply for PAN</a> · <a href="/services/pan-card/list">New PAN Card List</a> · <a href="/services/pan-card/correction/list">PAN Correction List</a></div>
 <?php endif ?>
 <small>Correction entries use separate rates. The own-entry switch also applies to corrections. The setting at completion applies to pending PAN entries.</small>
 </div>

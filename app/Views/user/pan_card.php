@@ -618,8 +618,8 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         <i class="bi bi-file-earmark-pdf-fill me-1"></i> PAN Form Processor
                     </a>
                 <?php endif; ?>
-                <a href="/services/pan-card/list" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-semibold shadow-2xs">
-                    <i class="bi bi-card-checklist me-1"></i> PAN Card List
+                <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-semibold shadow-2xs">
+                    <i class="bi bi-card-checklist me-1"></i> <?= $correction ? 'PAN Correction List' : 'New PAN Card List' ?>
                 </a>
             </div>
         </div>
@@ -967,7 +967,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             </div>
             <h5 class="fw-bold text-dark mb-2">Staff / Admin PAN Management View</h5>
             <p class="text-muted small mb-3">New PAN Card applications are submitted by Retailer (VLE) accounts. You can view and process incoming PAN requests from the PAN Request List.</p>
-            <a href="/services/pan-card/list" class="btn btn-primary rounded-pill px-4 fw-semibold">
+            <a href="<?= e($listUrl) ?>" class="btn btn-primary rounded-pill px-4 fw-semibold">
                 <i class="bi bi-list-check me-1"></i> Open PAN Card Request List
             </a>
         </div>

@@ -745,6 +745,10 @@ try {
             $ctrl->index();
             break;
 
+        case '/services/pan-card/correction/list':
+            (new \App\Controllers\PanCardController())->list(true);
+            break;
+
         case '/services/pan-card/list':
         case '/pan-card/list':
         case '/services/pan-card-list':
