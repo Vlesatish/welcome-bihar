@@ -459,6 +459,24 @@
                             <input type="number" name="aadhaar_pan_fee" class="form-control form-control-sm"
                                    min="0" step="0.01" value="<?= e($a2pFee) ?>">
                         </div>
+
+                        <?php
+                            $serverIp = trim((string)($_SERVER['SERVER_ADDR'] ?? ''));
+                            if ($serverIp === '' || str_contains($serverIp, ':')) {
+                                $resolvedHost = @gethostbyname((string)($_SERVER['HTTP_HOST'] ?? ''));
+                                if (filter_var($resolvedHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                                    $serverIp = $resolvedHost;
+                                }
+                            }
+                        ?>
+                        <?php if ($serverIp !== ''): ?>
+                        <div class="col-12">
+                            <div class="small text-muted d-flex align-items-center gap-2">
+                                <span>Server IPv4 (for API Whitelist):</span>
+                                <code class="fw-bold text-dark"><?= e($serverIp) ?></code>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
