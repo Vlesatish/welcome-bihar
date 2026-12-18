@@ -1020,3 +1020,75 @@ footer:not(.bg-white) a:hover {
     border-bottom-left-radius: 10px !important;
     border-bottom-right-radius: 10px !important;
 }
+
+/* Shared portal navigation */
+#wbSidebar {
+    max-width: 100vw;
+    background: radial-gradient(ellipse 115% 25% at 0 0, #193865 0%, transparent 100%),
+                linear-gradient(165deg,#101f3c,#0a152b 72%);
+    box-shadow: 4px 0 22px #0b193015;
+    border-color: #20304b;
+}
+#wbSidebar .wb-sidebar-brand { padding: 18px 16px; flex: none; }
+#wbSidebar .wb-brand { gap: 11px; font-size: 17px; line-height: 1.3; letter-spacing: -.35px; }
+#wbSidebar .wb-brand small {
+    display: block; margin-top: 4px; font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1.4px; color: #96d9fe;
+}
+#wbSidebar .wb-emblem, #wbSidebar .wb-avatar, #wbSidebarClose, #wbSidebar .wb-signout {
+    display: grid; place-items: center; flex: none;
+    width: 38px; height: 38px; border-radius: 12px;
+}
+#wbSidebar .wb-emblem {
+    background: linear-gradient(140deg,#3984ff,#2555cd);
+    box-shadow: inset 0 1px 1px #ffffff50,0 4px 12px #08183b50;
+    font-size: 22px; color: white;
+}
+#wbSidebarClose, #wbSidebar .wb-signout {
+    background: #ffffff08; border: 1px solid #ffffff1c; color: #dae7ff; text-decoration: none;
+}
+#wbSidebar .wb-sidebar-nav {
+    padding: 6px 11px 18px; gap: 3px; min-height: 0;
+    scrollbar-width: thin; scrollbar-color: #35496b transparent; overscroll-behavior: contain;
+}
+#wbSidebar .wb-sidebar-nav > * { flex-shrink: 0; }
+#wbSidebar .wb-nav-header {
+    display: flex; align-items: center; gap: 10px; padding: 16px 10px 5px;
+    color: #91aaca; font-size: 10px; letter-spacing: 1.45px; line-height: 1.3;
+}
+#wbSidebar .wb-nav-header::after { content: ""; flex: 1; height: 1px; background: #a7c4ef22; }
+#wbSidebar .wb-sidebar-link {
+    min-height: 42px; padding: 8px 11px; gap: 11px; line-height: 1.35;
+    font-size: 13.5px; font-weight: 500; color: #d3def0; border-radius: 10px;
+}
+#wbSidebar .wb-sidebar-link > i:first-child {
+    color: #92b4e2 !important; font-size: 17px; flex: none;
+}
+#wbSidebar .wb-sidebar-link:hover { color: white; background: #94baff18; }
+#wbSidebar .wb-sidebar-link.active {
+    color: white; background: linear-gradient(105deg,#275fe0,#214db7);
+    box-shadow: inset 3px 0 #81daff, inset 0 1px #ffffff20, 0 4px 10px #040e2326;
+    font-weight: 600;
+}
+#wbSidebar .wb-sidebar-link:is(.active,:hover) > i { color: white !important; }
+#wbSidebar .wb-sidebar-submenu { margin: 5px 0 5px 20px !important; padding: 0 0 0 9px !important; }
+#wbSidebar .wb-submenu-link { font-size: 13px !important; min-height: 37px; }
+#wbSidebar .wb-submenu-link.active { color: #cbf2ff !important; background: #288eff2b !important; box-shadow: inset 2px 0 #71d7ff !important; }
+#wbSidebar .wb-sidebar-footer {
+    flex: none; gap: 10px; background: #0a1429; padding: 14px 15px max(14px,env(safe-area-inset-bottom));
+}
+#wbSidebar .wb-avatar { background: #183866; color: #a9e4ff; border: 1px solid #38547b; font-weight: 700; border-radius: 50%; }
+#wbSidebar .user-info { min-width: 0; }
+#wbSidebar .user-info .user-name, #wbSidebar .user-info .user-role {
+    display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#wbSidebar .user-role { margin-top: 3px; color: #9cb2cf; }
+#wbSidebar .wb-signout:hover { background: #852d41; color: white; }
+#wbSidebar :is(a,button):focus-visible { outline: 2px solid #8de4ff; outline-offset: -2px; }
+@media (max-width:991.98px) {
+    #wbSidebar { width: min(300px, 92vw); }
+    #wbSidebar .wb-sidebar-link, #wbSidebar .wb-submenu-link { min-height: 44px; }
+}
+@media (max-height:550px) {
+    #wbSidebar :is(.wb-sidebar-footer,.wb-sidebar-brand) { padding-block: 7px; }
+}

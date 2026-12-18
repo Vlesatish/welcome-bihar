@@ -77,6 +77,32 @@ document.addEventListener('DOMContentLoaded', function () {
         backdrop.addEventListener('click', closeSidebar);
     }
 
+    if (sidebar && sidebarToggle) {
+        const activeLink = sidebar.querySelector('.wb-submenu-link.active, .wb-sidebar-link.active:not(.wb-sidebar-dropdown-toggle)');
+        if (activeLink) {
+            activeLink.setAttribute('aria-current', 'page');
+            const nav = sidebar.querySelector('.wb-sidebar-nav');
+            if (nav && activeLink.getBoundingClientRect().bottom > nav.getBoundingClientRect().bottom) {
+                nav.scrollTop += activeLink.getBoundingClientRect().bottom - nav.getBoundingClientRect().bottom + 12;
+            }
+        }
+        function syncDrawer() {
+            const visible = isDesktop() ? !document.documentElement.classList.contains('sidebar-collapsed') : sidebar.classList.contains('show');
+            sidebarToggle.setAttribute('aria-expanded', String(visible));
+            sidebar.inert = !visible;
+        }
+        syncDrawer();
+        new MutationObserver(syncDrawer).observe(sidebar, {attributes:true, attributeFilter:['class']});
+        new MutationObserver(syncDrawer).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
+        window.addEventListener('resize', syncDrawer);
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape' && !isDesktop() && sidebar.classList.contains('show')) {
+                closeSidebar();
+                sidebarToggle.focus();
+            }
+        });
+    }
+
     // 1. Cascading District -> Block Loader (for AJAX-driven forms like user permissions)
     const districtSelect = document.getElementById('district_select');
     const blockSelect = document.getElementById('block_select');

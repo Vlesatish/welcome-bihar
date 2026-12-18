@@ -98,33 +98,24 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
         <!-- Sidebar Brand -->
         <div class="wb-sidebar-brand">
             <a class="wb-brand" href="/">
-                <i class="bi bi-shield-check text-warning fs-4"></i>
-                <span class="fs-5">Welcome Bihar</span>
+                <span class="wb-emblem"><i class="bi bi-shield-check"></i></span>
+                <span>Welcome Bihar<small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
             </a>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-primary role-badge"><?= e($profileBadge) ?></span>
-                <button class="btn btn-sm btn-link text-white-50 d-lg-none p-0 fs-5" id="wbSidebarClose" type="button">
-                    <i class="bi bi-x-lg"></i>
-                </button>
-            </div>
+            <button class="d-lg-none" aria-label="Close navigation" id="wbSidebarClose" type="button"><i class="bi bi-x-lg"></i></button>
         </div>
 
-        <!-- Sidebar Navigation Menu -->
-        <nav class="wb-sidebar-nav">
-            <div class="wb-nav-header">Main Navigation</div>
-
+        <nav class="wb-sidebar-nav" aria-label="Main navigation">
+            <div class="wb-nav-header">Workspace</div>
             <?php if ($currentRole === 'ADMIN'): ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/admin/dashboard' ? 'active' : '' ?>" href="/admin/dashboard">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
-                <a class="wb-sidebar-link <?= $currentUri === '/admin/profit' ? 'active' : '' ?>" href="/admin/profit">
-                    <i class="bi bi-graph-up-arrow"></i><span>Profit &amp; Loss</span>
-                </a>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/admin/applications') === 0 || $currentUri === '/applications') ? 'active' : '' ?>" href="/admin/applications">
                     <i class="bi bi-folder2-open"></i>
                     <span>Applications</span>
                 </a>
+                <div class="wb-nav-header">PAN services</div>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/services/pan-processor') === 0 || strpos($currentUri, '/pan-processor') === 0) ? 'active' : '' ?>" href="/services/pan-processor">
@@ -132,7 +123,12 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <span>PAN Form Processor</span>
                     <span class="badge bg-info text-dark ms-auto" style="font-size: 0.65rem;">Auto</span>
                 </a>
-                <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
+                <div class="wb-nav-header">Finance</div>
+                <a class="wb-sidebar-link <?= $currentUri === '/admin/profit' ? 'active' : '' ?>" href="/admin/profit">
+                    <i class="bi bi-graph-up-arrow"></i><span>Profit &amp; Loss</span>
+                </a>
+                <a class="wb-sidebar-link <?= $currentUri === '/partners' ? 'active' : '' ?>" href="/partners"><i class="bi bi-cash-stack"></i><span>PAN Commission &amp; Wallet</span></a>
+                <div class="wb-nav-header">People & routing</div>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/admin/users') === 0 && strpos($currentUri, '/admin/users/location-report') === false) ? 'active' : '' ?>" href="/admin/users">
                     <i class="bi bi-people"></i>
                     <span>Users & Operators</span>
@@ -145,6 +141,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-diagram-3 text-info"></i>
                     <span>Staff Routing</span>
                 </a>
+                <div class="wb-nav-header">Services</div>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/admin/block-rates') === 0 || strpos($currentUri, '/admin/data-types/rate-rules') === 0) ? 'active' : '' ?>" href="/admin/block-rates">
                     <i class="bi bi-currency-rupee text-warning"></i>
                     <span>Block Rates & Pricing</span>
@@ -166,6 +163,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <span>Service Availability</span>
                 </a>
 
+                <div class="wb-nav-header">Administration</div>
                 <a class="wb-sidebar-link <?= strpos($currentUri, '/admin/reconciliation') === 0 ? 'active' : '' ?>" href="/admin/reconciliation">
                     <i class="bi bi-arrow-left-right"></i>
                     <span>Reconciliation</span>
@@ -196,18 +194,25 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 </div>
 
             <?php elseif ($currentRole === 'DISTRIBUTOR'): ?>
-                <a class="wb-sidebar-link <?= $currentUri === '/applications/new' ? 'active' : '' ?>" href="/applications/new"><i class="bi bi-plus-square"></i><span>New Application</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
-                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
-                <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
                 <a class="wb-sidebar-link <?= $currentUri === '/distributor/dashboard' ? 'active' : '' ?>" href="/distributor/dashboard">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
+                <a class="wb-sidebar-link <?= $currentUri === '/applications/new' ? 'active' : '' ?>" href="/applications/new"><i class="bi bi-plus-square"></i><span>New Application</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
+                <div class="wb-nav-header">PAN services</div>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
+                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
+                <div class="wb-nav-header">Finance</div>
+                <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/partners' ? 'active' : '' ?>" href="/partners"><i class="bi bi-cash-stack"></i><span>PAN Commission &amp; Wallet</span></a>
+                <a class="wb-sidebar-link <?= strpos($currentUri, '/wallet/passbook') === 0 ? 'active' : '' ?>" href="/wallet/passbook">
+                    <i class="bi bi-wallet2"></i>
+                    <span>Wallet Passbook</span>
+                </a>
+                <div class="wb-nav-header">Retailer team</div>
                 <a class="wb-sidebar-link <?= strpos($currentUri, '/distributor/retailers') === 0 ? 'active' : '' ?>" href="/distributor/retailers/new">
                     <i class="bi bi-person-plus-fill"></i>
                     <span>Add Retailer</span>
@@ -218,20 +223,10 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 </a>
                 <a class="wb-sidebar-link <?= strpos($currentUri, '/distributor/applications') === 0 ? 'active' : '' ?>" href="/distributor/applications">
                     <i class="bi bi-folder2-open"></i>
-                    <span>Applications</span>
-                </a>
-                <a class="wb-sidebar-link <?= strpos($currentUri, '/wallet/passbook') === 0 ? 'active' : '' ?>" href="/wallet/passbook">
-                    <i class="bi bi-wallet2"></i>
-                    <span>Wallet Passbook</span>
+                    <span>Team Applications</span>
                 </a>
 
             <?php elseif ($currentRole === 'OPERATOR' || ($isDualRole && $activeMode === 'OPERATOR')): ?>
-                <!-- Staff Mode Sidebar -->
-                <div class="px-3 py-1 mb-2">
-                    <span class="badge bg-warning text-dark py-1 px-2" style="font-size: 0.72rem; font-weight: 700;">
-                        <i class="bi bi-briefcase me-1"></i> Staff Mode
-                    </span>
-                </div>
                 <a class="wb-sidebar-link <?= $currentUri === '/admin/dashboard' ? 'active' : '' ?>" href="/admin/dashboard">
                     <i class="bi bi-speedometer2"></i>
                     <span>Staff Dashboard</span>
@@ -245,9 +240,11 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     $headerHasPanAssigned = in_array('PAN', $headerOpAssignedCodes, true) || in_array('PAN_CARD', $headerOpAssignedCodes, true);
                 ?>
                 <?php if ($headerHasPanAssigned): ?>
+                <div class="wb-nav-header">PAN services</div>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <?php endif; ?>
+                <div class="wb-nav-header">Application status</div>
                 <a class="wb-sidebar-link <?= ($currentUri === '/admin/applications' && ($_GET['status'] ?? '') === 'PENDING') ? 'active' : '' ?>" href="/admin/applications?status=PENDING">
                     <i class="bi bi-hourglass-split text-warning"></i>
                     <span>Pending</span>
@@ -264,24 +261,13 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-x-circle-fill text-danger"></i>
                     <span>Rejected</span>
                 </a>
+                <div class="wb-nav-header">Account</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/profile' ? 'active' : '' ?>" href="/user/profile">
                     <i class="bi bi-person-gear"></i>
                     <span>Profile</span>
                 </a>
-                <a class="wb-sidebar-link text-danger" href="/logout">
-                    <i class="bi bi-box-arrow-right"></i>
-                    <span>Logout</span>
-                </a>
 
             <?php elseif ($currentRole === 'USER'): ?>
-                <!-- Retailer Mode Sidebar -->
-                <?php if ($isDualRole): ?>
-                    <div class="px-3 py-1 mb-2">
-                        <span class="badge bg-primary text-white py-1 px-2" style="font-size: 0.72rem; font-weight: 700;">
-                            <i class="bi bi-shop me-1"></i> Retailer Mode
-                        </span>
-                    </div>
-                <?php endif; ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/dashboard' ? 'active' : '' ?>" href="/user/dashboard">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
@@ -304,8 +290,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                        aria-controls="panCardSubmenu">
                         <i class="bi bi-credit-card-2-front"></i>
                         <span>PAN Card</span>
-                        <span class="badge bg-danger ms-auto me-1" style="font-size: 0.65rem;">New</span>
-                        <i class="bi bi-chevron-down wb-dropdown-arrow"></i>
+                        <i class="bi bi-chevron-down wb-dropdown-arrow ms-auto"></i>
                     </a>
                     <div class="collapse <?= $isPanParentActive ? 'show' : '' ?>" id="panCardSubmenu">
                         <div class="wb-sidebar-submenu">
@@ -323,6 +308,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-file-earmark-text"></i>
                     <span>Application List</span>
                 </a>
+                <div class="wb-nav-header">Finance</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/wallet/passbook' ? 'active' : '' ?>" href="/wallet/passbook">
                     <i class="bi bi-receipt"></i>
                     <span>Wallet Passbook</span>
@@ -331,13 +317,10 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-qr-code-scan"></i>
                     <span>Top Up Wallet</span>
                 </a>
+                <div class="wb-nav-header">Account</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/profile' ? 'active' : '' ?>" href="/user/profile">
                     <i class="bi bi-person-gear"></i>
                     <span>Profile</span>
-                </a>
-                <a class="wb-sidebar-link text-danger" href="/logout">
-                    <i class="bi bi-box-arrow-right"></i>
-                    <span>Logout</span>
                 </a>
             <?php endif; ?>
         </nav>
@@ -345,13 +328,13 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
         <!-- Sidebar User Footer -->
         <div class="wb-sidebar-footer">
             <div class="d-flex align-items-center gap-2 user-info">
-                <i class="bi bi-person-circle fs-4 text-warning"></i>
+                <span class="wb-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr(trim($currentUser['name']),0,1))) ?></span>
                 <div class="overflow-hidden">
                     <span class="user-name" title="<?= e($currentUser['name']) ?>"><?= e($currentUser['name']) ?></span>
                     <span class="user-role"><?= e($currentUser['center_name'] ?: $currentUser['role']) ?></span>
                 </div>
             </div>
-            <a href="/logout" class="btn btn-sm btn-outline-danger py-1 px-2" title="Logout">
+            <a href="/logout" class="wb-signout" title="Logout" aria-label="Logout">
                 <i class="bi bi-box-arrow-right"></i>
             </a>
         </div>
@@ -362,7 +345,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
         <!-- Sleek Minimal Topbar -->
         <header class="wb-topbar">
             <div class="d-flex align-items-center gap-3">
-                <button class="wb-topbar-toggle" id="wbSidebarToggle" type="button" aria-label="Toggle navigation" title="Toggle Sidebar">
+                <button class="wb-topbar-toggle" id="wbSidebarToggle" aria-controls="wbSidebar" type="button" aria-label="Toggle navigation" title="Toggle Sidebar">
                     <i class="bi bi-list fs-5"></i>
                 </button>
                 <div class="d-none d-md-block fw-bold text-dark fs-6">
