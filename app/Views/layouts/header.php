@@ -76,6 +76,34 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
         .wb-submenu-link:hover i { color: #60a5fa !important; }
         .wb-submenu-link.active { background: rgba(37, 99, 235, 0.25) !important; color: #93c5fd !important; font-weight: 600 !important; box-shadow: inset 3px 0 0 #3b82f6 !important; }
         .wb-submenu-link.active i { color: #60a5fa !important; }
+        @keyframes wbYellowBlink {
+            0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 8px rgba(250, 204, 21, 0.9); }
+            50% { opacity: 0.35; transform: scale(0.94); box-shadow: 0 0 2px rgba(250, 204, 21, 0.2); }
+        }
+        .wb-new-blink {
+            margin-left: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: #facc15;
+            color: #0f172a;
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            line-height: 1.1;
+            text-transform: uppercase;
+            animation: wbYellowBlink 1.15s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+        .wb-new-blink-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #0f172a;
+            display: inline-block;
+        }
     </style>
     <script>
         try {
@@ -126,6 +154,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan">
                     <i class="bi bi-search text-warning"></i>
                     <span>Aadhaar to PAN</span>
+                    <span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span>
                 </a>
                 <div class="wb-nav-header">Finance</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/admin/profit' ? 'active' : '' ?>" href="/admin/profit">
@@ -206,10 +235,10 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
                 <div class="wb-nav-header">PAN services</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span><span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span></a>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
-                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan"><i class="bi bi-search text-warning"></i><span>Aadhaar to PAN</span></a>
+                <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan"><i class="bi bi-search text-warning"></i><span>Aadhaar to PAN</span><span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span></a>
                 <div class="wb-nav-header">Finance</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/partners' ? 'active' : '' ?>" href="/partners"><i class="bi bi-cash-stack"></i><span>PAN Commission &amp; Wallet</span></a>
@@ -303,7 +332,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                                 <i class="bi bi-plus-circle"></i>
                                 <span>New Pan Card Apply</span>
                             </a>
-                            <a class="wb-submenu-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span></a>
+                            <a class="wb-submenu-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span><span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span></a>
                             <a class="wb-submenu-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
                             <a class="wb-submenu-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                         </div>
@@ -312,6 +341,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan">
                     <i class="bi bi-search text-warning"></i>
                     <span>Aadhaar to PAN</span>
+                    <span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span>
                 </a>
                 <a class="wb-sidebar-link <?= ($currentUri === '/applications' && $currentUri !== '/applications/new') ? 'active' : '' ?>" href="/applications">
                     <i class="bi bi-file-earmark-text"></i>
