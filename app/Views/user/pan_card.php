@@ -598,6 +598,42 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 .pan-crop-mini-btn:hover {
     background: #dbeafe;
 }
+.pan-correction .change-options {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:8px;
+}
+.change-options label {
+    display:flex; align-items:center; gap:8px; padding:9px 10px; background:white;
+    border:1px solid #ced9e7; border-radius:9px; font-size:14px; line-height:1.25;
+    min-height:46px; cursor:pointer; font-weight:500; color:#233753;
+}
+.change-options input { flex:none; width:18px; height:18px; accent-color:#245bd8; }
+.change-options label:has(:checked) { border-color:#2563eb; background:#eaf2ff; color:#1646b3; }
+.change-options label:focus-within { outline:2px solid #659aff; }
+.pan-correction #correctionSummary { padding:10px 12px; font-weight:600; font-size:15px; }
+.pan-correction summary { color:#2356bd; font-size:14px; padding:6px 0; }
+.pan-correction .fee-line { display:flex; justify-content:space-between; gap:10px; padding:8px 0; font-size:13px; border-top:1px solid #dce4ee; }
+.pan-correction .fee-line b { white-space:nowrap; }
+@media (max-width:767px) {
+    .pan-correction > div:first-child, .pan-correction #panCardForm { padding:12px !important; }
+    .pan-correction > div:first-child h5 { font-size:16px; margin:0 !important; }
+    .pan-correction > div:first-child p { display:none; }
+    .pan-correction > div:first-child a { padding:7px 10px !important; }
+    .pan-correction #panCardForm > .bg-light { padding:10px !important; margin-bottom:16px !important; }
+    .pan-correction :is(.pan-input,.pan-select,#old_pan) { min-width:0; max-width:100%; font-size:16px; min-height:44px; }
+    .pan-correction #old_pan { font-size:14px; padding-block:10px; }
+    .pan-correction #old_pan::file-selector-button { margin-block:-10px; padding-block:10px; }
+    .pan-correction .pan-form-group { margin-bottom:12px; }
+    .pan-correction .change-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .pan-correction .change-options label { padding:8px; gap:6px; font-size:13px; overflow-wrap:anywhere; }
+    .pan-correction .pan-upload-zone { min-width:0; padding:12px 6px; }
+    .pan-correction .pan-file-preview { max-width:100%; flex-wrap:wrap; }
+    .pan-correction .pan-snap-btn { min-height:42px; white-space:normal; max-width:100%; }
+    .pan-correction .pan-submit-btn { white-space:normal; overflow-wrap:anywhere; }
+}
+@media (max-width: 360px) {
+    .pan-correction > div:first-child h5 { font-size: 15px; }
+    .pan-correction > div:first-child i { display: none; }
+}
 </style>
 
 <div class="container-fluid px-2 px-md-4 py-3">
@@ -606,7 +642,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
     <div class="alert alert-info">PAN Correction की फीस अभी सेट नहीं है। कृपया एडमिन से संपर्क करें।</div>
     <?php elseif (!$isStaffOrAdmin): ?>
     <!-- Main Pan Card Application Form -->
-    <div class="pan-form-card mb-5">
+    <div class="pan-form-card mb-5 <?= $correction ? 'pan-correction' : '' ?>">
         <div class="p-3 p-md-4 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
                 <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i> <?= $correction ? 'PAN Card Correction' : 'New PAN Card Application' ?></h5>
@@ -619,7 +655,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                     </a>
                 <?php endif; ?>
                 <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-semibold shadow-2xs">
-                    <i class="bi bi-card-checklist me-1"></i> <?= $correction ? 'PAN Correction List' : 'New PAN Card List' ?>
+                    <i class="bi bi-card-checklist me-1"></i> <?php if ($correction): ?><span class="d-none d-md-inline">PAN Correction </span>List<?php else: ?>New PAN Card List<?php endif ?>
                 </a>
             </div>
         </div>
@@ -631,26 +667,26 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             <input type="hidden" name="quoted_fee" id="correctionFee" value="">
             <div class="border rounded-3 p-3 mb-4 bg-light">
                 <label for="existing_pan" class="pan-label">Existing PAN number *</label>
-                <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" required>
+                <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" autocapitalize="characters" spellcheck="false" placeholder="ABCDE1234F" required>
                 <div class="mb-3">
-                    <label class="pan-label" for="old_pan">Old PAN Card · पुराना पैन कार्ड (अनिवार्य) <span class="req-star">*</span></label>
+                    <label class="pan-label" for="old_pan">पुराना PAN कार्ड <span class="req-star">*</span></label>
                     <input class="form-control" id="old_pan" name="old_pan" type="file" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
                         onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
-                    <small id="old_pan_help" class="text-muted">PDF, JPG, JPEG या PNG · अधिकतम 2 MB</small>
+                    <small id="old_pan_help" class="text-muted">PDF, JPG या PNG · अधिकतम 2 MB</small>
                 </div>
                 <fieldset><legend class="fs-6 fw-bold">अतिरिक्त बदलाव (वैकल्पिक)</legend>
-                <p class="small">पहले से शामिल हैं <strong><?= e(\App\Services\PanCorrection::commonLabel()) ?></strong>। सिर्फ इन्हीं के लिए कोई विकल्प चुनने की ज़रूरत नहीं है।</p>
-                <div class="d-flex flex-wrap gap-3">
+                <p class="small">शामिल हैं <strong><?= e(\App\Services\PanCorrection::commonLabel()) ?></strong>।</p>
+                <div class="change-options">
                 <?php foreach (\App\Services\PanCorrection::extras() as $key=>$title): ?>
                     <label><input type="checkbox" name="changes[]" value="<?= e($key) ?>"> <?= e($title) ?></label>
                 <?php endforeach ?>
                 </div></fieldset>
                 <div id="correctionSummary" class="alert alert-info my-2" role="status"></div>
-                <details><summary>Available combinations &amp; fees</summary>
+                <details><summary>सभी पैकेज और फीस</summary>
                 <?php foreach ($pricing as $combo=>$price): ?>
-                <div class="py-1"><?= e(implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],explode('+',$combo)))) ?> · ₹<?= e($price['fee']) ?></div>
+                <?php $extraNames = array_intersect_key(\App\Services\PanCorrection::extras(),array_flip(explode('+',$combo))); ?>
+                <div class="fee-line"><span><?= e($extraNames ? implode(' + ', $extraNames) : 'Base package') ?></span><b>₹<?= e($price['fee']) ?></b></div>
                 <?php endforeach ?></details>
-                <p class="small mt-3 mb-0">नीचे सही जानकारी भरें और अपडेट की हुई फोटो व साइन लगाएँ। यह अनुरोध ऑपरेटर द्वारा प्रोसेस किया जाएगा।</p>
             </div>
             <?php endif ?>
             <!-- Hidden inputs for base64 captured uploads (if camera or drag-drop converted) -->
@@ -681,8 +717,8 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 3. DATE OF BIRTH -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="dob">DATE OF BIRTH <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="dob" name="dob" placeholder="E.g. 01-01-2003" pattern="\d{2}-\d{2}-\d{4}" maxlength="10" autocomplete="off" required>
-                    <div class="pan-helper">Format: DD-MM-YYYY (Auto-hyphen applied, e.g. 01-01-2003)</div>
+                    <input type="text" class="pan-input" id="dob" inputmode="numeric" name="dob" placeholder="E.g. 01-01-2003" pattern="\d{2}-\d{2}-\d{4}" maxlength="10" autocomplete="off" required>
+                    <div class="pan-helper">DD-MM-YYYY</div>
                     <div id="dobMinorBadge" class="d-none mt-1">
                         <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.72rem;">
                             <i class="bi bi-exclamation-circle-fill me-1"></i> Minor Case (Age &lt; 18) — Guardian Aadhaar No required
@@ -737,7 +773,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 5. AADHAAR NO -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="aadhaar_no">AADHAAR NO <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="aadhaar_no" name="aadhaar_no" placeholder="E.g. 369852147895" maxlength="12" pattern="\d{12}" required>
+                    <input type="text" class="pan-input" id="aadhaar_no" inputmode="numeric" name="aadhaar_no" placeholder="E.g. 369852147895" maxlength="12" pattern="\d{12}" required>
                 </div>
 
                 <!-- 6. MOBILE NO -->
@@ -797,7 +833,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 15. PINCODE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="pincode">PINCODE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="pincode" name="pincode" placeholder="E.g. 852369" maxlength="6" pattern="\d{6}" required>
+                    <input type="text" class="pan-input" id="pincode" inputmode="numeric" name="pincode" placeholder="E.g. 852369" maxlength="6" pattern="\d{6}" required>
                 </div>
 
                 <!-- MINOR CASE SECTION (Auto-shown only when applicant age < 18 at apply date) -->
@@ -831,7 +867,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 
             <!-- Upload Section (4 Cards) -->
             <div class="mt-4 pt-3 border-top">
-                <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex flex-wrap gap-1 align-items-center justify-content-between mb-3">
                     <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-cloud-arrow-up-fill text-primary me-2"></i> Documents Upload</h6>
                     <span class="text-muted small">Max file size: 2MB each (JPG, PNG, PDF)</span>
                 </div>
