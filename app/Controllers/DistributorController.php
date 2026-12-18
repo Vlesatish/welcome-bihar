@@ -65,23 +65,54 @@ class DistributorController
         $permStmt->execute([$distId]);
         $permittedLocations = $permStmt->fetchAll();
 
-        // Recent applications from team
+        // Recent applications from team (LEFT JOIN districts/blocks so PAN applications also appear)
         $recentStmt = $db->prepare("
-            SELECT a.id, a.app_ref, a.applicant_name, a.applicant_mobile, a.status, a.commission_credited, a.is_commission_paid, a.is_refunded, a.created_at,
+            SELECT a.id, a.app_ref, a.application_code, a.applicant_name, a.applicant_mobile, a.status,
+                   a.commission_credited, a.is_commission_paid, a.is_refunded, a.created_at,
                    u.name as operator_name, u.center_name,
                    dt.name_en as dt_name_en, dt.name_hi as dt_name_hi,
                    d.name as district_name, b.name as block_name
             FROM applications a
             JOIN users u ON a.user_id = u.id
-            JOIN data_types dt ON a.data_type_id = dt.id
-            JOIN districts d ON a.district_id = d.id
-            JOIN blocks b ON a.block_id = b.id
+            LEFT JOIN data_types dt ON a.data_type_id = dt.id
+            LEFT JOIN districts d ON a.district_id = d.id
+            LEFT JOIN blocks b ON a.block_id = b.id
             WHERE a.user_id <> a.distributor_id AND a.distributor_id = ?
             ORDER BY a.id DESC
             LIMIT 8
         ");
         $recentStmt->execute([$distId]);
         $recentApplications = $recentStmt->fetchAll();
+
+        // Distributor's own recent applications
+        $myRecentStmt = $db->prepare("
+            SELECT a.id, a.app_ref, a.application_code, a.applicant_name, a.applicant_mobile, a.status,
+                   a.fee_debited, a.created_at,
+                   dt.name_en as dt_name_en,
+                   d.name as district_name, b.name as block_name
+            FROM applications a
+            LEFT JOIN data_types dt ON a.data_type_id = dt.id
+            LEFT JOIN districts d ON a.district_id = d.id
+            LEFT JOIN blocks b ON a.block_id = b.id
+            WHERE a.user_id = ?
+            ORDER BY a.id DESC
+            LIMIT 8
+        ");
+        $myRecentStmt->execute([$distId]);
+        $myRecentApplications = $myRecentStmt->fetchAll();
+
+        // Own application counts
+        $myStatsStmt = $db->prepare("
+            SELECT
+                COUNT(*) as total,
+                SUM(CASE WHEN status IN ('PENDING','IN_PROCESS','UNDER_REVIEW') THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN status IN ('APPROVED','COMPLETED') THEN 1 ELSE 0 END) as approved,
+                SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) as rejected
+            FROM applications
+            WHERE user_id = ?
+        ");
+        $myStatsStmt->execute([$distId]);
+        $myStats = $myStatsStmt->fetch() ?: ['total' => 0, 'active' => 0, 'approved' => 0, 'rejected' => 0];
 
         require dirname(__DIR__) . '/Views/distributor/dashboard.php';
     }
