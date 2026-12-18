@@ -11,8 +11,8 @@ use PDO;
 
 /**
  * Controller: Aadhaar to PAN Finder
- * - Admin: lookup + recent lookup logs + API settings link
- * - Retailer & Distributor: ultra-simple Aadhaar input -> PAN number display only
+ * - Admin: lookup + all recent lookups + API settings link
+ * - Retailer & Distributor: lookup + their own recent lookups
  */
 class AadhaarPanController
 {
@@ -69,39 +69,10 @@ class AadhaarPanController
         exit;
     }
 
-    /**
-     * GET /services/aadhaar-to-pan
-     */
-    public function index(): void
+    private function fetchRecentLogs(int $userId, bool $isAdmin): array
     {
-        $user = $this->requireAllowedUser(false);
-        $isAdmin = (($user['role'] ?? '') === 'ADMIN');
-
-        $cfg = AadhaarPanService::getSettings();
-        $serviceEnabled = (bool)$cfg['enabled'];
-        $serviceFee = (float)$cfg['fee'];
-
-        $adminLogs = [];
-        $adminStats = ['total' => 0, 'success' => 0, 'failed' => 0];
-
-        if ($isAdmin) {
-            try {
-                $statRow = $this->db->query("
-                    SELECT
-                        COUNT(*) AS total,
-                        SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END) AS success_cnt,
-                        SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed_cnt
-                    FROM aadhaar_pan_logs
-                ")->fetch(PDO::FETCH_ASSOC);
-
-                if ($statRow) {
-                    $adminStats = [
-                        'total'   => (int)($statRow['total'] ?? 0),
-                        'success' => (int)($statRow['success_cnt'] ?? 0),
-                        'failed'  => (int)($statRow['failed_cnt'] ?? 0),
-                    ];
-                }
-
+        try {
+            if ($isAdmin) {
                 $stmt = $this->db->query("
                     SELECT l.*, u.name AS user_name, u.mobile AS user_mobile
                     FROM aadhaar_pan_logs l
@@ -109,13 +80,40 @@ class AadhaarPanController
                     ORDER BY l.id DESC
                     LIMIT 50
                 ");
-                $adminLogs = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
-            } catch (\Throwable $e) {
-                error_log('AadhaarPanController::index log fetch warning: ' . $e->getMessage());
+                return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
             }
-        }
 
+            $stmt = $this->db->prepare("
+                SELECT l.*
+                FROM aadhaar_pan_logs l
+                WHERE l.user_id = ?
+                ORDER BY l.id DESC
+                LIMIT 20
+            ");
+            $stmt->execute([$userId]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            error_log('AadhaarPanController::fetchRecentLogs warning: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * GET /services/aadhaar-to-pan
+     */
+    public function index(): void
+    {
+        $user = $this->requireAllowedUser(false);
+        $userId = (int)$user['id'];
+        $isAdmin = (($user['role'] ?? '') === 'ADMIN');
+
+        $cfg = AadhaarPanService::getSettings();
+        $serviceEnabled = (bool)$cfg['enabled'];
+        $serviceFee = (float)$cfg['fee'];
+
+        $recentLogs = $this->fetchRecentLogs($userId, $isAdmin);
         $result = null;
+
         require dirname(__DIR__) . '/Views/user/aadhaar_to_pan.php';
     }
 
@@ -210,7 +208,7 @@ class AadhaarPanController
             }
         }
 
-        // Record lookup for Admin history
+        // Record lookup history
         try {
             $ins = $this->db->prepare("
                 INSERT INTO aadhaar_pan_logs (user_id, user_role, aadhaar_no, pan_no, status, message, fee_charged, created_at)
@@ -231,10 +229,13 @@ class AadhaarPanController
 
         if ($isJson) {
             $payload = [
-                'success'    => !empty($apiResult['success']),
-                'aadhaar_no' => $apiResult['aadhaar_no'] ?? $aadhaarNo,
-                'pan_no'     => $apiResult['pan_no'] ?? '',
-                'message'    => $apiResult['message'] ?? '',
+                'success'     => !empty($apiResult['success']),
+                'aadhaar_no'  => $apiResult['aadhaar_no'] ?? $aadhaarNo,
+                'pan_no'      => $apiResult['pan_no'] ?? '',
+                'message'     => $apiResult['message'] ?? '',
+                'date_label'  => date('d M, h:i A'),
+                'user_name'   => (string)($user['name'] ?? ''),
+                'user_role'   => $userRole,
             ];
             if ($newBalance !== null) {
                 $payload['new_balance'] = (float)$newBalance;
@@ -242,11 +243,10 @@ class AadhaarPanController
             $this->json($payload);
         }
 
-        // Non-AJAX fallback: render view directly with result
+        // Non-AJAX fallback
         $serviceEnabled = (bool)$cfg['enabled'];
         $serviceFee = (float)$cfg['fee'];
-        $adminLogs = [];
-        $adminStats = ['total' => 0, 'success' => 0, 'failed' => 0];
+        $recentLogs = $this->fetchRecentLogs($userId, $isAdmin);
         $result = $apiResult;
         require dirname(__DIR__) . '/Views/user/aadhaar_to_pan.php';
     }

@@ -7,215 +7,241 @@ $isAdmin = !empty($isAdmin);
 $serviceEnabled = isset($serviceEnabled) ? (bool)$serviceEnabled : true;
 $serviceFee = isset($serviceFee) ? (float)$serviceFee : 0.00;
 $result = $result ?? null;
-$adminLogs = isset($adminLogs) && is_array($adminLogs) ? $adminLogs : [];
-$adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : ['total' => 0, 'success' => 0, 'failed' => 0];
+$recentLogs = isset($recentLogs) && is_array($recentLogs) ? $recentLogs : [];
+$totalLogs = count($recentLogs);
 ?>
 
-<style>
-.a2p-card {
-    max-width: 440px;
-    margin: 1.25rem auto 1.5rem;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
-    overflow: hidden;
-}
-.a2p-header {
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid #f1f5f9;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-.a2p-input {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 1.15rem;
-    letter-spacing: 0.1em;
-    font-weight: 600;
-    padding: 0.65rem 0.9rem;
-    border-radius: 10px;
-}
-.a2p-result {
-    border-radius: 12px;
-    padding: 1rem 1.1rem;
-    margin-top: 1rem;
-}
-.a2p-result-ok {
-    background: #f0fdf4;
-    border: 1px solid #86efac;
-}
-.a2p-result-err {
-    background: #fef2f2;
-    border: 1px solid #fca5a5;
-    color: #991b1b;
-}
-.a2p-pan-value {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 1.45rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    color: #065f46;
-}
-.a2p-aadhaar-value {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.9rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    color: #334155;
-}
-</style>
-
-<div class="a2p-card">
-    <div class="a2p-header">
-        <h1 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-credit-card-2-front text-primary"></i>
-            <span>Aadhaar to PAN</span>
-        </h1>
-        <div class="d-flex align-items-center gap-2">
-            <?php if (!$isAdmin && $serviceFee > 0): ?>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">₹<?= number_format($serviceFee, 2) ?></span>
-            <?php endif; ?>
-            <?php if ($isAdmin): ?>
-                <span class="badge <?= $serviceEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary' ?>">
-                    <?= $serviceEnabled ? 'ON' : 'OFF' ?>
-                </span>
-                <a href="/admin/settings#aadhaar-pan-settings" class="btn btn-sm btn-outline-secondary py-0 px-2" title="API Settings">
-                    <i class="bi bi-gear"></i>
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <div class="p-3 p-sm-4">
-        <?php if (!$serviceEnabled && !$isAdmin): ?>
-            <div class="alert alert-warning mb-0 py-2 small text-center">
-                Service currently unavailable.
-            </div>
-        <?php else: ?>
-            <form id="a2pForm" method="POST" action="/services/aadhaar-to-pan" autocomplete="off">
-                <?= csrf_field() ?>
-                <div class="mb-3">
-                    <label for="aadhaar_no" class="form-label small fw-semibold text-secondary mb-1">Aadhaar Number</label>
-                    <input
-                        type="text"
-                        id="aadhaar_no"
-                        name="aadhaar_no"
-                        class="form-control a2p-input"
-                        inputmode="numeric"
-                        maxlength="12"
-                        pattern="[0-9]{12}"
-                        placeholder="000000000000"
-                        value="<?= e((string)($result['aadhaar_no'] ?? '')) ?>"
-                        required
-                        autofocus
-                    >
+<div class="row g-3 g-lg-4 py-3">
+    <!-- LEFT: Compact Aadhaar to PAN Card (Matches Wallet Recharge style) -->
+    <div class="col-12 col-lg-5 col-xl-4">
+        <div class="card shadow-sm border rounded-3 bg-white" style="border: 1px solid #e2e8f0;">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-credit-card-2-front text-primary fs-5"></i>
+                        <h1 class="h6 fw-bold mb-0 text-dark">Aadhaar to PAN</h1>
+                    </div>
+                    <div class="d-flex align-items-center gap-1.5">
+                        <?php if (!$isAdmin && $serviceFee > 0): ?>
+                            <span class="badge bg-light text-dark border font-monospace">₹<?= number_format($serviceFee, 2) ?></span>
+                        <?php endif; ?>
+                        <?php if ($isAdmin): ?>
+                            <span class="badge <?= $serviceEnabled ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border' ?>">
+                                <?= $serviceEnabled ? 'ON' : 'OFF' ?>
+                            </span>
+                            <a href="/admin/settings#aadhaar-pan-settings" class="btn btn-sm btn-outline-secondary py-0 px-2" title="API Settings">
+                                <i class="bi bi-gear"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
-                <button type="submit" id="a2pSubmitBtn" class="btn btn-primary w-100 fw-semibold py-2">
-                    <span class="btn-label">Submit</span>
-                    <span class="btn-spin d-none">
-                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-                        Checking...
-                    </span>
-                </button>
-            </form>
-
-            <div id="a2pResultBox" class="<?= $result ? '' : 'd-none' ?>">
-                <?php if ($result && !empty($result['success'])): ?>
-                    <div class="a2p-result a2p-result-ok">
-                        <div class="d-flex align-items-center justify-content-between gap-2">
-                            <div>
-                                <div class="small text-success fw-semibold">PAN Number</div>
-                                <div class="a2p-pan-value" id="a2pPanText"><?= e((string)$result['pan_no']) ?></div>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-outline-success" id="a2pCopyBtn" title="Copy PAN">
-                                <i class="bi bi-clipboard"></i>
-                            </button>
-                        </div>
-                        <div class="mt-2 pt-2 border-top border-success-subtle d-flex justify-content-between align-items-center">
-                            <span class="small text-muted">Aadhaar</span>
-                            <span class="a2p-aadhaar-value" id="a2pAadhaarText"><?= e((string)$result['aadhaar_no']) ?></span>
-                        </div>
+                <?php if (!$serviceEnabled && !$isAdmin): ?>
+                    <div class="alert alert-warning mb-0 py-2 small text-center">
+                        Service currently unavailable.
                     </div>
-                <?php elseif ($result && empty($result['success'])): ?>
-                    <div class="a2p-result a2p-result-err small fw-semibold text-center">
-                        <?= e((string)($result['message'] ?? 'PAN not found')) ?>
+                <?php else: ?>
+                    <form id="a2pForm" method="POST" action="/services/aadhaar-to-pan" autocomplete="off">
+                        <?= csrf_field() ?>
+
+                        <div class="mb-3">
+                            <label for="aadhaar_no" class="form-label small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                                Aadhaar Number
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <span class="input-group-text bg-light fw-bold text-dark border-end-0">
+                                    <i class="bi bi-person-vcard"></i>
+                                </span>
+                                <input
+                                    type="text"
+                                    id="aadhaar_no"
+                                    name="aadhaar_no"
+                                    class="form-control form-control-lg fw-bold text-dark border-start-0 font-monospace"
+                                    inputmode="numeric"
+                                    maxlength="12"
+                                    pattern="[0-9]{12}"
+                                    placeholder="Enter Aadhaar number"
+                                    value="<?= e((string)($result['aadhaar_no'] ?? '')) ?>"
+                                    required
+                                    autofocus
+                                >
+                            </div>
+                        </div>
+
+                        <button type="submit" id="a2pSubmitBtn" class="btn btn-warning btn-lg w-100 fw-bold shadow-sm py-2.5 d-flex align-items-center justify-content-center gap-2">
+                            <span class="btn-label d-inline-flex align-items-center gap-2">
+                                <i class="bi bi-search"></i>
+                                <span>Find PAN Number</span>
+                            </span>
+                            <span class="btn-spin d-none">
+                                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                Checking...
+                            </span>
+                        </button>
+                    </form>
+
+                    <!-- Inline Instant Result -->
+                    <div id="a2pResultBox" class="<?= $result ? 'mt-3' : 'd-none mt-3' ?>">
+                        <?php if ($result && !empty($result['success'])): ?>
+                            <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle">
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div>
+                                        <div class="text-success text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">PAN Number</div>
+                                        <div class="font-monospace fw-bold text-success fs-4" style="letter-spacing: 0.08em;"><?= e((string)$result['pan_no']) ?></div>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-success fw-bold js-copy-pan" data-pan="<?= e((string)$result['pan_no']) ?>">
+                                        <i class="bi bi-clipboard me-1"></i>Copy
+                                    </button>
+                                </div>
+                            </div>
+                        <?php elseif ($result && empty($result['success'])): ?>
+                            <div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">
+                                <?= e((string)($result['message'] ?? 'PAN not found')) ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
-        <?php endif; ?>
+        </div>
     </div>
-</div>
 
-<?php if ($isAdmin): ?>
-<div class="card border shadow-sm rounded-3 bg-white mt-3">
-    <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <div class="fw-bold small text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-clock-history text-primary"></i>
-            <span>Recent Lookups</span>
-        </div>
-        <div class="d-flex align-items-center gap-2 small">
-            <span class="badge bg-light text-dark border">Total: <?= (int)$adminStats['total'] ?></span>
-            <span class="badge bg-success-subtle text-success border border-success-subtle">Found: <?= (int)$adminStats['success'] ?></span>
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Failed: <?= (int)$adminStats['failed'] ?></span>
-        </div>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0 small">
-            <thead class="table-light">
-                <tr>
-                    <th class="ps-3">Time</th>
-                    <th>User</th>
-                    <th>Role</th>
-                    <th>Aadhaar</th>
-                    <th>PAN</th>
-                    <th>Status</th>
-                    <th class="pe-3 text-end">Fee</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($adminLogs)): ?>
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">No lookups yet.</td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($adminLogs as $log): ?>
-                        <tr>
-                            <td class="ps-3 text-muted text-nowrap"><?= date('d M, H:i', strtotime((string)$log['created_at'])) ?></td>
-                            <td>
-                                <div class="fw-semibold text-dark"><?= e((string)($log['user_name'] ?: ('User #' . $log['user_id']))) ?></div>
-                                <?php if (!empty($log['user_mobile'])): ?>
-                                    <div class="text-muted" style="font-size: 0.72rem;"><?= e((string)$log['user_mobile']) ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td><span class="badge bg-light text-secondary border"><?= e((string)$log['user_role']) ?></span></td>
-                            <td class="font-monospace"><?= e((string)$log['aadhaar_no']) ?></td>
-                            <td class="font-monospace fw-bold text-success"><?= !empty($log['pan_no']) ? e((string)$log['pan_no']) : '-' ?></td>
-                            <td>
-                                <?php if (($log['status'] ?? '') === 'SUCCESS'): ?>
-                                    <span class="badge bg-success-subtle text-success">Found</span>
+    <!-- RIGHT: Recent Aadhaar to PAN History (Matches Recent Top-Up Orders style) -->
+    <div class="col-12 col-lg-7 col-xl-8">
+        <div class="card shadow-sm border rounded-3 bg-white" style="border: 1px solid #e2e8f0;">
+            <div class="card-header bg-white py-3 px-3.5 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    <h2 class="h6 fw-bold mb-0 text-dark">Recent Aadhaar to PAN</h2>
+                </div>
+                <span class="badge bg-light text-secondary border font-monospace" id="a2pCountBadge"><?= $totalLogs ?> Records</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light text-muted small text-uppercase fw-bold" style="font-size: 0.72rem;">
+                            <tr>
+                                <?php if ($isAdmin): ?>
+                                    <th class="ps-3 py-2.5">User</th>
+                                    <th class="py-2.5">Aadhaar Number</th>
                                 <?php else: ?>
-                                    <span class="badge bg-danger-subtle text-danger" title="<?= e((string)($log['message'] ?? '')) ?>">Failed</span>
+                                    <th class="ps-3 py-2.5">Aadhaar Number</th>
                                 <?php endif; ?>
-                            </td>
-                            <td class="pe-3 text-end">₹<?= number_format((float)($log['fee_charged'] ?? 0), 2) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                                <th class="py-2.5">PAN Number</th>
+                                <th class="py-2.5">Status</th>
+                                <th class="py-2.5">Date</th>
+                                <th class="text-end pe-3 py-2.5">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="a2pLogsTbody">
+                            <?php if (empty($recentLogs)): ?>
+                                <tr id="a2pEmptyRow">
+                                    <td colspan="<?= $isAdmin ? 6 : 5 ?>" class="text-center py-4 text-muted small">
+                                        <i class="bi bi-inbox fs-3 d-block mb-1 opacity-50"></i>
+                                        No records found
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($recentLogs as $log): ?>
+                                    <?php $isOk = strtoupper((string)($log['status'] ?? '')) === 'SUCCESS' && !empty($log['pan_no']); ?>
+                                    <tr>
+                                        <?php if ($isAdmin): ?>
+                                            <td class="ps-3 small">
+                                                <div class="fw-bold text-dark"><?= e((string)($log['user_name'] ?: ('User #' . $log['user_id']))) ?></div>
+                                                <div class="text-muted" style="font-size: 0.7rem;"><?= e((string)($log['user_role'] ?? '')) ?></div>
+                                            </td>
+                                            <td class="font-monospace small fw-bold text-dark">
+                                                <?= e((string)$log['aadhaar_no']) ?>
+                                            </td>
+                                        <?php else: ?>
+                                            <td class="ps-3 font-monospace small fw-bold text-dark">
+                                                <?= e((string)$log['aadhaar_no']) ?>
+                                            </td>
+                                        <?php endif; ?>
+                                        <td class="font-monospace fw-bold text-dark">
+                                            <?= $isOk ? e((string)$log['pan_no']) : '<span class="text-muted fw-normal">—</span>' ?>
+                                        </td>
+                                        <td>
+                                            <?php if ($isOk): ?>
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small fw-bold">
+                                                    <i class="bi bi-check-circle-fill me-1"></i>FOUND
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 small fw-bold" title="<?= e((string)($log['message'] ?? '')) ?>">
+                                                    FAILED
+                                                </span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="small text-muted text-nowrap">
+                                            <?= date('d M, h:i A', strtotime((string)$log['created_at'])) ?>
+                                        </td>
+                                        <td class="text-end pe-3">
+                                            <?php if ($isOk): ?>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-warning fw-bold py-0.5 px-2.5 rounded-2 shadow-2xs js-copy-pan"
+                                                        data-pan="<?= e((string)$log['pan_no']) ?>"
+                                                        style="font-size: 0.75rem;">
+                                                    Copy PAN
+                                                </button>
+                                            <?php else: ?>
+                                                <span class="text-muted small">—</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
-<?php endif; ?>
 
 <script>
 (function () {
+    const isAdmin = <?= $isAdmin ? 'true' : 'false' ?>;
     const form = document.getElementById('a2pForm');
     const input = document.getElementById('aadhaar_no');
     const btn = document.getElementById('a2pSubmitBtn');
     const resultBox = document.getElementById('a2pResultBox');
+    const tbody = document.getElementById('a2pLogsTbody');
+    const countBadge = document.getElementById('a2pCountBadge');
+    let recordCount = <?= (int)$totalLogs ?>;
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    function copyText(text, triggerBtn) {
+        if (!text) return;
+        const done = () => {
+            if (!triggerBtn) return;
+            const orig = triggerBtn.innerHTML;
+            triggerBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Copied';
+            setTimeout(() => { triggerBtn.innerHTML = orig; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            done();
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        const copyBtn = e.target.closest('.js-copy-pan');
+        if (copyBtn) {
+            copyText(copyBtn.getAttribute('data-pan') || '', copyBtn);
+        }
+    });
+
     if (!form || !input || !btn || !resultBox) return;
 
     const btnLabel = btn.querySelector('.btn-label');
@@ -225,37 +251,46 @@ $adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : ['tota
         this.value = this.value.replace(/\D/g, '').slice(0, 12);
     });
 
-    function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, function (c) {
-            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-        });
-    }
+    function prependRow(data, aadhaar) {
+        if (!tbody) return;
+        const emptyRow = document.getElementById('a2pEmptyRow');
+        if (emptyRow) emptyRow.remove();
 
-    function bindCopy(panValue) {
-        const copyBtn = document.getElementById('a2pCopyBtn');
-        if (!copyBtn) return;
-        copyBtn.addEventListener('click', function () {
-            const done = () => {
-                copyBtn.innerHTML = '<i class="bi bi-check-lg"></i>';
-                setTimeout(() => { copyBtn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1500);
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(panValue).then(done).catch(done);
-            } else {
-                const ta = document.createElement('textarea');
-                ta.value = panValue;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                done();
-            }
-        });
-    }
+        const ok = !!(data && data.success && data.pan_no);
+        const uid = escapeHtml((data && data.aadhaar_no) ? data.aadhaar_no : aadhaar);
+        const pan = ok ? escapeHtml(data.pan_no) : '';
+        const dateLabel = escapeHtml((data && data.date_label) ? data.date_label : 'Just now');
+        const msg = escapeHtml((data && data.message) ? data.message : '');
 
-    const existingPan = document.getElementById('a2pPanText');
-    if (existingPan) {
-        bindCopy(existingPan.textContent.trim());
+        let userCell = '';
+        if (isAdmin) {
+            userCell =
+                '<td class="ps-3 small">' +
+                    '<div class="fw-bold text-dark">' + escapeHtml((data && data.user_name) ? data.user_name : 'Admin') + '</div>' +
+                    '<div class="text-muted" style="font-size: 0.7rem;">' + escapeHtml((data && data.user_role) ? data.user_role : 'ADMIN') + '</div>' +
+                '</td>' +
+                '<td class="font-monospace small fw-bold text-dark">' + uid + '</td>';
+        } else {
+            userCell = '<td class="ps-3 font-monospace small fw-bold text-dark">' + uid + '</td>';
+        }
+
+        const panCell = '<td class="font-monospace fw-bold text-dark">' + (ok ? pan : '<span class="text-muted fw-normal">—</span>') + '</td>';
+        const statusCell = ok
+            ? '<td><span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small fw-bold"><i class="bi bi-check-circle-fill me-1"></i>FOUND</span></td>'
+            : '<td><span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 small fw-bold" title="' + msg + '">FAILED</span></td>';
+        const dateCell = '<td class="small text-muted text-nowrap">' + dateLabel + '</td>';
+        const actionCell = ok
+            ? '<td class="text-end pe-3"><button type="button" class="btn btn-sm btn-outline-warning fw-bold py-0.5 px-2.5 rounded-2 shadow-2xs js-copy-pan" data-pan="' + pan + '" style="font-size: 0.75rem;">Copy PAN</button></td>'
+            : '<td class="text-end pe-3"><span class="text-muted small">—</span></td>';
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = userCell + panCell + statusCell + dateCell + actionCell;
+        tbody.insertBefore(tr, tbody.firstChild);
+
+        recordCount += 1;
+        if (countBadge) {
+            countBadge.textContent = recordCount + ' Records';
+        }
     }
 
     form.addEventListener('submit', async function (e) {
@@ -263,7 +298,7 @@ $adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : ['tota
         const aadhaar = input.value.replace(/\D/g, '');
         if (aadhaar.length !== 12) {
             resultBox.classList.remove('d-none');
-            resultBox.innerHTML = '<div class="a2p-result a2p-result-err small fw-semibold text-center">Enter 12-digit Aadhaar number.</div>';
+            resultBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">Enter 12-digit Aadhaar number.</div>';
             input.focus();
             return;
         }
@@ -289,24 +324,18 @@ $adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : ['tota
             resultBox.classList.remove('d-none');
             if (data && data.success && data.pan_no) {
                 const pan = escapeHtml(data.pan_no);
-                const uid = escapeHtml(data.aadhaar_no || aadhaar);
                 resultBox.innerHTML =
-                    '<div class="a2p-result a2p-result-ok">' +
+                    '<div class="p-3 rounded-3 bg-success-subtle border border-success-subtle">' +
                         '<div class="d-flex align-items-center justify-content-between gap-2">' +
                             '<div>' +
-                                '<div class="small text-success fw-semibold">PAN Number</div>' +
-                                '<div class="a2p-pan-value" id="a2pPanText">' + pan + '</div>' +
+                                '<div class="text-success text-uppercase fw-bold" style="font-size: 0.68rem; letter-spacing: 0.5px;">PAN Number</div>' +
+                                '<div class="font-monospace fw-bold text-success fs-4" style="letter-spacing: 0.08em;">' + pan + '</div>' +
                             '</div>' +
-                            '<button type="button" class="btn btn-sm btn-outline-success" id="a2pCopyBtn" title="Copy PAN">' +
-                                '<i class="bi bi-clipboard"></i>' +
+                            '<button type="button" class="btn btn-sm btn-outline-success fw-bold js-copy-pan" data-pan="' + pan + '">' +
+                                '<i class="bi bi-clipboard me-1"></i>Copy' +
                             '</button>' +
                         '</div>' +
-                        '<div class="mt-2 pt-2 border-top border-success-subtle d-flex justify-content-between align-items-center">' +
-                            '<span class="small text-muted">Aadhaar</span>' +
-                            '<span class="a2p-aadhaar-value">' + uid + '</span>' +
-                        '</div>' +
                     '</div>';
-                bindCopy(data.pan_no);
 
                 if (typeof data.new_balance === 'number') {
                     document.querySelectorAll('[data-wallet-balance]').forEach(function (el) {
@@ -315,11 +344,15 @@ $adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : ['tota
                 }
             } else {
                 const msg = escapeHtml((data && data.message) ? data.message : 'PAN not found.');
-                resultBox.innerHTML = '<div class="a2p-result a2p-result-err small fw-semibold text-center">' + msg + '</div>';
+                resultBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">' + msg + '</div>';
+            }
+
+            if (res.ok) {
+                prependRow(data, aadhaar);
             }
         } catch (err) {
             resultBox.classList.remove('d-none');
-            resultBox.innerHTML = '<div class="a2p-result a2p-result-err small fw-semibold text-center">Network error. Please try again.</div>';
+            resultBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">Network error. Please try again.</div>';
         } finally {
             btn.disabled = false;
             btnLabel.classList.remove('d-none');
