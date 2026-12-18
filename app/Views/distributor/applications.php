@@ -93,7 +93,7 @@
                                     <span class="badge bg-light text-dark border"><?= e($app['district_name']) ?></span>
                                     <div class="small text-muted"><?= e($app['block_name']) ?></div>
                                 </td>
-                                <td class="fw-bold text-success">+₹<?= number_format($app['commission_credited'], 2) ?></td>
+                                <td class="fw-bold text-success"><?= $app['is_commission_paid'] ? '+₹'.number_format($app['commission_credited'], 2) : ($app['is_refunded'] || in_array($app['status'],['REJECTED','COMPLETED']) ? '₹0' : 'Pending') ?></td>
                                 <td>
                                     <span class="badge-status badge-<?= strtolower($app['status']) ?>">
                                         <?= e(__('status_' . strtolower($app['status']))) ?>

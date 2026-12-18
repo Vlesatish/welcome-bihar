@@ -283,6 +283,10 @@ try {
             break;
 
         // Distributor
+        case '/partners':
+            (new \App\Controllers\PartnerController())->index();
+            break;
+
         case '/distributor/dashboard':
             $ctrl = new \App\Controllers\DistributorController();
             $ctrl->dashboard();

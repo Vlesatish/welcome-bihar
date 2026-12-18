@@ -47,7 +47,7 @@ class DistributorController
                 SUM(CASE WHEN status = 'UNDER_REVIEW' THEN 1 ELSE 0 END) as under_review,
                 SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END) as approved,
                 SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) as rejected,
-                COALESCE(SUM(commission_credited), 0) as total_commission_earned
+                COALESCE(SUM(IF(is_commission_paid=1,commission_credited,0)), 0) as total_commission_earned
             FROM applications
             WHERE distributor_id = ?
         ");
@@ -67,7 +67,7 @@ class DistributorController
 
         // Recent applications from team
         $recentStmt = $db->prepare("
-            SELECT a.id, a.app_ref, a.applicant_name, a.applicant_mobile, a.status, a.commission_credited, a.created_at,
+            SELECT a.id, a.app_ref, a.applicant_name, a.applicant_mobile, a.status, a.commission_credited, a.is_commission_paid, a.is_refunded, a.created_at,
                    u.name as operator_name, u.center_name,
                    dt.name_en as dt_name_en, dt.name_hi as dt_name_hi,
                    d.name as district_name, b.name as block_name
@@ -310,7 +310,7 @@ class DistributorController
 
         $sql = "
             SELECT a.id, a.app_ref, a.applicant_name, a.applicant_mobile, a.applicant_identifier,
-                   a.status, a.fee_debited, a.commission_credited, a.created_at,
+                   a.status, a.fee_debited, a.commission_credited, a.is_commission_paid, a.is_refunded, a.created_at,
                    u.name as operator_name,
                    dt.name_en as dt_name_en, dt.name_hi as dt_name_hi,
                    d.name as district_name, b.name as block_name

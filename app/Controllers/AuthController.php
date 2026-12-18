@@ -78,7 +78,7 @@ class AuthController
         $blockId = (int)($_POST['block_id'] ?? 0);
         $centerAddress = trim($_POST['center_address'] ?? '');
         $profileState = trim($_POST['profile_state'] ?? 'Bihar') ?: 'Bihar';
-        $distributorId = null; // Public registration is always direct; distributors add retailers from their panel
+        $distributorId = null;
 
         if (empty($name) || strlen($mobile) !== 10 || empty($email) || strlen($password) < 6 || empty($districtId) || empty($blockId)) {
             $_SESSION['flash_error'] = 'Please fill all required registration fields, including District and Block.';
@@ -88,6 +88,17 @@ class AuthController
 
         $db = Database::getConnection();
 
+        $ref = strtoupper(trim($_POST['ref'] ?? ''));
+        if ($ref !== '') {
+            $lookup = $db->prepare("SELECT id FROM users WHERE id=? AND role='DISTRIBUTOR' AND status='ACTIVE'");
+            $lookup->execute([preg_match('/^WB([1-9][0-9]{0,9})$/D',$ref,$match) ? $match[1] : 0]);
+            $distributorId = $lookup->fetchColumn();
+            if (!$distributorId) {
+                $_SESSION['flash_error'] = 'Invalid or inactive distributor code.';
+                header('Location: /register');
+                exit;
+            }
+        }
         // Validate district is active
         $chkDist = $db->prepare("SELECT id FROM districts WHERE id = ? AND is_active = 1 LIMIT 1");
         $chkDist->execute([$districtId]);

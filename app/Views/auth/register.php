@@ -20,6 +20,8 @@
             <!-- Registration Form -->
             <form method="POST" action="/register" autocomplete="off">
                 <?= csrf_field() ?>
+                <label class="form-label" for="ref">Distributor code (optional)</label>
+                <input class="form-control mb-3" id="ref" name="ref" maxlength="12" placeholder="WB123" value="<?= htmlspecialchars((string)($_GET['ref'] ?? ''), ENT_QUOTES) ?>">
 
                 <div class="row g-3">
                     <!-- Operator Name -->

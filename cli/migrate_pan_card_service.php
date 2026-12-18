@@ -40,7 +40,7 @@ if (!$panDataTypeId) {
             1,
             'bi-credit-card-2-front',
             107.00,
-            7.00,
+            5.00,
             'aadhaar_no',
             1,
             1,

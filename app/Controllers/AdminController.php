@@ -1938,6 +1938,8 @@ public function updateUserStatus(): void
             exit;
         }
 
+        // Status-only forms must not detach an existing retailer.
+        $keepParent = !array_key_exists('parent_distributor_id', $_POST);
         // 4. Validate parent distributor if provided
         if ($distributorId !== null) {
             if ($distributorId === $userId) {
@@ -1945,7 +1947,7 @@ public function updateUserStatus(): void
                 header('Location: /admin/users/detail?id=' . $userId);
                 exit;
             }
-            $dStmt = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'DISTRIBUTOR'");
+            $dStmt = $db->prepare("SELECT id FROM users WHERE id = ? AND role = 'DISTRIBUTOR' AND status = 'ACTIVE'");
             $dStmt->execute([$distributorId]);
             if (!$dStmt->fetch()) {
                 $_SESSION['flash_error'] = 'Selected parent distributor is not a valid active distributor.';
@@ -1957,12 +1959,12 @@ public function updateUserStatus(): void
         $stmt = $db->prepare("
             UPDATE users
             SET status = ?,
-                parent_distributor_id = ?,
+                parent_distributor_id = IF(?, parent_distributor_id, ?),
                 assigned_all_districts = ?,
                 updated_at = NOW()
             WHERE id = ?
         ");
-        $stmt->execute([$newStatus, $distributorId, $assignAll, $userId]);
+        $stmt->execute([$newStatus, (int)$keepParent, $distributorId, $assignAll, $userId]);
 
         AuditService::log('USER_UPDATE', 'USER', (string)$userId, ['status' => $newStatus, 'distributor_id' => $distributorId]);
 

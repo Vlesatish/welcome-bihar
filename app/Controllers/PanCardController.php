@@ -269,11 +269,11 @@ class PanCardController
             $user = AuthService::user();
             $userId = (int)$user['id'];
             $panDtRow = $this->db->query("SELECT id, fee_amount, distributor_commission, is_active FROM data_types WHERE code = 'pan_card' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-            if ($panDtRow && (int)($panDtRow['is_active'] ?? 1) === 0) {
+            if (!$panDtRow || (int)($panDtRow['is_active'] ?? 1) === 0) {
                 throw new Exception('PAN Card service is currently disabled by administrator.');
             }
             $panFee = ($panDtRow && (float)$panDtRow['fee_amount'] > 0) ? (float)$panDtRow['fee_amount'] : 107.00;
-            $distCommission = ($panDtRow && isset($panDtRow['distributor_commission'])) ? (float)$panDtRow['distributor_commission'] : 7.00;
+            $distCommission = ($panDtRow && isset($panDtRow['distributor_commission'])) ? (float)$panDtRow['distributor_commission'] : 5.00;
             $panDataTypeId = $panDtRow ? (int)$panDtRow['id'] : $this->getPanDataTypeId();
 
             // 1. Sanitize text fields
@@ -372,6 +372,15 @@ class PanCardController
 
             $appRef = 'WB-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
             $parentDistributorId = !empty($user['parent_distributor_id']) ? (int)$user['parent_distributor_id'] : null;
+
+            if ($parentDistributorId) {
+                $rate = $this->db->prepare("SELECT r.amount FROM users u LEFT JOIN distributor_rates r ON r.user_id=u.id
+                    WHERE u.id=? AND u.role='DISTRIBUTOR' AND u.status='ACTIVE'");
+                $rate->execute([$parentDistributorId]);
+                $partner = $rate->fetch(PDO::FETCH_ASSOC);
+                if (!$partner || $isAdmin || $parentDistributorId === (int)$userId) $parentDistributorId = null;
+                $distCommission = (float)($partner['amount'] ?? $distCommission);
+            }
 
             // Debit Wallet (Admins test for free without wallet deduction)
             if (!$isAdmin) {

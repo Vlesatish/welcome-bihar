@@ -32,7 +32,7 @@ trait ApplicationStatusTrait
     ): array {
         $db = Database::getConnection();
 
-        $stmt = $db->prepare("SELECT a.*, dt.name_en as dt_name_en, dt.name_hi as dt_name_hi FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ? FOR UPDATE");
+        $stmt = $db->prepare("SELECT a.*, dt.code AS service_code, dt.name_en as dt_name_en, dt.name_hi as dt_name_hi FROM applications a JOIN data_types dt ON a.data_type_id = dt.id WHERE a.id = ? FOR UPDATE");
 
         $ownsTransaction = false;
         if (!$db->inTransaction()) {
@@ -204,7 +204,16 @@ trait ApplicationStatusTrait
 
                 if ($distId && !$isCommPaid) {
                     $commFee = (float)($app['commission_credited'] ?? 0.00);
-                    if ($commFee <= 0) {
+                    if ($app['service_code'] === 'pan_card') {
+                        // Use the current rate at completion, including for older pending entries.
+                        $rate = $db->prepare("SELECT COALESCE(r.amount,d.distributor_commission,5)
+                            FROM users u JOIN data_types d ON d.id=?
+                            LEFT JOIN distributor_rates r ON r.user_id=u.id
+                            WHERE u.id=? AND u.role='DISTRIBUTOR' AND u.status='ACTIVE' FOR UPDATE");
+                        $rate->execute([$app['data_type_id'],$distId]);
+                        $commFee = (float)$rate->fetchColumn();
+                        if ($app['is_refunded'] || $distId === (int)$app['user_id']) $commFee = 0;
+                    } elseif ($commFee <= 0) {
                         $commFee = (float)$db->query("SELECT distributor_commission FROM data_types WHERE id = " . (int)$app['data_type_id'])->fetchColumn();
                         if ($commFee <= 0) $commFee = 10.00;
                     }

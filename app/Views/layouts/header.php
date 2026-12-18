@@ -132,6 +132,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <span>PAN Form Processor</span>
                     <span class="badge bg-info text-dark ms-auto" style="font-size: 0.65rem;">Auto</span>
                 </a>
+                <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/admin/users') === 0 && strpos($currentUri, '/admin/users/location-report') === false) ? 'active' : '' ?>" href="/admin/users">
                     <i class="bi bi-people"></i>
                     <span>Users & Operators</span>
@@ -195,6 +196,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 </div>
 
             <?php elseif ($currentRole === 'DISTRIBUTOR'): ?>
+                <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
                 <a class="wb-sidebar-link <?= $currentUri === '/distributor/dashboard' ? 'active' : '' ?>" href="/distributor/dashboard">
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
