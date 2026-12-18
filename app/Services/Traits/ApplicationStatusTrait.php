@@ -218,6 +218,11 @@ trait ApplicationStatusTrait
                             $enabled = $db->query("SELECT setting_value FROM settings WHERE setting_key='pan_self_commission'")->fetchColumn();
                             $commFee = $rateActive && $enabled !== '0' && (float)$app['fee_debited'] >= 5 ? 5.00 : 0;
                         }
+                        // Corrections retain the exact combination rate recorded at submission.
+                        if (str_starts_with($app['app_ref'], 'WB-COR-')) {
+                            $eligible = $rateActive && ($distId !== (int)$app['user_id'] || $enabled !== '0');
+                            $commFee = $eligible ? (float)$app['commission_credited'] : 0;
+                        }
                         if ($app['is_refunded']) $commFee = 0;
                     } elseif ($commFee <= 0) {
                         $commFee = (float)$db->query("SELECT distributor_commission FROM data_types WHERE id = " . (int)$app['data_type_id'])->fetchColumn();

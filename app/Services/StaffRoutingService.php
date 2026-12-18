@@ -45,14 +45,15 @@ class StaffRoutingService
         // Order by active load (PENDING + IN_PROCESS) ASC, then tie-break by least recently assigned, then ID
         $hasHistoryTable = true;
         try {
-            $chkTable = $db->query("SHOW TABLES LIKE 'application_assignment_history'")->fetch();
-            $hasHistoryTable = !empty($chkTable);
+            $columns = $db->query("SHOW COLUMNS FROM application_assignment_history")->fetchAll(\PDO::FETCH_COLUMN);
+            $operatorColumn = in_array('new_operator_id', $columns, true) ? 'new_operator_id' : 'operator_user_id';
+            $hasHistoryTable = in_array($operatorColumn, $columns, true);
         } catch (\Throwable $e) {
             $hasHistoryTable = false;
         }
 
         $lastSeqSql = $hasHistoryTable
-            ? "(SELECT COALESCE(MAX(aah.id), 0) FROM application_assignment_history aah WHERE aah.new_operator_id = u.id)"
+            ? "(SELECT COALESCE(MAX(aah.id), 0) FROM application_assignment_history aah WHERE aah.{$operatorColumn} = u.id)"
             : "0";
 
         $excludeClause = "";
@@ -182,24 +183,30 @@ class StaffRoutingService
 
         // 2. Insert into application_assignment_history
         try {
-            $insHist = $db->prepare("
-                INSERT INTO application_assignment_history (
-                    application_id, previous_operator_id, new_operator_id, application_code,
-                    assigned_by, assignment_type, reason, created_at
-                ) VALUES (
-                    ?, ?, ?, ?,
-                    ?, ?, ?, NOW()
-                )
-            ");
-            $insHist->execute([
-                $applicationId,
-                $prevOpId,
-                $operatorId,
-                $code,
-                $assignedBy,
-                $assignmentType,
-                $reason
-            ]);
+            if (!$db->query("SHOW COLUMNS FROM application_assignment_history LIKE 'new_operator_id'")->fetch()) {
+                $db->prepare("INSERT INTO application_assignment_history
+                    (application_id,operator_user_id,application_code,assigned_by,assignment_type,reason,created_at)
+                    VALUES (?,?,?,?,?,?,NOW())")->execute([$applicationId,$operatorId,$code,$assignedBy,$assignmentType,$reason]);
+            } else {
+                $insHist = $db->prepare("
+                    INSERT INTO application_assignment_history (
+                        application_id, previous_operator_id, new_operator_id, application_code,
+                        assigned_by, assignment_type, reason, created_at
+                    ) VALUES (
+                        ?, ?, ?, ?,
+                        ?, ?, ?, NOW()
+                    )
+                ");
+                $insHist->execute([
+                    $applicationId,
+                    $prevOpId,
+                    $operatorId,
+                    $code,
+                    $assignedBy,
+                    $assignmentType,
+                    $reason
+                ]);
+            }
         } catch (\Throwable $e) {
             error_log("Assignment history notice: " . $e->getMessage());
         }

@@ -10,8 +10,34 @@ $start = static function($target=0) { ?>
 ?>
 <div class="container-fluid py-3">
 <h3>PAN commission &amp; wallet</h3>
-<p class="text-muted">Commission is credited once on completion at the rate then in effect. Pending amounts are estimates.</p>
+<p class="text-muted">Commission is credited once on completion. Correction rates are fixed at submission. Pending amounts are estimates.</p>
 <?php if ($admin): ?>
+<section class="card p-3 mb-4" id="correction-rates">
+<h5>PAN Correction · Fees &amp; commission</h5>
+<p class="small">एक या कई बदलाव चुनकर उनकी कुल फीस और डिस्ट्रीब्यूटर कमीशन सेट करें। हर कॉम्बिनेशन की दर अलग है। बिना दर के आवेदन नहीं होगा।</p>
+<?php $start() ?>
+<div class="d-flex flex-wrap gap-3 w-100 mb-2">
+<?php foreach (\App\Services\PanCorrection::FIELDS as $key=>$title): ?>
+<label><input type="checkbox" name="changes[]" value="<?= $esc($key) ?>"> <?= $esc($title) ?></label>
+<?php endforeach ?>
+</div>
+<label>Total fee (₹)<input class="form-control" type="number" name="fee" min=".01" step=".01" required></label>
+<label>Commission (₹)<input class="form-control" type="number" name="commission" min="0" step=".01" required></label>
+<button class="btn btn-primary align-self-end" name="action" value="correction_rate">Save combination</button>
+</form>
+<?php foreach ($correctionRates as $combo=>$price): ?>
+<div class="border-top mt-3 pt-2">
+<?php $start() ?>
+<input type="hidden" name="action" value="correction_rate">
+<strong class="me-auto"><?= $esc(implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],explode('+',$combo)))) ?></strong>
+<?php foreach(explode('+',$combo) as $key): ?><input type="hidden" name="changes[]" value="<?= $esc($key) ?>"><?php endforeach ?>
+<label>Fee ₹ <input type="number" style="width:100px" name="fee" value="<?= $esc($price['fee']) ?>" min=".01" step=".01" required></label>
+<label>Commission ₹ <input type="number" style="width:100px" name="commission" value="<?= $esc($price['commission']) ?>" min="0" step=".01" required></label>
+<button class="btn btn-outline-primary btn-sm">Update</button>
+<button class="btn btn-outline-danger btn-sm" name="remove" value="1" formnovalidate onclick="return confirm('Disable this combination for new entries?')">Disable</button>
+</form></div>
+<?php endforeach ?>
+</section>
 <div class="row g-3 mb-4">
 <div class="col-lg-6"><div class="card p-3 h-100"><h5>Make a distributor</h5>
 <p>ऐसे सक्रिय <a href="/admin/users">रिटेलर</a> का मोबाइल नंबर डालें जो किसी डिस्ट्रीब्यूटर से जुड़ा नहीं है।</p>
@@ -45,21 +71,21 @@ $start = static function($target=0) { ?>
 <?php endforeach ?></div>
 <?php endif ?>
 <div class="card p-3 mb-3">
-<h5>Own PAN entries · ₹5 on completion</h5>
+<h5>Own new PAN entries · ₹5 on completion</h5>
 <?php if ($admin): $start(); ?>
 <label><input type="checkbox" name="enabled" value="1" <?= $selfEnabled ? 'checked' : '' ?>> Enable for all distributors</label>
 <button class="btn btn-outline-primary btn-sm" name="action" value="self_rate">Save option</button></form>
 <?php else: ?>
 <div><?= $selfEnabled ? 'Enabled' : 'Disabled' ?> · <a href="/services/pan-card">Apply for PAN</a> · <a href="/services/pan-card/list">My PAN Card List</a></div>
 <?php endif ?>
-<small>Team rates apply only to retailer entries. The setting at completion applies to pending PAN entries.</small>
+<small>Correction entries use separate rates. The own-entry switch also applies to corrections. The setting at completion applies to pending PAN entries.</small>
 </div>
 <h5>PAN applications</h5>
 <div class="table-responsive mb-4"><table class="table table-hover align-middle">
 <thead><tr><th>Distributor</th><th>Own</th><th>Team</th><th>Own earned</th><th>Completed</th><th>Pending (est.)</th><th>Total received</th><th>Team rate (₹)</th></tr></thead>
 <tbody><?php foreach ($partners as $p): $rate=$p['amount']??$base; ?>
 <tr><td><?= $esc($p['name']) ?> #<?= $p['id'] ?><br><small><?= $esc($p['status']) ?></small></td>
-<td><?= $p['own_count'] ?></td><td><?= $p['total']-$p['own_count'] ?></td><td><?= $money($p['own_paid']) ?></td><td><?= $p['completed'] ?></td><td><?= $money($p['waiting']*$rate + ($selfEnabled ? 5*$p['own_pending'] : 0)) ?></td><td class="text-success"><?= $money($p['earned']) ?></td>
+<td><?= $p['own_count'] ?></td><td><?= $p['total']-$p['own_count'] ?></td><td><?= $money($p['own_paid']) ?></td><td><?= $p['completed'] ?></td><td><?= $money($p['correction_pending'] + $p['waiting']*$rate + ($selfEnabled ? 5*$p['own_pending'] : 0)) ?></td><td class="text-success"><?= $money($p['earned']) ?></td>
 <td><?php if ($admin): $start($p['id']); ?><input class="form-control" style="width:100px" name="amount" type="number" step=".01" min=".01" placeholder="<?= $esc($base) ?>" value="<?= $esc($p['amount']) ?>">
 <button class="btn btn-outline-primary btn-sm" name="action" value="rate">Save</button></form><?php else: echo $money($rate); endif ?></td></tr>
 <?php endforeach ?></tbody></table></div>

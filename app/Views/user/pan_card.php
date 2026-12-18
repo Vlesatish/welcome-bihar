@@ -19,6 +19,7 @@ try {
     $panDtRow = \App\Config\Database::getConnection()->query("SELECT fee_amount, notice, announcement, warning_image FROM data_types WHERE code = 'pan_card' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 } catch (\Throwable $e) {}
 $panFee = ($panDtRow && (float)$panDtRow['fee_amount'] > 0) ? (float)$panDtRow['fee_amount'] : 107.00;
+if ($correction) $panFee = 0;
 // Fetch fresh wallet balance directly from DB for accurate display
 $userBal = $currentUser ? (float)\App\Services\WalletService::getBalance((int)$currentUser['id']) : 0.00;
 $hasEnoughBalance = $isAdmin || ($userBal >= $panFee);
@@ -601,12 +602,14 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 
 <div class="container-fluid px-2 px-md-4 py-3">
 
-    <?php if (!$isStaffOrAdmin): ?>
+    <?php if ($correction && !$pricing): ?>
+    <div class="alert alert-info">PAN Correction की फीस अभी सेट नहीं है। कृपया एडमिन से संपर्क करें।</div>
+    <?php elseif (!$isStaffOrAdmin): ?>
     <!-- Main Pan Card Application Form -->
     <div class="pan-form-card mb-5">
         <div class="p-3 p-md-4 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
-                <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i> Pan Card Application Details</h5>
+                <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i> <?= $correction ? 'PAN Card Correction' : 'New PAN Card Application' ?></h5>
                 <p class="text-muted small mb-0">Please fill all mandatory fields marked with (<span class="text-danger">*</span>) accurately as per Aadhaar Card.</p>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -616,14 +619,33 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                     </a>
                 <?php endif; ?>
                 <a href="/services/pan-card/list" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1.5 fw-semibold shadow-2xs">
-                    <i class="bi bi-card-checklist me-1"></i> New Pan Card List
+                    <i class="bi bi-card-checklist me-1"></i> PAN Card List
                 </a>
             </div>
         </div>
 
-        <form id="panCardForm" method="POST" action="/services/pan-card/apply" enctype="multipart/form-data" class="p-3 p-md-4">
+        <form id="panCardForm" method="POST" action="/services/pan-card/<?= $correction ? 'correction' : 'apply' ?>" enctype="multipart/form-data" class="p-3 p-md-4">
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
             
+            <?php if ($correction): ?>
+            <input type="hidden" name="quoted_fee" id="correctionFee" value="">
+            <div class="border rounded-3 p-3 mb-4 bg-light">
+                <label for="existing_pan" class="pan-label">Existing PAN number *</label>
+                <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" required>
+                <fieldset><legend class="fs-6 fw-bold">क्या बदलना है? कम से कम एक विकल्प चुनें।</legend>
+                <div class="d-flex flex-wrap gap-3">
+                <?php foreach (\App\Services\PanCorrection::FIELDS as $key=>$title): ?>
+                    <label><input type="checkbox" name="changes[]" value="<?= e($key) ?>"> <?= e($title) ?></label>
+                <?php endforeach ?>
+                </div></fieldset>
+                <div id="correctionSummary" class="alert alert-info my-2" role="status"></div>
+                <details><summary>Available combinations &amp; fees</summary>
+                <?php foreach ($pricing as $combo=>$price): ?>
+                <div class="py-1"><?= e(implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],explode('+',$combo)))) ?> · ₹<?= e($price['fee']) ?></div>
+                <?php endforeach ?></details>
+                <p class="small mt-3 mb-0">नीचे सही जानकारी भरें और अपडेट की हुई फोटो व साइन लगाएँ। यह अनुरोध ऑपरेटर द्वारा प्रोसेस किया जाएगा।</p>
+            </div>
+            <?php endif ?>
             <!-- Hidden inputs for base64 captured uploads (if camera or drag-drop converted) -->
             <input type="hidden" id="photo_base64" name="photo_base64">
             <input type="hidden" id="signature_base64" name="signature_base64">
@@ -929,7 +951,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <?php endif; ?>
 
                 <div>
-                    <button type="submit" id="submitPanBtn" class="pan-submit-btn w-100 py-3" <?= !$hasEnoughBalance ? 'disabled' : '' ?>>
+                    <button type="submit" id="submitPanBtn" class="pan-submit-btn w-100 py-3" <?= $correction || !$hasEnoughBalance ? 'disabled' : '' ?>>
                         <i class="bi bi-check-circle-fill me-2"></i> Submit Request / Apply Now (₹<?= number_format($panFee, 2) ?>)
                     </button>
                 </div>
@@ -1953,7 +1975,35 @@ document.getElementById('father_aadhaar_no')?.addEventListener('input', function
 updateMinorGuardianVisibility();
 
 // Instant submit feedback & RAM-only upload safety guard
+<?php if ($correction && $pricing): ?>
+(() => {
+    const fees = <?= json_encode(array_map(fn($p)=>$p['fee'],$pricing),JSON_HEX_TAG) ?>;
+    const inputs = [...document.querySelectorAll('#panCardForm input[name="changes[]"]')];
+    const submit = document.getElementById('submitPanBtn');
+    function refresh() {
+        const keys = inputs.filter(i=>i.checked).map(i=>i.value).sort();
+        const fee = fees[keys.join('+')];
+        const enough = Number(fee) <= <?= json_encode($userBal) ?>;
+        const message = !keys.length ? 'बदलाव चुनें' :
+            keys.includes('name') && keys.includes('full') ? 'नाम की स्पेलिंग या पूरा नाम में से एक चुनें' :
+            !fee ? 'इस कॉम्बिनेशन की फीस सेट नहीं है। एडमिन से संपर्क करें।' :
+            'कुल फीस ₹' + fee + (enough ? '' : ' · वॉलेट में पर्याप्त बैलेंस नहीं है।');
+        document.getElementById('correctionSummary').textContent = message;
+        document.getElementById('correctionFee').value = fee || '';
+        submit.disabled = !fee || !enough;
+        submit.textContent = submit.disabled ? message : 'Submit PAN Correction · ₹' + fee;
+    }
+    inputs.forEach(i=>i.addEventListener('change',refresh));
+    window.addEventListener('pageshow',refresh);
+    refresh();
+})();
+<?php endif ?>
 document.getElementById('panCardForm')?.addEventListener('submit', function(e) {
+    if (this.querySelector?.('input[name="changes[]"]') && !this.querySelector('input[name="changes[]"]:checked')) {
+        e.preventDefault();
+        alert('कृपया करेक्शन का विकल्प चुनें।');
+        return;
+    }
     ['photo', 'signature', 'aadhar_card', 'pan_form'].forEach(function(key) {
         var b64 = document.getElementById(key + '_base64');
         var fInp = document.getElementById('file_' + key);

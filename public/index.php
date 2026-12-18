@@ -733,6 +733,12 @@ try {
             break;
 
         // Pan Card Service (Sirf Aadhaar Card Se)
+        case '/services/pan-card/correction':
+            $ctrl = new \App\Controllers\PanCardController();
+            if ($requestMethod === 'POST') $ctrl->apply(true);
+            else $ctrl->index(true);
+            break;
+
         case '/services/pan-card':
         case '/pan-card':
             $ctrl = new \App\Controllers\PanCardController();

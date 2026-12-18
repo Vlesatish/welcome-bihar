@@ -34,7 +34,7 @@ class PanCardController
     /**
      * Retailer View: New Pan Card Apply Page (Form Only)
      */
-    public function index(): void
+    public function index(bool $correction = false): void
     {
         if (!AuthService::check()) {
             $_SESSION['flash_error'] = 'Please log in to access New Pan Card Apply.';
@@ -56,6 +56,9 @@ class PanCardController
             exit;
         }
 
+        if ($correction) {
+            $pricing = \App\Services\PanCorrection::pricing();
+        }
         $panDataTypeId = $this->getPanDataTypeId();
         WalletService::getOrCreateWallet($userId);
         $walletBalance = WalletService::getBalance($userId);
@@ -251,7 +254,7 @@ class PanCardController
     /**
      * Submit New Pan Card Application (Atomically debits ₹107.00 and uploads documents)
      */
-    public function apply(): void
+    public function apply(bool $correction = false): void
     {
         $isJson = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') ||
                   str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') ||
@@ -275,6 +278,12 @@ class PanCardController
             $panFee = ($panDtRow && (float)$panDtRow['fee_amount'] > 0) ? (float)$panDtRow['fee_amount'] : 107.00;
             $distCommission = ($panDtRow && isset($panDtRow['distributor_commission'])) ? (float)$panDtRow['distributor_commission'] : 5.00;
             $panDataTypeId = $panDtRow ? (int)$panDtRow['id'] : $this->getPanDataTypeId();
+
+            $label = $correction ? 'PAN Correction' : 'New Pan Card';
+            if ($correction) {
+                [$pricing, $details] = \App\Services\PanCorrection::quote($_POST);
+                $panFee = (float)$pricing['fee'];
+            }
 
             // 1. Sanitize text fields
             $fullName = trim((string)($_POST['full_name'] ?? ''));
@@ -370,7 +379,7 @@ class PanCardController
             // 5. Begin DB Transaction
             $this->db->beginTransaction();
 
-            $appRef = 'WB-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+            $appRef = ($correction ? 'WB-COR-' : 'WB-') . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
             $parentDistributorId = !empty($user['parent_distributor_id']) ? (int)$user['parent_distributor_id'] : null;
 
             if ($user['role'] === 'DISTRIBUTOR') {
@@ -385,6 +394,8 @@ class PanCardController
                 $distCommission = (float)($partner['amount'] ?? $distCommission);
             }
 
+            if ($correction) $distCommission = (float)$pricing['commission'];
+
             // Debit Wallet (Admins test for free without wallet deduction)
             if (!$isAdmin) {
                 $debitRes = WalletService::debit(
@@ -394,8 +405,8 @@ class PanCardController
                     'APPLICATION',
                     $appRef,
                     'PANCARD_DEBIT_' . $appRef . '_' . time(),
-                    "New Pan Card Application Fee (Ref: {$appRef})",
-                    "नया पैन कार्ड आवेदन शुल्क (Ref: {$appRef})",
+                    "{$label} Application Fee (Ref: {$appRef})",
+                    "{$label} आवेदन शुल्क (Ref: {$appRef})",
                     "Pan card application for {$fullName} ({$aadhaarNo})",
                     $userId
                 );
@@ -477,7 +488,7 @@ class PanCardController
                 $aadhaarNo,
                 $panFee,
                 $parentDistributorId ? $distCommission : 0.00,
-                "New Pan Card Apply (Sirf Aadhaar) - Village: {$village}, PO: {$postOffice}, Block: {$blockName}, Dist: {$districtName}, PIN: {$pincode}"
+                "{$label} - Village: {$village}, PO: {$postOffice}, Block: {$blockName}, Dist: {$districtName}, PIN: {$pincode}"
             ]);
             $appId = (int)$this->db->lastInsertId();
 
@@ -488,7 +499,7 @@ class PanCardController
                     'PAN_CARD',
                     'AUTO',
                     $userId,
-                    'Automatic staff routing on new Pan Card application submission',
+                    "Automatic staff routing for {$label}",
                     $this->db
                 );
             }
@@ -519,6 +530,8 @@ class PanCardController
                 'father_aadhaar_no' => $isMinorApplicant ? $fatherAadhaarNo : ''
             ];
 
+            if ($correction) $fieldData += $details;
+
             // Fetch code_field_ids for PAN_CARD
             $cfStmt = $this->db->prepare("
                 SELECT id, field_name FROM application_code_fields
@@ -542,7 +555,7 @@ class PanCardController
                 INSERT INTO application_status_history (
                     application_id, from_status, to_status, actor_user_id, actor_name, actor_role, remarks, created_at
                 ) VALUES (
-                    ?, 'NONE', 'PENDING', ?, ?, ?, 'New Pan Card application submitted successfully. Pending operator verification.', NOW()
+                    ?, 'NONE', 'PENDING', ?, ?, ?, '{$label} submitted. Pending operator verification.', NOW()
                 )
             ")->execute([$appId, $userId, $user['name'] ?? 'User', $user['role'] ?? 'USER']);
 
@@ -597,7 +610,7 @@ class PanCardController
             }
 
             $_SESSION['flash_error'] = 'Application failed: ' . $e->getMessage();
-            header('Location: /services/pan-card');
+            header('Location: /services/pan-card' . ($correction ? '/correction' : ''));
             exit;
         }
     }
@@ -1057,6 +1070,7 @@ class PanCardController
             $where = ["(a.application_code = 'PAN_CARD' OR a.data_type_id = :pan_dt_id)"];
             $params = [':pan_dt_id' => $panDataTypeId];
 
+            $where[] = "a.app_ref NOT LIKE 'WB-COR-%'";
             if ($statusParam === 'ALL') {
                 // Return any status (useful for document upload lookup)
             } elseif ($statusParam === 'COMPLETED') {
@@ -1178,7 +1192,7 @@ class PanCardController
     private function resolvePanAppId(array $payload): int
     {
         $panDtId = $this->getPanDataTypeId();
-        $panScopeSql = "(a.application_code = 'PAN_CARD' OR a.data_type_id = ?)";
+        $panScopeSql = "a.app_ref NOT LIKE 'WB-COR-%' AND (a.application_code = 'PAN_CARD' OR a.data_type_id = ?)";
 
         $appId = (int)($payload['app_id'] ?? $payload['id'] ?? 0);
         if ($appId > 0) {

@@ -441,7 +441,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
          ======================================================== -->
     <div class="req-section-header">
         <div class="d-flex align-items-center gap-2">
-            <h5 class="mb-0 fw-bold text-dark"><?= $isStaffOrAdmin ? 'PAN Card Application Requests' : 'New Pan Card List' ?></h5>
+            <h5 class="mb-0 fw-bold text-dark"><?= $isStaffOrAdmin ? 'PAN Card Application Requests' : 'PAN Card List' ?></h5>
             <span class="badge bg-primary rounded-pill px-2.5 py-1" style="font-size: 0.78rem;"><?= $totalRequests ?></span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -451,6 +451,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 </a>
             <?php endif; ?>
             <?php if (!$isStaffOrAdmin): ?>
+                <a href="/services/pan-card/correction" class="btn btn-sm btn-outline-primary rounded-pill px-3">PAN Correction</a>
                 <a href="/services/pan-card" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-2xs">
                     <i class="bi bi-plus-circle me-1"></i> New Pan Card Apply
                 </a>
@@ -551,14 +552,17 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         $statusBorderClass = 'status-rejected';
                     }
                 ?>
-                <div class="req-card <?= $statusBorderClass ?>" id="row-app-<?= (int)$req['id'] ?>" data-app="<?= htmlspecialchars(json_encode($req), ENT_QUOTES, 'UTF-8') ?>" data-ref="<?= e($req['app_ref']) ?>" data-name="<?= e(strtolower($req['applicant_name'] ?? '')) ?>" data-aadhar="<?= e($req['applicant_identifier'] ?? '') ?>">
+                <div class="req-card <?= $statusBorderClass ?>" id="row-app-<?= (int)$req['id'] ?>" data-app="<?= htmlspecialchars(json_encode($req), ENT_QUOTES, 'UTF-8') ?>" data-ref="<?= e($req['app_ref']) ?>" data-name="<?= e(strtolower($req['applicant_name'] ?? '')) ?>" data-pan="<?= e($req['fields']['existing_pan'] ?? '') ?>" data-aadhar="<?= e($req['applicant_identifier'] ?? '') ?>">
                     <!-- Card Header (matching Image 1) -->
                     <div class="req-card-header bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <span class="badge bg-dark text-white fw-bold px-2 py-1 font-monospace" style="font-size: 0.82rem;">
                                 #<?= e($req['app_ref']) ?>
                             </span>
-                            <strong class="text-dark fs-6">New Pan Card Apply</strong>
+                            <?php if (str_starts_with($req['app_ref'], 'WB-COR-')): ?>
+                            <strong class="badge text-bg-warning">PAN Correction · Manual</strong>
+                            <div class="small fw-bold">PAN <?= e($req['fields']['existing_pan'] ?? '') ?> · <?= e($req['fields']['correction_fields'] ?? '') ?></div>
+                            <?php else: ?><strong class="text-dark fs-6">New Pan Card Apply</strong><?php endif ?>
                             <span class="badge <?= $badgeClass ?> px-2.5 py-1 fw-bold text-uppercase" style="font-size: 0.72rem;">
                                 <?= e($st) ?>
                             </span>
@@ -879,7 +883,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             <span>Process Request</span>
                             <span id="modalProcTitleRef" class="badge bg-dark font-monospace rounded-pill px-2.5 py-1">#...</span>
                         </h6>
-                        <span class="text-muted small" style="font-size:0.75rem;">New Pan Card Apply</span>
+                        <span class="text-muted small" style="font-size:0.75rem;" id="panProcessKind">PAN</span>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -1100,7 +1104,7 @@ function handleFilterSearch(query) {
         const ref = (card.getAttribute('data-ref') || '').toLowerCase();
         const name = (card.getAttribute('data-name') || '').toLowerCase();
         const aadhar = (card.getAttribute('data-aadhar') || '').toLowerCase();
-        if (query === '' || ref.includes(query) || name.includes(query) || aadhar.includes(query)) {
+        if (query === '' || ref.includes(query) || name.includes(query) || (card.dataset.pan || '').toLowerCase().includes(query) || aadhar.includes(query)) {
             card.style.display = 'block';
         } else {
             card.style.display = 'none';
@@ -1320,6 +1324,8 @@ function openProcessStatusModal(appId) {
     }
 
     document.getElementById('modalProcAppId').value = appId;
+    document.getElementById('panProcessKind').textContent = appData.fields?.existing_pan
+        ? 'Correction · ' + appData.fields.existing_pan + ' · ' + appData.fields.correction_fields : 'New PAN';
     document.getElementById('modalProcTitleRef').textContent = '#' + (appData.app_ref || card.getAttribute('data-ref') || appId);
 
     const st = (appData.status || 'PENDING').toUpperCase();
