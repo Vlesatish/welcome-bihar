@@ -45,7 +45,7 @@ class DistributorController
                 COUNT(*) as total,
                 SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending,
                 SUM(CASE WHEN status = 'UNDER_REVIEW' THEN 1 ELSE 0 END) as under_review,
-                SUM(CASE WHEN status = 'APPROVED' THEN 1 ELSE 0 END) as approved,
+                SUM(CASE WHEN status IN ('APPROVED','COMPLETED') THEN 1 ELSE 0 END) as approved,
                 SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) as rejected,
                 COALESCE(SUM(IF(is_commission_paid=1,commission_credited,0)), 0) as total_commission_earned
             FROM applications
@@ -76,7 +76,7 @@ class DistributorController
             JOIN data_types dt ON a.data_type_id = dt.id
             JOIN districts d ON a.district_id = d.id
             JOIN blocks b ON a.block_id = b.id
-            WHERE a.distributor_id = ?
+            WHERE a.user_id <> a.distributor_id AND a.distributor_id = ?
             ORDER BY a.id DESC
             LIMIT 8
         ");
@@ -285,7 +285,7 @@ class DistributorController
         $dataTypeId = !empty($_GET['data_type_id']) ? (int)$_GET['data_type_id'] : 0;
         $search = trim($_GET['search'] ?? '');
 
-        $where = ["a.distributor_id = :dist_id"];
+        $where = ["a.user_id <> a.distributor_id AND a.distributor_id = :dist_id"];
         $params = [':dist_id' => $distId];
 
         if (!empty($status)) {

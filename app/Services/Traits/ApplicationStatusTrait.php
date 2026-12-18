@@ -211,8 +211,14 @@ trait ApplicationStatusTrait
                             LEFT JOIN distributor_rates r ON r.user_id=u.id
                             WHERE u.id=? AND u.role='DISTRIBUTOR' AND u.status='ACTIVE' FOR UPDATE");
                         $rate->execute([$app['data_type_id'],$distId]);
-                        $commFee = (float)$rate->fetchColumn();
-                        if ($app['is_refunded'] || $distId === (int)$app['user_id']) $commFee = 0;
+                        $amount = $rate->fetchColumn();
+                        $rateActive = $amount !== false;
+                        $commFee = (float)$amount;
+                        if ($distId === (int)$app['user_id']) {
+                            $enabled = $db->query("SELECT setting_value FROM settings WHERE setting_key='pan_self_commission'")->fetchColumn();
+                            $commFee = $rateActive && $enabled !== '0' && (float)$app['fee_debited'] >= 5 ? 5.00 : 0;
+                        }
+                        if ($app['is_refunded']) $commFee = 0;
                     } elseif ($commFee <= 0) {
                         $commFee = (float)$db->query("SELECT distributor_commission FROM data_types WHERE id = " . (int)$app['data_type_id'])->fetchColumn();
                         if ($commFee <= 0) $commFee = 10.00;

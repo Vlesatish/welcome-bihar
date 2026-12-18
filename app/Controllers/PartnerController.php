@@ -47,10 +47,14 @@ class PartnerController extends DistributorController
         }
 
         $base = $db->query("SELECT distributor_commission FROM data_types WHERE code='pan_card'")->fetchColumn();
+        $selfEnabled = $db->query("SELECT setting_value FROM settings WHERE setting_key='pan_self_commission'")->fetchColumn() !== '0';
         $partners = $this->rows("SELECT u.id,u.name,u.status,r.amount,COUNT(a.id) total,
+            SUM(IF(a.user_id=u.id,1,0)) own_count,
+            SUM(IF(a.user_id=u.id AND a.is_commission_paid=1,a.commission_credited,0)) own_paid,
+            SUM(IF(a.user_id=u.id AND a.is_commission_paid=0 AND a.is_refunded=0 AND a.fee_debited>=5 AND a.status NOT IN ('REJECTED','COMPLETED'),1,0)) own_pending,
             SUM(IF(a.status='COMPLETED',1,0)) completed,
             SUM(IF(a.is_commission_paid=1,a.commission_credited,0)) earned,
-            SUM(IF(a.is_commission_paid=0 AND a.is_refunded=0 AND a.status NOT IN ('REJECTED','COMPLETED'),1,0)) waiting
+            SUM(IF(a.user_id<>u.id AND a.is_commission_paid=0 AND a.is_refunded=0 AND a.status NOT IN ('REJECTED','COMPLETED'),1,0)) waiting
             FROM users u LEFT JOIN distributor_rates r ON r.user_id=u.id
             LEFT JOIN applications a ON a.distributor_id=u.id AND a.data_type_id=(SELECT id FROM data_types WHERE code='pan_card')
             WHERE u.role='DISTRIBUTOR' AND (?=1 OR u.id=?)
@@ -82,7 +86,12 @@ class PartnerController extends DistributorController
                 throw new DomainException('Enter a positive amount with up to two decimal places.');
             }
         }
-        if ($admin && $action==='promote') {
+        if ($admin && $action==='self_rate') {
+            $enabled = isset($post['enabled']) ? '1' : '0';
+            $db->prepare("INSERT INTO settings(setting_key,setting_value) VALUES ('pan_self_commission',?)
+                ON DUPLICATE KEY UPDATE setting_value=?")->execute([$enabled,$enabled]);
+            $amount = $enabled;
+        } elseif ($admin && $action==='promote') {
             $mobile = preg_replace('/[\s-]+/', '', (string)($post['mobile'] ?? ''));
             if (!preg_match('/^(?:\+?91)?([0-9]{10})$/D', $mobile, $match)) {
                 throw new DomainException('रजिस्टर्ड मोबाइल नंबर के 10 अंक डालें।');

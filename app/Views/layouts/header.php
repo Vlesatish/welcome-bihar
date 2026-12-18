@@ -196,6 +196,11 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 </div>
 
             <?php elseif ($currentRole === 'DISTRIBUTOR'): ?>
+                <a class="wb-sidebar-link <?= $currentUri === '/applications/new' ? 'active' : '' ?>" href="/applications/new"><i class="bi bi-plus-square"></i><span>New Application</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/list' ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>My PAN Card List</span></a>
+                <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
                 <a class="wb-sidebar-link" href="/partners"><i class="bi bi-wallet2"></i> PAN Commission &amp; Wallet</a>
                 <a class="wb-sidebar-link <?= $currentUri === '/distributor/dashboard' ? 'active' : '' ?>" href="/distributor/dashboard">
                     <i class="bi bi-speedometer2"></i>

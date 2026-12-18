@@ -17,7 +17,7 @@ $start = static function($target=0) { ?>
 <p>ऐसे सक्रिय <a href="/admin/users">रिटेलर</a> का मोबाइल नंबर डालें जो किसी डिस्ट्रीब्यूटर से जुड़ा नहीं है।</p>
 <?php $start() ?><input class="form-control w-auto" name="mobile" type="tel" inputmode="tel" maxlength="18" required aria-label="Retailer mobile number" placeholder="10-digit mobile number">
 <button class="btn btn-primary" name="action" value="promote">Make distributor</button></form></div></div>
-<div class="col-lg-6"><div class="card p-3 h-100"><h5>Default PAN rate (₹)</h5>
+<div class="col-lg-6"><div class="card p-3 h-100"><h5>Default team PAN rate (₹)</h5>
 <p>Clear an individual rate to restore this default.</p>
 <?php $start() ?><input class="form-control w-auto" type="number" min=".01" step=".01" name="amount" required value="<?= $esc($base) ?>">
 <button class="btn btn-primary" name="action" value="base">Save default</button></form></div></div></div>
@@ -44,12 +44,22 @@ $start = static function($target=0) { ?>
 <small class="mt-2"><?= $kind==='transfer'?'Transfers are immediate. Verify the retailer ID.':'Debited now and returned if rejected. Admin pays manually.' ?></small></div></div>
 <?php endforeach ?></div>
 <?php endif ?>
+<div class="card p-3 mb-3">
+<h5>Own PAN entries · ₹5 on completion</h5>
+<?php if ($admin): $start(); ?>
+<label><input type="checkbox" name="enabled" value="1" <?= $selfEnabled ? 'checked' : '' ?>> Enable for all distributors</label>
+<button class="btn btn-outline-primary btn-sm" name="action" value="self_rate">Save option</button></form>
+<?php else: ?>
+<div><?= $selfEnabled ? 'Enabled' : 'Disabled' ?> · <a href="/services/pan-card">Apply for PAN</a> · <a href="/services/pan-card/list">My PAN Card List</a></div>
+<?php endif ?>
+<small>Team rates apply only to retailer entries. The setting at completion applies to pending PAN entries.</small>
+</div>
 <h5>PAN applications</h5>
 <div class="table-responsive mb-4"><table class="table table-hover align-middle">
-<thead><tr><th>Distributor</th><th>Entries</th><th>Completed</th><th>Pending (est.)</th><th>Received</th><th>Rate (₹)</th></tr></thead>
+<thead><tr><th>Distributor</th><th>Own</th><th>Team</th><th>Own earned</th><th>Completed</th><th>Pending (est.)</th><th>Total received</th><th>Team rate (₹)</th></tr></thead>
 <tbody><?php foreach ($partners as $p): $rate=$p['amount']??$base; ?>
 <tr><td><?= $esc($p['name']) ?> #<?= $p['id'] ?><br><small><?= $esc($p['status']) ?></small></td>
-<td><?= $p['total'] ?></td><td><?= $p['completed'] ?></td><td><?= $money($p['waiting']*$rate) ?></td><td class="text-success"><?= $money($p['earned']) ?></td>
+<td><?= $p['own_count'] ?></td><td><?= $p['total']-$p['own_count'] ?></td><td><?= $money($p['own_paid']) ?></td><td><?= $p['completed'] ?></td><td><?= $money($p['waiting']*$rate + ($selfEnabled ? 5*$p['own_pending'] : 0)) ?></td><td class="text-success"><?= $money($p['earned']) ?></td>
 <td><?php if ($admin): $start($p['id']); ?><input class="form-control" style="width:100px" name="amount" type="number" step=".01" min=".01" placeholder="<?= $esc($base) ?>" value="<?= $esc($p['amount']) ?>">
 <button class="btn btn-outline-primary btn-sm" name="action" value="rate">Save</button></form><?php else: echo $money($rate); endif ?></td></tr>
 <?php endforeach ?></tbody></table></div>

@@ -406,7 +406,7 @@ class ApplicationController
             $where[] = "a.user_id = :scope_user_id";
             $params[':scope_user_id'] = $userId;
         } elseif ($role === 'DISTRIBUTOR') {
-            $where[] = "a.distributor_id = :scope_dist_id";
+            $where[] = "a.user_id = :scope_dist_id";
             $params[':scope_dist_id'] = $userId;
         }
 
@@ -604,7 +604,7 @@ class ApplicationController
                 exit;
             }
         } elseif ($role === 'DISTRIBUTOR') {
-            if ((int)$app['distributor_id'] !== $userId) {
+            if ((int)$app['distributor_id'] !== $userId && (int)$app['user_id'] !== $userId) {
                 $_SESSION['flash_error'] = 'Access denied. You can only view applications in your team scope.';
                 header('Location: /applications');
                 exit;
@@ -654,7 +654,7 @@ class ApplicationController
             $canReview = true;
         } elseif ($role === 'DISTRIBUTOR') {
             $revSet = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'distributor_review_required'")->fetchColumn();
-            $canReview = ($revSet === false ? 1 : (int)$revSet) === 1;
+            $canReview = (int)$app['user_id'] !== (int)$userId && ($revSet === false ? 1 : (int)$revSet) === 1;
         }
 
         require dirname(__DIR__) . '/Views/user/application_detail.php';
@@ -862,7 +862,7 @@ class ApplicationController
             $where[] = "a.user_id = :scope_user_id";
             $params[':scope_user_id'] = $userId;
         } elseif ($effectiveRole === 'DISTRIBUTOR') {
-            $where[] = "a.distributor_id = :scope_dist_id";
+            $where[] = "a.user_id = :scope_dist_id";
             $params[':scope_dist_id'] = $userId;
         } elseif ($effectiveRole === 'OPERATOR') {
             $where[] = OperatorAuthorizationService::getAuthorizedSqlCondition((int)$userId, 'a');
@@ -1362,7 +1362,7 @@ public function apiGetRequests(): void
             $where[] = "a.user_id = :scope_uid";
             $params[':scope_uid'] = $userId;
         } elseif ($effectiveRole === 'DISTRIBUTOR') {
-            $where[] = "a.distributor_id = :scope_did";
+            $where[] = "a.user_id = :scope_did";
             $params[':scope_did'] = $userId;
         } elseif ($effectiveRole === 'OPERATOR') {
             $where[] = OperatorAuthorizationService::getAuthorizedSqlCondition((int)$userId, 'a');
@@ -1870,7 +1870,7 @@ public function apiGetRequests(): void
                 echo json_encode(['error' => 'Forbidden: You do not have permission to view chats for applications outside your assigned District and Block.']);
                 exit;
             }
-        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id']) {
+        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id'] && (int)$app['user_id'] !== (int)$user['id']) {
             http_response_code(403);
             echo json_encode(['error' => 'Forbidden: You can only view chats for applications belonging to your distributor team.']);
             exit;
@@ -1949,7 +1949,7 @@ public function apiGetRequests(): void
                 echo json_encode(['error' => 'Forbidden: You do not have permission to send chat messages for applications outside your assigned District and Block.']);
                 exit;
             }
-        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id']) {
+        } elseif ($effectiveRole === 'DISTRIBUTOR' && (int)$app['distributor_id'] !== (int)$user['id'] && (int)$app['user_id'] !== (int)$user['id']) {
             http_response_code(403);
             echo json_encode(['error' => 'Forbidden: You can only send chat messages for applications belonging to your distributor team.']);
             exit;
@@ -2334,7 +2334,7 @@ public function apiGetRequests(): void
                     exit;
                 }
             } elseif (AuthService::role() === 'DISTRIBUTOR') {
-                if ((int)$app['distributor_id'] !== $currentUserId) {
+                if ((int)$app['distributor_id'] !== $currentUserId && (int)$app['user_id'] !== $currentUserId) {
                     http_response_code(403);
                     echo json_encode(['success' => false, 'message' => 'Access denied.']);
                     exit;

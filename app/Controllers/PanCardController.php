@@ -116,7 +116,7 @@ class PanCardController
                 $where[] = "(a.block_id IN ({$placeholders}) AND (a.assigned_operator_id = {$userId} OR a.assigned_operator_id IS NULL))";
             }
         } elseif ($role === 'DISTRIBUTOR') {
-            $where[] = "a.distributor_id = :dist_id";
+            $where[] = "a.user_id = :dist_id";
             $params[':dist_id'] = $userId;
         } else {
             $where[] = "a.user_id = :user_id";
@@ -195,7 +195,7 @@ class PanCardController
                 $countUserWhere = " AND (a.block_id IN ({$placeholders}) AND (a.assigned_operator_id = {$userId} OR a.assigned_operator_id IS NULL))";
             }
         } elseif ($role === 'DISTRIBUTOR') {
-            $countUserWhere = " AND a.distributor_id = :dist_id";
+            $countUserWhere = " AND a.user_id = :dist_id";
             $countParams[':dist_id'] = $userId;
         } else {
             $countUserWhere = " AND a.user_id = :user_id";
@@ -373,7 +373,10 @@ class PanCardController
             $appRef = 'WB-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
             $parentDistributorId = !empty($user['parent_distributor_id']) ? (int)$user['parent_distributor_id'] : null;
 
-            if ($parentDistributorId) {
+            if ($user['role'] === 'DISTRIBUTOR') {
+                $parentDistributorId = $userId;
+                $distCommission = 5.00;
+            } elseif ($parentDistributorId) {
                 $rate = $this->db->prepare("SELECT r.amount FROM users u LEFT JOIN distributor_rates r ON r.user_id=u.id
                     WHERE u.id=? AND u.role='DISTRIBUTOR' AND u.status='ACTIVE'");
                 $rate->execute([$parentDistributorId]);

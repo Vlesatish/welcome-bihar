@@ -3186,7 +3186,7 @@ public function apiGetBlockStaffRouting(): void
             } else {
                 $appUserId = (int)$row['user_id'];
                 $appDistId = (int)($row['distributor_id'] ?? 0);
-                if ($role === 'DISTRIBUTOR' && $appDistId !== $userId) {
+                if ($role === 'DISTRIBUTOR' && $appDistId !== $userId && $appUserId !== $userId) {
                     http_response_code(403);
                     echo json_encode(['success' => false, 'error' => 'Unauthorized access to application']);
                     exit;
