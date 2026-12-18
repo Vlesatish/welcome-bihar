@@ -418,7 +418,10 @@ class PanCardController
                     throw new Exception('Old PAN upload failed. Please select a file up to 2 MB.');
                 }
                 $oldPan = $this->saveUploadedDocument('old_pan', 'Old PAN Card', ['pdf','jpg','jpeg','png'], 2, $trackedFiles);
-                if ($oldPan) $details['old_pan'] = $oldPan;
+                if (!$oldPan) {
+                    throw new Exception('PAN Correction के लिए पुराना पैन कार्ड अपलोड करना अनिवार्य है।');
+                }
+                $details['old_pan'] = $oldPan;
             }
 
             // 4. Wallet Balance Verification
