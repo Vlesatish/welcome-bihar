@@ -34,7 +34,9 @@ class PartnerController extends DistributorController
                 $db->beginTransaction();
                 $this->change($id, $admin, $_POST);
                 $db->commit();
-                $_SESSION['flash_success'] = 'Saved successfully.';
+                $_SESSION['flash_success'] = ($_POST['action'] ?? '') === 'promote'
+                    ? 'रिटेलर अब डिस्ट्रीब्यूटर है। नए डैशबोर्ड के लिए दोबारा लॉगिन करें।'
+                    : 'Saved successfully.';
             } catch (\Throwable $e) {
                 if ($db->inTransaction()) $db->rollBack();
                 if (!$e instanceof DomainException) error_log($e->getMessage());
@@ -81,6 +83,23 @@ class PartnerController extends DistributorController
             }
         }
         if ($admin && $action==='promote') {
+            $mobile = preg_replace('/[\s-]+/', '', (string)($post['mobile'] ?? ''));
+            if (!preg_match('/^(?:\+?91)?([0-9]{10})$/D', $mobile, $match)) {
+                throw new DomainException('रजिस्टर्ड मोबाइल नंबर के 10 अंक डालें।');
+            }
+            $number = $match[1];
+            $matches = $this->rows("SELECT id,role,status,parent_distributor_id FROM users
+                WHERE mobile IN (?,?,?) FOR UPDATE", $number, '91'.$number, '+91'.$number);
+            if (!$matches) throw new DomainException('इस मोबाइल नंबर से कोई अकाउंट नहीं मिला।');
+            if (count($matches) !== 1) throw new DomainException('इस नंबर से कई अकाउंट मिले। Users में नंबर जाँचें।');
+            $retailer = $matches[0];
+            if ($retailer['role'] === 'DISTRIBUTOR') throw new DomainException('यह अकाउंट पहले से डिस्ट्रीब्यूटर है।');
+            if ($retailer['role'] !== 'USER') throw new DomainException('यह अकाउंट रिटेलर नहीं है।');
+            if ($retailer['status'] !== 'ACTIVE') throw new DomainException('पहले रिटेलर का अकाउंट एक्टिव करें।');
+            if ($retailer['parent_distributor_id'] !== null) {
+                throw new DomainException('यह रिटेलर पहले से किसी डिस्ट्रीब्यूटर से जुड़ा है। Users → Detail में Distributor को None (Direct) करके सेव करें।');
+            }
+            $target = (int)$retailer['id'];
             $stmt = $db->prepare("UPDATE users SET role='DISTRIBUTOR' WHERE id=? AND role='USER' AND status='ACTIVE' AND parent_distributor_id IS NULL");
             $stmt->execute([$target]);
             if (!$stmt->rowCount()) throw new DomainException('Use an active independent retailer ID.');

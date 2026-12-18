@@ -14,8 +14,8 @@ $start = static function($target=0) { ?>
 <?php if ($admin): ?>
 <div class="row g-3 mb-4">
 <div class="col-lg-6"><div class="card p-3 h-100"><h5>Make a distributor</h5>
-<p>Use an active independent retailer ID from <a href="/admin/users">Users</a>. Manage blocking and team assignments there.</p>
-<?php $start() ?><input class="form-control w-auto" name="target" type="number" min="1" required placeholder="Retailer ID">
+<p>ऐसे सक्रिय <a href="/admin/users">रिटेलर</a> का मोबाइल नंबर डालें जो किसी डिस्ट्रीब्यूटर से जुड़ा नहीं है।</p>
+<?php $start() ?><input class="form-control w-auto" name="mobile" type="tel" inputmode="tel" maxlength="18" required aria-label="Retailer mobile number" placeholder="10-digit mobile number">
 <button class="btn btn-primary" name="action" value="promote">Make distributor</button></form></div></div>
 <div class="col-lg-6"><div class="card p-3 h-100"><h5>Default PAN rate (₹)</h5>
 <p>Clear an individual rate to restore this default.</p>
