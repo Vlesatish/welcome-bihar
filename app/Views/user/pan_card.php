@@ -686,10 +686,10 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         <input class="pan-input text-uppercase" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" autocapitalize="characters" spellcheck="false" placeholder="ABCDE1234F" required>
                     </div>
                     <div>
-                        <label class="pan-label" for="old_pan">पुराना PAN कार्ड <span class="req-star">*</span></label>
-                        <input class="form-control" id="old_pan" name="old_pan" type="file" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
+                        <label class="pan-label" for="old_pan">पुराना PAN कार्ड <span class="badge bg-secondary-subtle text-secondary ms-1" style="font-size: 0.65rem;">OPTIONAL</span></label>
+                        <input class="form-control" id="old_pan" name="old_pan" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
                             onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
-                        <small id="old_pan_help" class="text-muted">PDF, JPG या PNG · अधिकतम 2 MB</small>
+                        <small id="old_pan_help" class="text-muted">वैकल्पिक · PDF, JPG या PNG · अधिकतम 2 MB</small>
                     </div>
                     <div class="pan-proof-helper">
                         <label class="pan-label">PAN नंबर नहीं पता?</label>
