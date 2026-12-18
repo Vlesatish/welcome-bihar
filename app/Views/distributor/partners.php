@@ -14,10 +14,10 @@ $start = static function($target=0) { ?>
 <?php if ($admin): ?>
 <section class="card p-3 mb-4" id="correction-rates">
 <h5>PAN Correction · Fees &amp; commission</h5>
-<p class="small">एक या कई बदलाव चुनकर उनकी कुल फीस और डिस्ट्रीब्यूटर कमीशन सेट करें। हर कॉम्बिनेशन की दर अलग है। बिना दर के आवेदन नहीं होगा।</p>
+<p class="small">हर पैकेज में शामिल हैं <strong><?= $esc(\App\Services\PanCorrection::commonLabel()) ?></strong>। सिर्फ अतिरिक्त बदलाव चुनें। बेस पैकेज की दर सेव करने के लिए सभी विकल्प खाली छोड़ें।</p>
 <?php $start() ?>
 <div class="d-flex flex-wrap gap-3 w-100 mb-2">
-<?php foreach (\App\Services\PanCorrection::FIELDS as $key=>$title): ?>
+<?php foreach (\App\Services\PanCorrection::extras() as $key=>$title): ?>
 <label><input type="checkbox" name="changes[]" value="<?= $esc($key) ?>"> <?= $esc($title) ?></label>
 <?php endforeach ?>
 </div>
@@ -30,6 +30,7 @@ $start = static function($target=0) { ?>
 <?php $start() ?>
 <input type="hidden" name="action" value="correction_rate">
 <strong class="me-auto"><?= $esc(implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],explode('+',$combo)))) ?></strong>
+<input type="hidden" name="saved_key" value="<?= $esc($combo) ?>">
 <?php foreach(explode('+',$combo) as $key): ?><input type="hidden" name="changes[]" value="<?= $esc($key) ?>"><?php endforeach ?>
 <label>Fee ₹ <input type="number" style="width:100px" name="fee" value="<?= $esc($price['fee']) ?>" min=".01" step=".01" required></label>
 <label>Commission ₹ <input type="number" style="width:100px" name="commission" value="<?= $esc($price['commission']) ?>" min="0" step=".01" required></label>

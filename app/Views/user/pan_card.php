@@ -632,9 +632,10 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
             <div class="border rounded-3 p-3 mb-4 bg-light">
                 <label for="existing_pan" class="pan-label">Existing PAN number *</label>
                 <input class="pan-input text-uppercase mb-3" autocomplete="off" id="existing_pan" name="existing_pan" maxlength="10" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" required>
-                <fieldset><legend class="fs-6 fw-bold">क्या बदलना है? कम से कम एक विकल्प चुनें।</legend>
+                <fieldset><legend class="fs-6 fw-bold">अतिरिक्त बदलाव (वैकल्पिक)</legend>
+                <p class="small">पहले से शामिल हैं <strong><?= e(\App\Services\PanCorrection::commonLabel()) ?></strong>। सिर्फ इन्हीं के लिए कोई विकल्प चुनने की ज़रूरत नहीं है।</p>
                 <div class="d-flex flex-wrap gap-3">
-                <?php foreach (\App\Services\PanCorrection::FIELDS as $key=>$title): ?>
+                <?php foreach (\App\Services\PanCorrection::extras() as $key=>$title): ?>
                     <label><input type="checkbox" name="changes[]" value="<?= e($key) ?>"> <?= e($title) ?></label>
                 <?php endforeach ?>
                 </div></fieldset>
@@ -1981,10 +1982,10 @@ updateMinorGuardianVisibility();
     const inputs = [...document.querySelectorAll('#panCardForm input[name="changes[]"]')];
     const submit = document.getElementById('submitPanBtn');
     function refresh() {
-        const keys = inputs.filter(i=>i.checked).map(i=>i.value).sort();
+        const keys = <?= json_encode(\App\Services\PanCorrection::COMMON) ?>.concat(inputs.filter(i=>i.checked).map(i=>i.value)).sort();
         const fee = fees[keys.join('+')];
         const enough = Number(fee) <= <?= json_encode($userBal) ?>;
-        const message = !keys.length ? 'बदलाव चुनें' :
+        const message =
             keys.includes('name') && keys.includes('full') ? 'नाम की स्पेलिंग या पूरा नाम में से एक चुनें' :
             !fee ? 'इस कॉम्बिनेशन की फीस सेट नहीं है। एडमिन से संपर्क करें।' :
             'कुल फीस ₹' + fee + (enough ? '' : ' · वॉलेट में पर्याप्त बैलेंस नहीं है।');
@@ -1999,11 +2000,6 @@ updateMinorGuardianVisibility();
 })();
 <?php endif ?>
 document.getElementById('panCardForm')?.addEventListener('submit', function(e) {
-    if (this.querySelector?.('input[name="changes[]"]') && !this.querySelector('input[name="changes[]"]:checked')) {
-        e.preventDefault();
-        alert('कृपया करेक्शन का विकल्प चुनें।');
-        return;
-    }
     ['photo', 'signature', 'aadhar_card', 'pan_form'].forEach(function(key) {
         var b64 = document.getElementById(key + '_base64');
         var fInp = document.getElementById('file_' + key);

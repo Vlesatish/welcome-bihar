@@ -6,6 +6,18 @@ use DomainException;
 
 final class PanCorrection
 {
+    public const COMMON = ['address','email','mobile','photo','sign'];
+
+    public static function extras(): array
+    {
+        return array_diff_key(self::FIELDS, array_flip(self::COMMON));
+    }
+
+    public static function commonLabel(): string
+    {
+        return implode(' + ', array_map(fn($key) => self::FIELDS[$key], self::COMMON));
+    }
+
     public const FIELDS = [
         'name'=>'Name spelling', 'full'=>'Full name change', 'father'=>'Father’s name',
         'photo'=>'Photo', 'sign'=>'Signature', 'dob'=>'Date of birth',
@@ -25,8 +37,8 @@ final class PanCorrection
 
     public static function selection($changes): array
     {
-        if (!is_array($changes) || !$changes) throw new DomainException('कम से कम एक बदलाव चुनें।');
-        $selected = [];
+        if (!is_array($changes)) throw new DomainException('कम से कम एक बदलाव चुनें।');
+        $selected = array_intersect_key(self::FIELDS, array_flip(self::COMMON));
         foreach ($changes as $key) {
             if (!is_string($key) || !isset(self::FIELDS[$key])) throw new DomainException('Invalid correction field.');
             $selected[$key] = self::FIELDS[$key];
@@ -39,6 +51,12 @@ final class PanCorrection
     public static function save(array $post): void
     {
         $key = implode('+', array_keys(self::selection($post['changes'] ?? [])));
+        // Preserve the original key when editing older saved combinations.
+        if (isset($post['saved_key'])) {
+            $original = $post['saved_key'];
+            if (!isset(self::pricing()[$original])) throw new DomainException('Refresh the rate list.');
+            $key = $original;
+        }
         $db = Database::getConnection();
         if (isset($post['remove'])) {
             $db->prepare("DELETE FROM settings WHERE setting_key=?")->execute(['pan.correction.'.$key]);
