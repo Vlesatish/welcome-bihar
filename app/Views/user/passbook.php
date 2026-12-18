@@ -1,238 +1,136 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
-
-<!-- Modern Clean Styles for Passbook -->
 <style>
-.dash-glass-card {
-    border-radius: 8px;
-    padding: 1rem 1.25rem;
-    position: relative;
-    overflow: hidden;
-}
-.card-glass-blue {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-}
-.stat-icon-glass {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    background: rgba(37, 99, 235, 0.14);
-    color: #1d4ed8;
-    border: 1px solid rgba(191, 219, 254, 0.9);
-}
-.stat-label-text {
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    color: #475569;
-}
-.stat-val-text {
-    font-size: 1.55rem;
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.5px;
-}
-.filter-ctrl, .filter-select, .filter-btn {
-    height: 36px !important;
-    font-size: 13px !important;
-    border-radius: 6px !important;
-}
-.filter-ctrl:focus, .filter-select:focus {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-}
-.table-passbook th {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #475569;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-    background-color: #f8fafc;
-    border-bottom: 2px solid #e2e8f0;
-    white-space: nowrap;
-    padding: 0.65rem 0.75rem;
-}
-.table-passbook td {
-    font-size: 0.82rem;
-    vertical-align: middle;
-    padding: 0.65rem 0.75rem;
-    border-color: #f1f5f9;
-}
-.table-passbook tbody tr:hover {
-    background-color: #f8fafc;
+.pb-ledger{max-width:1240px;margin:auto;color:#152947;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pb-ledger .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pb-ledger h1{font-size:1.3rem;font-weight:700;margin:0}
+.pb-ledger .btn,.pb-ledger summary{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;min-height:42px;font-weight:600;font-size:.9rem}
+.pb-ledger .balance{background:linear-gradient(110deg,#153998,#286af5);padding:20px;border-radius:16px;color:white;margin:14px 0;box-shadow:0 5px 15px #234abe20}
+.pb-ledger .balance strong{display:block;font-size:1.8rem;letter-spacing:-.03em}
+.pb-ledger .sheet{border:1px solid #e1e8f3;background:white;border-radius:16px;box-shadow:0 4px 14px #13386d08}
+.pb-ledger details{padding:10px 16px}
+.pb-ledger summary{display:flex;justify-content:space-between;list-style:none;cursor:pointer}
+.pb-ledger summary::-webkit-details-marker{display:none}
+.pb-ledger details[open] .bi-chevron-down{transform:rotate(180deg)}
+.pb-ledger form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:end;gap:10px;padding:8px 0}
+.pb-ledger label,.pb-ledger .muted{color:#526681;font-size:.82rem}
+.pb-ledger :is(input,select){margin-top:4px;min-width:0;width:100%;height:44px;font-size:1rem;border-radius:9px}
+.pb-ledger .entry{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:12px;align-items:center;padding:16px;border-top:1px solid #eaf0f7;font-size:.95rem}
+.pb-ledger .head{font-size:.8rem;background:#f5f8fd;color:#526681;font-weight:600}
+.pb-ledger .entry:not(.head):hover{background:#f9fbff}
+.pb-ledger .kind{display:flex;gap:10px;align-items:center}
+.pb-ledger .kind i{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:12px;background:#ffedf0;color:#bc3049}
+.pb-ledger .credit i{background:#def8ef;color:#087857}
+.pb-ledger .mobile-label{display:none}
+.pb-ledger .page-link{min-width:40px;min-height:42px;text-align:center;padding:10px 6px}
+@media(max-width:850px){
+.pb-ledger .entry{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);padding:14px 12px;gap:6px 8px}
+.pb-ledger .head{display:none}
+.pb-ledger .amount{grid-area:1/2;align-self:start}
+.pb-ledger .when{grid-column:1;grid-row:2}
+.pb-ledger .closing{grid-column:2;grid-row:2;font-size:.85rem}
+.pb-ledger .mobile-label{display:block;color:#526681;font-weight:400;font-size:.76rem}
+.pb-ledger .kind{align-items:start;gap:6px}
+.pb-ledger .kind i{flex-basis:26px;height:26px;border-radius:8px}
+.pb-ledger .balance{padding:14px}
+.pb-ledger .balance strong{font-size:1.45rem}
+.pb-ledger .btn{min-height:44px}
+.pb-ledger .pagination{flex-wrap:wrap}
+.pb-ledger h1{font-size:1.08rem}
 }
 </style>
-
-<!-- Title & Quick Actions -->
-<div class="row align-items-center mb-3 g-2">
-    <div class="col-md-6">
-        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-wallet2 text-primary"></i>
-            <span>Wallet Passbook</span>
-            <span class="badge bg-primary-subtle text-primary border rounded-pill px-2.5 small"><?= number_format($totalRecords ?? count($transactions)) ?></span>
-        </h1>
+<div class="pb-ledger py-2">
+    <div class="bar">
+        <h1>Wallet Passbook</h1>
+        <a class="btn btn-outline-success" href="/wallet/passbook/export-csv?<?= e(http_build_query($_GET)) ?>"><i class="bi bi-download"></i> CSV</a>
     </div>
-    <div class="col-md-6 text-md-end d-flex gap-2 justify-content-md-end flex-wrap">
-        <a href="/wallet/passbook/export-csv?<?= http_build_query($_GET) ?>" class="btn btn-sm btn-outline-success fw-semibold rounded-pill px-3 shadow-2xs">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
-        </a>
-        <a href="/wallet/topup" class="btn btn-sm btn-warning fw-bold rounded-pill px-3 shadow-2xs text-dark" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: none; color: #fff !important;">
-            <i class="bi bi-qr-code-scan me-1"></i> Top Up
-        </a>
-    </div>
-</div>
-
-<!-- Compact Fresh Balance Card -->
-<div class="row g-3 mb-3">
-    <div class="col-sm-8 col-md-5 col-lg-4">
-        <div class="dash-glass-card card-glass-blue">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="stat-label-text">Available Balance</span>
-                <div class="stat-icon-glass">
-                    <i class="bi bi-wallet2"></i>
-                </div>
-            </div>
-            <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-1">
-                <div class="stat-val-text font-monospace" style="color: #1d4ed8;">₹<?= number_format($balance, 2) ?></div>
-                <a href="/wallet/topup" class="btn btn-sm btn-primary fw-bold rounded-pill px-3 py-1.5 shadow-sm d-inline-flex align-items-center gap-1" style="white-space: nowrap;">
-                    <i class="bi bi-plus-circle-fill"></i>
-                    <span>Add Balance</span>
-                </a>
-            </div>
+    <div class="bar balance">
+        <div><small><i class="bi bi-wallet2 me-1"></i> Available balance</small>
+            <strong>₹<?= number_format($balance, 2) ?></strong>
         </div>
+        <a href="/wallet/topup" class="btn btn-light text-primary"><i class="bi bi-plus-lg"></i> Top Up</a>
     </div>
-</div>
-
-<!-- Compact Filters Card -->
-<div class="card mb-3 shadow-sm border rounded-3 bg-white" style="border: 1px solid #e2e8f0;">
-    <div class="card-body p-2.5">
-        <form method="GET" action="/wallet/passbook" class="row g-2 align-items-center">
-            <div class="col-md-3">
-                <select name="type" class="form-select form-select-sm filter-ctrl">
+    <div class="sheet">
+        <details <?= !empty($filters) ? 'open' : '' ?>>
+            <summary>
+                <span>Transactions <span class="badge rounded-pill bg-primary ms-1"><?= number_format($totalRecords ?? count($transactions)) ?></span></span>
+                <span class="text-primary"><i class="bi bi-sliders"></i> Filters <i class="bi bi-chevron-down ms-1"></i></span>
+            </summary>
+            <form method="get" action="/wallet/passbook">
+                <label>Type<select name="type" class="form-select">
                     <option value="">All Types</option>
                     <option value="TOPUP_CREDIT" <?= ($type ?? '') === 'TOPUP_CREDIT' ? 'selected' : '' ?>>Recharge</option>
                     <option value="APPLICATION_FEE_DEBIT" <?= ($type ?? '') === 'APPLICATION_FEE_DEBIT' ? 'selected' : '' ?>>Application Fee</option>
                     <option value="COMMISSION_CREDIT" <?= ($type ?? '') === 'COMMISSION_CREDIT' ? 'selected' : '' ?>>Commission</option>
                     <option value="REFUND_CREDIT" <?= ($type ?? '') === 'REFUND_CREDIT' ? 'selected' : '' ?>>Refund</option>
                     <option value="ADMIN_ADJUSTMENT" <?= ($type ?? '') === 'ADMIN_ADJUSTMENT' ? 'selected' : '' ?>>Adjustment</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <select name="direction" class="form-select form-select-sm filter-ctrl">
-                    <option value="">All Flow</option>
+                </select></label>
+                <label>Direction<select name="direction" class="form-select">
+                    <option value="">All directions</option>
                     <option value="CREDIT" <?= ($direction ?? '') === 'CREDIT' ? 'selected' : '' ?>>Credit (+)</option>
                     <option value="DEBIT" <?= ($direction ?? '') === 'DEBIT' ? 'selected' : '' ?>>Debit (-)</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <input type="date" name="start_date" class="form-control form-control-sm filter-ctrl" value="<?= e($startDate ?? '') ?>" title="From Date">
-            </div>
-            <div class="col-md-2">
-                <input type="date" name="end_date" class="form-control form-control-sm filter-ctrl" value="<?= e($endDate ?? '') ?>" title="To Date">
-            </div>
-            <div class="col-md-3 d-flex gap-2">
-                <button type="submit" class="btn btn-sm btn-primary filter-ctrl fw-semibold flex-grow-1 shadow-2xs">
-                    <i class="bi bi-filter me-1"></i> Filter
-                </button>
-                <a href="/wallet/passbook" class="btn btn-sm btn-outline-danger filter-ctrl" title="Reset filters">
-                    <i class="bi bi-arrow-counterclockwise"></i>
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Ledger Table (Minimal & Clean) -->
-<div class="card shadow-sm border rounded-3 bg-white mb-4 overflow-hidden" style="border: 1px solid #e2e8f0;">
-    <div class="card-body p-0">
-        <?php if (empty($transactions)): ?>
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-receipt-cutoff fs-2 opacity-50 d-block mb-1"></i>
-                <h5 class="h6 fw-bold text-dark mb-1">No Transactions Found</h5>
-                <p class="small text-muted mb-0">No records match the selected filter criteria.</p>
-            </div>
+                </select></label>
+                <label>From<input type="date" name="start_date" class="form-control" value="<?= e($startDate ?? '') ?>"></label>
+                <label>To<input type="date" name="end_date" class="form-control" value="<?= e($endDate ?? '') ?>"></label>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary flex-fill">Apply</button>
+                    <a class="btn btn-outline-secondary flex-fill" href="/wallet/passbook">Reset</a>
+                </div>
+            </form>
+        </details>
+        <?php if (!$transactions): ?>
+            <div class="text-center py-5 muted border-top"><i class="bi bi-receipt d-block fs-3"></i>No transactions found</div>
         <?php else: ?>
-            <div class="table-responsive">
-                <table class="table table-passbook align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th class="ps-3">Txn Reference</th>
-                            <th>Transaction</th>
-                            <th>Date</th>
-                            <th class="text-end">Amount</th>
-                            <th class="text-end pe-3">Balance</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($transactions as $tx): ?>
-                            <?php
-                                $isCredit = ($tx['direction'] === 'CREDIT');
-                                $rawDesc = $tx['description_en'] ?: ($tx['description_hi'] ?: '');
-                                $rawType = $tx['type'] ?? '';
+            <div class="entry head"><span>Transaction</span><span>Date &amp; time</span><span class="text-end">Amount</span><span class="text-end">Balance after</span></div>
+            <?php foreach ($transactions as $tx): ?>
+                <?php
+                    $isCredit = ($tx['direction'] === 'CREDIT');
+                    $rawDesc = $tx['description_en'] ?: ($tx['description_hi'] ?: '');
+                    $rawType = $tx['type'] ?? '';
 
-                                if (stripos($rawDesc, 'recharge') !== false || stripos($rawDesc, 'topup') !== false || $rawType === 'TOPUP_CREDIT') {
-                                    $title = 'Wallet Recharge';
-                                } elseif (stripos($rawDesc, 'application') !== false || stripos($rawDesc, 'service fee') !== false || $rawType === 'APPLICATION_FEE_DEBIT') {
-                                    $title = 'Application Fee';
-                                } elseif (stripos($rawDesc, 'commission') !== false || $rawType === 'COMMISSION_CREDIT') {
-                                    $title = 'Commission';
-                                } elseif (stripos($rawDesc, 'refund') !== false || $rawType === 'REFUND_CREDIT') {
-                                    $title = 'Refund';
-                                } else {
-                                    $title = 'Adjustment';
-                                }
+                    if (stripos($rawDesc, 'recharge') !== false || stripos($rawDesc, 'topup') !== false || $rawType === 'TOPUP_CREDIT') {
+                        $title = 'Wallet Recharge';
+                    } elseif (stripos($rawDesc, 'application') !== false || stripos($rawDesc, 'service fee') !== false || $rawType === 'APPLICATION_FEE_DEBIT') {
+                        $title = 'Application Fee';
+                    } elseif (stripos($rawDesc, 'commission') !== false || $rawType === 'COMMISSION_CREDIT') {
+                        $title = 'Commission';
+                    } elseif (stripos($rawDesc, 'refund') !== false || $rawType === 'REFUND_CREDIT') {
+                        $title = 'Refund';
+                    } else {
+                        $title = 'Adjustment';
+                    }
 
-                                // Extract short reference or batch if available
-                                preg_match('/(BATCH-[A-Za-z0-9\-]+|WB-[A-Za-z0-9\-]+|TXN-[A-Za-z0-9\-]+)/', $rawDesc, $match);
-                                $refTag = $match[1] ?? '';
-                            ?>
-                            <tr>
-                                <td class="ps-3 font-monospace small fw-bold text-dark">
-                                    <?= e($tx['txn_ref']) ?>
-                                </td>
-                                <td>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 26px; height: 26px; font-size: 0.75rem; background: <?= $isCredit ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.12)' ?>; color: <?= $isCredit ? '#059669' : '#dc2626' ?>;">
-                                            <i class="bi bi-arrow-<?= $isCredit ? 'down-left' : 'up-right' ?>"></i>
-                                        </span>
-                                        <div>
-                                            <span class="fw-semibold text-dark"><?= e($title) ?></span>
-                                            <?php if ($refTag && $refTag !== $tx['txn_ref']): ?>
-                                                <span class="font-monospace text-muted small ms-1" style="font-size: 0.7rem;">#<?= e($refTag) ?></span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="small text-muted" style="white-space: nowrap;">
-                                    <?= date('d M, h:i A', strtotime($tx['created_at'])) ?>
-                                </td>
-                                <td class="text-end font-monospace fw-bold <?= $isCredit ? 'text-success' : 'text-danger' ?>">
-                                    <?= $isCredit ? '+' : '-' ?>₹<?= number_format($tx['amount'], 2) ?>
-                                </td>
-                                <td class="text-end pe-3 font-monospace fw-bold text-dark">
-                                    ₹<?= number_format($tx['balance_after'], 2) ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-
+                    // Extract short reference or batch if available
+                    preg_match('/(BATCH-[A-Za-z0-9\-]+|WB-[A-Za-z0-9\-]+|TXN-[A-Za-z0-9\-]+)/', $rawDesc, $match);
+                    $refTag = $match[1] ?? '';
+                ?>
+                <article class="entry">
+                    <div class="kind <?= $isCredit ? 'credit' : '' ?>">
+                        <i class="bi bi-arrow-<?= $isCredit ? 'down-left' : 'up-right' ?>"></i>
+                        <div>
+                            <strong><?= e($title) ?></strong>
+                            <div class="muted"><?= e($tx['txn_ref']) ?></div>
+                            <?php if ($refTag && $refTag !== $tx['txn_ref']): ?>
+                                <div class="muted">#<?= e($refTag) ?></div>
+                            <?php endif ?>
+                        </div>
+                    </div>
+                    <div class="when muted"><?= date('d M Y, h:i A', strtotime($tx['created_at'])) ?></div>
+                    <strong class="amount text-end <?= $isCredit ? 'text-success' : 'text-danger' ?>">
+                        <?= $isCredit ? '+' : '−' ?>₹<?= number_format($tx['amount'], 2) ?>
+                    </strong>
+                    <div class="closing text-end"><span class="mobile-label">Balance after</span>₹<?= number_format($tx['balance_after'], 2) ?></div>
+                </article>
+            <?php endforeach ?>
             <!-- Pagination -->
             <?php if (($totalPages ?? 1) > 1): ?>
-                <div class="card-footer bg-white border-top py-2.5 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="card-footer  border-top py-3 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="small text-muted" style="font-size: 0.75rem;">
-                        Page <?= $page ?> of <?= $totalPages ?> (Total <?= number_format($totalRecords) ?> records)
+                        Page <?= $page ?> of <?= $totalPages ?>
                     </div>
                     <ul class="pagination pagination-sm mb-0">
                         <?php if ($page > 1): ?>
                             <li class="page-item">
-                                <a class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>">&laquo;</a>
+                                <a aria-label="Previous page" class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>">&laquo;</a>
                             </li>
                         <?php endif; ?>
 
@@ -244,7 +142,7 @@
 
                         <?php if ($page < $totalPages): ?>
                             <li class="page-item">
-                                <a class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>">&raquo;</a>
+                                <a aria-label="Next page" class="page-link" href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>">&raquo;</a>
                             </li>
                         <?php endif; ?>
                     </ul>
@@ -253,5 +151,4 @@
         <?php endif; ?>
     </div>
 </div>
-
 <?php require dirname(__DIR__) . '/layouts/footer.php'; ?>
