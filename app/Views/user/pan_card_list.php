@@ -496,6 +496,9 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <span>Pending</span>
                 <span class="badge bg-warning text-dark rounded-pill"><?= $pendingCount ?></span>
             </a>
+            <a href="?status=OBJECTION" class="req-filter-pill <?= $statusFilter === 'OBJECTION' ? 'active' : '' ?>">
+                Objections <span class="badge bg-danger"><?= (int)$counts['objection_count'] ?></span>
+            </a>
             <a href="?status=COMPLETED<?= $search !== '' ? '&search=' . urlencode($search) : '' ?>" 
                class="req-filter-pill <?= $statusFilter === 'COMPLETED' ? 'active' : '' ?>">
                 <span>Completed</span>
@@ -536,6 +539,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                     $isToday = date('Y-m-d', strtotime($req['created_at'])) === date('Y-m-d');
                     $datePrefix = $isToday ? 'Today | ' : '';
 
+                    $objection = json_decode($fields['pan_objection'] ?? 'null',true);
                     $photoUrl = $fields['photo'] ?? null;
                     $sigUrl = $fields['signature'] ?? null;
                     $aadharUrl = $fields['aadhar_card'] ?? null;
@@ -567,7 +571,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             <?php endif ?>
                             <?php else: ?><strong class="text-dark fs-6">New Pan Card Apply</strong><?php endif ?>
                             <span class="badge <?= $badgeClass ?> px-2.5 py-1 fw-bold text-uppercase" style="font-size: 0.72rem;">
-                                <?= e($st) ?>
+                                <?= $objection ? 'OBJECTION' : e($st) ?>
                             </span>
                             <span class="badge bg-secondary-subtle text-secondary border px-2 py-0.5" style="font-size: 0.70rem;">
                                 PAN
@@ -580,7 +584,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                                     <span>रसीद देखें</span>
                                 </button>
                             <?php endif; ?>
-                            <?php if ($isStaffOrAdmin): ?>
+                            <?php if ($isStaffOrAdmin && !$objection): ?>
                                 <button type="button" class="btn btn-sm text-white fw-bold px-3 py-1.5 shadow-2xs rounded-pill" style="background:#ff7700; border-color:#ff7700; font-size: 0.78rem;" onclick="openProcessStatusModal(<?= (int)$req['id'] ?>)" title="Process Request, Update Status, Remarks and Upload Receiving Slip">
                                     <i class="bi bi-gear-wide-connected me-1"></i> Process / Status
                                 </button>
@@ -588,6 +592,37 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         </div>
                     </div>
 
+                    <?php if ($objection || ($isStaffOrAdmin && (int)$req['user_id'] !== (int)$currentUser['id'] && in_array($st,['PENDING','IN_PROCESS','UNDER_REVIEW'],true) && !$req['is_refunded'] && !$req['is_commission_paid'])): ?>
+                    <details class="mx-3 my-2 border rounded p-2" <?= $objection ? 'open' : '' ?>>
+                        <summary class="fw-bold text-danger"><?= $objection ? 'Document objection' : 'Raise document objection' ?></summary>
+                        <form class="mt-2" method="post" action="/services/pan-card/documents" enctype="multipart/form-data">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="application_id" value="<?= (int)$req['id'] ?>">
+                            <input type="hidden" name="correction" value="<?= (int)$correction ?>">
+                            <?php if ($objection): ?>
+                                <p class="mb-2"><?= e($objection['reason']) ?></p>
+                                <?php foreach ($objection['docs'] as $key): ?>
+                                    <label class="d-block mb-2"><?= e(self::DOCUMENTS[$key]) ?>
+                                    <?php if ((int)$currentUser['id'] === (int)$req['user_id']): ?>
+                                        <input class="form-control" type="file" name="<?= e($key) ?>" required accept=".jpg,.jpeg,.png<?= in_array($key,['photo','signature']) ? '' : ',.pdf' ?>">
+                                    <?php endif ?>
+                                    </label>
+                                <?php endforeach ?>
+                                <?php if ((int)$currentUser['id'] === (int)$req['user_id']): ?>
+                                    <input type="hidden" name="ticket" value="<?= e($objection['ticket']) ?>">
+                                    <small>हर फाइल अधिकतम 2 MB · फोटो और साइन JPG/PNG · बाकी के लिए PDF भी मान्य</small>
+                                    <button name="resubmit" value="1" class="btn btn-success btn-sm">Resubmit · ₹0</button>
+                                <?php endif ?>
+                            <?php else: ?>
+                                <?php foreach (self::DOCUMENTS as $key=>$label): if (!$correction && $key==='old_pan') continue; ?>
+                                    <label class="me-3"><input type="checkbox" name="docs[]" value="<?= $key ?>"> <?= e($label) ?></label>
+                                <?php endforeach ?>
+                                <textarea class="form-control my-2" name="reason" maxlength="500" required placeholder="कौन सा दस्तावेज क्यों बदलना है?"></textarea>
+                                <button class="btn btn-outline-danger btn-sm">Send objection</button>
+                            <?php endif ?>
+                        </form>
+                    </details>
+                    <?php endif ?>
                     <!-- Card Meta Subline -->
                     <div class="px-3 py-1.5 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2 text-muted" style="font-size: 0.74rem;">
                         <div>

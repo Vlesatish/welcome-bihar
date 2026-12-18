@@ -47,6 +47,11 @@ trait ApplicationStatusTrait
                 throw new Exception("Application record not found.");
             }
 
+            if ($app['service_code'] === 'pan_card' && $app['status'] === 'UNDER_REVIEW') {
+                $hold = $db->prepare("SELECT 1 FROM application_field_values WHERE application_id=? AND field_name='pan_objection' FOR UPDATE");
+                $hold->execute([$appId]);
+                if ($hold->fetchColumn()) throw new Exception('Wait for the requested PAN documents before processing.');
+            }
             $currentStatus = $app['status'];
 
             // Strict Self-Processing Protection: A user must never process their own submitted application

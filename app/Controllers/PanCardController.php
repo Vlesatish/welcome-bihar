@@ -13,6 +13,8 @@ use PDO;
 
 class PanCardController
 {
+    use Traits\PanReviewTrait;
+
     private PDO $db;
 
     public function __construct()
@@ -169,7 +171,11 @@ class PanCardController
         $kindFilter = $correction ? "a.app_ref LIKE 'WB-COR-%'" : "a.app_ref NOT LIKE 'WB-COR-%'";
         $where[] = $kindFilter;
 
-        if ($statusFilter === 'PENDING') {
+        $objectionSql = "EXISTS (SELECT 1 FROM application_field_values ob WHERE ob.application_id=a.id AND ob.field_name='pan_objection')";
+        if ($statusFilter === 'OBJECTION') {
+            $where[] = $objectionSql;
+        } elseif ($statusFilter === 'PENDING') {
+            $where[] = "NOT {$objectionSql}";
             $where[] = "a.status IN ('PENDING', 'IN_PROCESS', 'UNDER_REVIEW')";
         } elseif ($statusFilter === 'COMPLETED' || $statusFilter === 'APPROVED') {
             $where[] = "a.status IN ('COMPLETED', 'APPROVED')";
@@ -251,7 +257,8 @@ class PanCardController
         $countStmt = $this->db->prepare("
             SELECT 
                 COUNT(*) as total_count,
-                SUM(CASE WHEN a.status IN ('PENDING', 'IN_PROCESS', 'UNDER_REVIEW') THEN 1 ELSE 0 END) as pending_count,
+                SUM({$objectionSql}) as objection_count,
+                SUM(CASE WHEN a.status IN ('PENDING', 'IN_PROCESS', 'UNDER_REVIEW') AND NOT {$objectionSql} THEN 1 ELSE 0 END) as pending_count,
                 SUM(CASE WHEN a.status IN ('COMPLETED', 'APPROVED') THEN 1 ELSE 0 END) as completed_count,
                 SUM(CASE WHEN a.status = 'REJECTED' THEN 1 ELSE 0 END) as rejected_count
             FROM applications a
@@ -434,6 +441,7 @@ class PanCardController
             // 5. Begin DB Transaction
             $this->db->beginTransaction();
 
+            $this->checkDuplicate($panDataTypeId, $aadhaarNo, $correction ? $details['existing_pan'] : null);
             $appRef = ($correction ? 'WB-COR-' : 'WB-') . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
             $parentDistributorId = !empty($user['parent_distributor_id']) ? (int)$user['parent_distributor_id'] : null;
 
@@ -1125,6 +1133,7 @@ class PanCardController
             $where = ["(a.application_code = 'PAN_CARD' OR a.data_type_id = :pan_dt_id)"];
             $params = [':pan_dt_id' => $panDataTypeId];
 
+            $where[] = "NOT EXISTS (SELECT 1 FROM application_field_values ob WHERE ob.application_id=a.id AND ob.field_name='pan_objection')";
             $where[] = "a.app_ref NOT LIKE 'WB-COR-%'";
             if ($statusParam === 'ALL') {
                 // Return any status (useful for document upload lookup)
@@ -1247,7 +1256,7 @@ class PanCardController
     private function resolvePanAppId(array $payload): int
     {
         $panDtId = $this->getPanDataTypeId();
-        $panScopeSql = "a.app_ref NOT LIKE 'WB-COR-%' AND (a.application_code = 'PAN_CARD' OR a.data_type_id = ?)";
+        $panScopeSql = "NOT EXISTS (SELECT 1 FROM application_field_values ob WHERE ob.application_id=a.id AND ob.field_name='pan_objection') AND a.app_ref NOT LIKE 'WB-COR-%' AND (a.application_code = 'PAN_CARD' OR a.data_type_id = ?)";
 
         $appId = (int)($payload['app_id'] ?? $payload['id'] ?? 0);
         if ($appId > 0) {

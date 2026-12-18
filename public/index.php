@@ -733,6 +733,11 @@ try {
             break;
 
         // Pan Card Service (Sirf Aadhaar Card Se)
+        case '/services/pan-card/documents':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PanCardController())->reviewDocuments();
+            break;
+
         case '/services/pan-card/correction':
             $ctrl = new \App\Controllers\PanCardController();
             if ($requestMethod === 'POST') $ctrl->apply(true);

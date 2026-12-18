@@ -637,6 +637,7 @@ class ApplicationCodeFieldService
     {
         $storBase = realpath(dirname(__DIR__, 2) . '/storage/uploads');
         $pubBase = realpath(dirname(__DIR__, 2) . '/public/uploads');
+        $privatePan = realpath(dirname(__DIR__, 2) . '/storage/private/old-pan');
         foreach ($filePaths as $path) {
             if (!empty($path) && is_file($path)) {
                 $real = realpath($path);
@@ -644,7 +645,7 @@ class ApplicationCodeFieldService
                     $normReal = str_replace('\\', '/', $real);
                     $normStor = $storBase ? str_replace('\\', '/', $storBase) : '';
                     $normPub = $pubBase ? str_replace('\\', '/', $pubBase) : '';
-                    if (($normStor && str_starts_with($normReal, $normStor)) || ($normPub && str_starts_with($normReal, $normPub))) {
+                    if (($privatePan && str_starts_with($real, $privatePan . DIRECTORY_SEPARATOR)) || ($normStor && str_starts_with($normReal, $normStor)) || ($normPub && str_starts_with($normReal, $normPub))) {
                         @unlink($real);
                     }
                 }
