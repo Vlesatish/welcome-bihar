@@ -13,7 +13,7 @@ use PDO;
 class AadhaarPanService
 {
     public const DEFAULT_API_URL = 'https://tech4point.shop/api/v12/pan-find.php';
-    public const DEFAULT_API_KEY = 'AK474217';
+    public const DEFAULT_API_KEY = '';
 
     /**
      * Load Aadhaar to PAN API configuration from settings table / env

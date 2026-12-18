@@ -600,7 +600,7 @@ class SystemUpdateService
                        VALUES
                        ('aadhaar_pan_enabled', '1', 'PAN', 'Enable Aadhaar to PAN Finder service'),
                        ('aadhaar_pan_api_url', 'https://tech4point.shop/api/v12/pan-find.php', 'PAN', 'Tech4Point Aadhaar to PAN API Endpoint URL'),
-                       ('aadhaar_pan_api_key', 'AK474217', 'PAN', 'Tech4Point Aadhaar to PAN API Key'),
+                       ('aadhaar_pan_api_key', '', 'PAN', 'Tech4Point Aadhaar to PAN API Key'),
                        ('aadhaar_pan_fee', '0.00', 'PAN', 'Wallet fee per successful Aadhaar to PAN lookup (0 = free)')");
 
             self::$schemaChecked = true;

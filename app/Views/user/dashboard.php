@@ -40,6 +40,111 @@ window.filterByStatus = function (st) {
 };
 </script>
 
+<style>
+.ret-quick-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.75rem 0.85rem;
+    text-decoration: none;
+    color: #0f172a;
+    height: 100%;
+    transition: all 0.18s ease;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    position: relative;
+}
+.ret-quick-tile:hover {
+    border-color: #93c5fd;
+    background: #f8fafc;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.14);
+    color: #0f172a;
+}
+.ret-quick-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+.ret-quick-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.ret-quick-sub {
+    font-size: 0.69rem;
+    color: #64748b;
+    margin-top: 2px;
+}
+</style>
+
+<!-- 0. Quick Services Bar -->
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/applications/new" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #f5f3ff; color: #7c3aed;"><i class="bi bi-file-earmark-plus-fill"></i></span>
+            <div>
+                <div class="ret-quick-title">New Application</div>
+                <div class="ret-quick-sub">RTPS / Citizen</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/services/pan-card" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #eff6ff; color: #1d4ed8;"><i class="bi bi-person-vcard-fill"></i></span>
+            <div>
+                <div class="ret-quick-title">PAN Apply</div>
+                <div class="ret-quick-sub">New PAN Card</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/services/pan-card/correction" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #fef3c7; color: #b45309;"><i class="bi bi-pencil-square"></i></span>
+            <div>
+                <div class="ret-quick-title">PAN Correction</div>
+                <div class="ret-quick-sub">Update Details</div>
+            </div>
+            <span class="wb-new-blink position-absolute top-0 end-0 m-1" style="margin-left: 0;">NEW</span>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/services/aadhaar-to-pan" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #ecfdf5; color: #059669;"><i class="bi bi-search"></i></span>
+            <div>
+                <div class="ret-quick-title">Aadhaar to PAN</div>
+                <div class="ret-quick-sub">Instant Find</div>
+            </div>
+            <span class="wb-new-blink position-absolute top-0 end-0 m-1" style="margin-left: 0;">NEW</span>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/wallet/topup" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #fffbeb; color: #d97706;"><i class="bi bi-qr-code-scan"></i></span>
+            <div>
+                <div class="ret-quick-title">Top-Up Wallet</div>
+                <div class="ret-quick-sub">Instant UPI</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <a href="/wallet/passbook" class="ret-quick-tile">
+            <span class="ret-quick-icon" style="background: #ecfeff; color: #0891b2;"><i class="bi bi-receipt"></i></span>
+            <div>
+                <div class="ret-quick-title">Passbook</div>
+                <div class="ret-quick-sub">Wallet History</div>
+            </div>
+        </a>
+    </div>
+</div>
+
 <!-- 1. Executive Clickable Status Cards (Exact match to Admin & Operator Dashboard) -->
 <div class="row g-3 mb-3" id="statusCardsRow">
 

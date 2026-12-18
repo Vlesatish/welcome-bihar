@@ -403,7 +403,7 @@
         <?php
             $a2pEnabled = ((int)($settings['aadhaar_pan_enabled'] ?? 1) === 1);
             $a2pApiUrl = trim((string)($settings['aadhaar_pan_api_url'] ?? \App\Services\AadhaarPanService::DEFAULT_API_URL));
-            $a2pHasKey = !empty($settings['aadhaar_pan_api_key']) || !empty($_ENV['AADHAAR_PAN_API_KEY']) || getenv('AADHAAR_PAN_API_KEY') !== false || \App\Services\AadhaarPanService::DEFAULT_API_KEY !== '';
+            $a2pHasKey = !empty($settings['aadhaar_pan_api_key']) || !empty($_ENV['AADHAAR_PAN_API_KEY']) || getenv('AADHAAR_PAN_API_KEY') !== false;
             $a2pFee = number_format(max(0.0, (float)($settings['aadhaar_pan_fee'] ?? 0)), 2, '.', '');
         ?>
         <div class="col-12" id="aadhaar-pan-settings">

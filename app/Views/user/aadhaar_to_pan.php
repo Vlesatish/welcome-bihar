@@ -9,6 +9,9 @@ $serviceFee = isset($serviceFee) ? (float)$serviceFee : 0.00;
 $result = $result ?? null;
 $recentLogs = isset($recentLogs) && is_array($recentLogs) ? $recentLogs : [];
 $totalLogs = count($recentLogs);
+$adminStats = isset($adminStats) && is_array($adminStats) ? $adminStats : [];
+$searchQuery = isset($searchQuery) ? (string)$searchQuery : '';
+$statusFilter = isset($statusFilter) ? (string)$statusFilter : '';
 ?>
 
 <div class="row g-3 g-lg-4 py-3">
@@ -113,13 +116,50 @@ $totalLogs = count($recentLogs);
 
     <!-- RIGHT: Recent Aadhaar to PAN History (Matches Recent Top-Up Orders style) -->
     <div class="col-12 col-lg-7 col-xl-8">
+        <?php if ($isAdmin): ?>
+            <div class="row g-2 mb-3">
+                <div class="col-4">
+                    <div class="card shadow-2xs border rounded-3 bg-white p-2.5">
+                        <div class="text-muted text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 0.04em;">Today</div>
+                        <div class="fw-bold text-success font-monospace fs-5">₹<?= number_format((float)($adminStats['today_fee'] ?? 0), 2) ?></div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="card shadow-2xs border rounded-3 bg-white p-2.5">
+                        <div class="text-muted text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 0.04em;">This Month</div>
+                        <div class="fw-bold text-primary font-monospace fs-5">₹<?= number_format((float)($adminStats['month_fee'] ?? 0), 2) ?></div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="card shadow-2xs border rounded-3 bg-white p-2.5">
+                        <div class="text-muted text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 0.04em;">Total · <?= (int)($adminStats['found_count'] ?? 0) ?> Found</div>
+                        <div class="fw-bold text-dark font-monospace fs-5">₹<?= number_format((float)($adminStats['total_fee'] ?? 0), 2) ?></div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="card shadow-sm border rounded-3 bg-white" style="border: 1px solid #e2e8f0;">
-            <div class="card-header bg-white py-3 px-3.5 border-bottom d-flex align-items-center justify-content-between">
+            <div class="card-header bg-white py-3 px-3.5 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-clock-history text-primary"></i>
                     <h2 class="h6 fw-bold mb-0 text-dark">Recent Aadhaar to PAN</h2>
+                    <span class="badge bg-light text-secondary border font-monospace" id="a2pCountBadge"><?= $totalLogs ?> Records</span>
                 </div>
-                <span class="badge bg-light text-secondary border font-monospace" id="a2pCountBadge"><?= $totalLogs ?> Records</span>
+                <?php if ($isAdmin): ?>
+                    <form method="GET" action="/services/aadhaar-to-pan" class="d-flex align-items-center gap-1.5 flex-wrap">
+                        <input type="text" name="q" class="form-control form-control-sm" style="width: 175px;" placeholder="Aadhaar / PAN / User" value="<?= e($searchQuery) ?>">
+                        <select name="status" class="form-select form-select-sm" style="width: 105px;">
+                            <option value="">All</option>
+                            <option value="SUCCESS" <?= $statusFilter === 'SUCCESS' ? 'selected' : '' ?>>Found</option>
+                            <option value="FAILED" <?= $statusFilter === 'FAILED' ? 'selected' : '' ?>>Failed</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold px-2.5"><i class="bi bi-search"></i></button>
+                        <?php if ($searchQuery !== '' || $statusFilter !== ''): ?>
+                            <a href="/services/aadhaar-to-pan" class="btn btn-sm btn-outline-secondary px-2" title="Clear"><i class="bi bi-x-lg"></i></a>
+                        <?php endif; ?>
+                    </form>
+                <?php endif; ?>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -134,6 +174,9 @@ $totalLogs = count($recentLogs);
                                 <?php endif; ?>
                                 <th class="py-2.5">PAN Number</th>
                                 <th class="py-2.5">Status</th>
+                                <?php if ($isAdmin): ?>
+                                    <th class="py-2.5">Fee</th>
+                                <?php endif; ?>
                                 <th class="py-2.5">Date</th>
                                 <th class="text-end pe-3 py-2.5">Action</th>
                             </tr>
@@ -141,7 +184,7 @@ $totalLogs = count($recentLogs);
                         <tbody id="a2pLogsTbody">
                             <?php if (empty($recentLogs)): ?>
                                 <tr id="a2pEmptyRow">
-                                    <td colspan="<?= $isAdmin ? 6 : 5 ?>" class="text-center py-4 text-muted small">
+                                    <td colspan="<?= $isAdmin ? 7 : 5 ?>" class="text-center py-4 text-muted small">
                                         <i class="bi bi-inbox fs-3 d-block mb-1 opacity-50"></i>
                                         No records found
                                     </td>
@@ -177,6 +220,11 @@ $totalLogs = count($recentLogs);
                                                 </span>
                                             <?php endif; ?>
                                         </td>
+                                        <?php if ($isAdmin): ?>
+                                            <td class="font-monospace small fw-semibold text-dark text-nowrap">
+                                                <?= (float)($log['fee_charged'] ?? 0) > 0 ? '₹' . number_format((float)$log['fee_charged'], 0) : '<span class="text-muted">—</span>' ?>
+                                            </td>
+                                        <?php endif; ?>
                                         <td class="small text-muted text-nowrap">
                                             <?= date('d M, h:i A', strtotime((string)$log['created_at'])) ?>
                                         </td>
@@ -284,13 +332,14 @@ $totalLogs = count($recentLogs);
         const statusCell = ok
             ? '<td><span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small fw-bold"><i class="bi bi-check-circle-fill me-1"></i>FOUND</span></td>'
             : '<td><span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 small fw-bold" title="' + msg + '">FAILED</span></td>';
+        const feeCell = isAdmin ? '<td class="font-monospace small fw-semibold text-dark text-nowrap"><span class="text-muted">—</span></td>' : '';
         const dateCell = '<td class="small text-muted text-nowrap">' + dateLabel + '</td>';
         const actionCell = ok
             ? '<td class="text-end pe-3"><button type="button" class="btn btn-sm btn-outline-warning fw-bold py-0.5 px-2.5 rounded-2 shadow-2xs js-copy-pan" data-pan="' + pan + '" style="font-size: 0.75rem;">Copy PAN</button></td>'
             : '<td class="text-end pe-3"><span class="text-muted small">—</span></td>';
 
         const tr = document.createElement('tr');
-        tr.innerHTML = userCell + panCell + statusCell + dateCell + actionCell;
+        tr.innerHTML = userCell + panCell + statusCell + feeCell + dateCell + actionCell;
         tbody.insertBefore(tr, tbody.firstChild);
 
         recordCount += 1;

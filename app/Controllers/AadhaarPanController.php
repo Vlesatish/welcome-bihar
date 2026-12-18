@@ -69,18 +69,37 @@ class AadhaarPanController
         exit;
     }
 
-    private function fetchRecentLogs(int $userId, bool $isAdmin): array
+    private function fetchRecentLogs(int $userId, bool $isAdmin, string $search = '', string $statusFilter = ''): array
     {
         try {
             if ($isAdmin) {
-                $stmt = $this->db->query("
+                $where = [];
+                $params = [];
+
+                if ($search !== '') {
+                    $like = '%' . $search . '%';
+                    $where[] = "(l.aadhaar_no LIKE ? OR l.pan_no LIKE ? OR u.name LIKE ? OR u.mobile LIKE ?)";
+                    array_push($params, $like, $like, $like, $like);
+                }
+
+                if (in_array($statusFilter, ['SUCCESS', 'FAILED'], true)) {
+                    $where[] = "l.status = ?";
+                    $params[] = $statusFilter;
+                }
+
+                $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
+                $limit = $where ? 100 : 50;
+
+                $stmt = $this->db->prepare("
                     SELECT l.*, u.name AS user_name, u.mobile AS user_mobile
                     FROM aadhaar_pan_logs l
                     LEFT JOIN users u ON u.id = l.user_id
+                    {$whereSql}
                     ORDER BY l.id DESC
-                    LIMIT 50
+                    LIMIT {$limit}
                 ");
-                return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+                $stmt->execute($params);
+                return $stmt->fetchAll(PDO::FETCH_ASSOC);
             }
 
             $stmt = $this->db->prepare("
@@ -98,6 +117,40 @@ class AadhaarPanController
         }
     }
 
+    private function fetchAdminStats(): array
+    {
+        $defaults = [
+            'today_fee'   => 0.00,
+            'month_fee'   => 0.00,
+            'total_fee'   => 0.00,
+            'total_count' => 0,
+            'found_count' => 0,
+        ];
+        try {
+            $row = $this->db->query("
+                SELECT
+                    COALESCE(SUM(CASE WHEN DATE(created_at) = CURDATE() THEN fee_charged ELSE 0 END), 0) AS today_fee,
+                    COALESCE(SUM(CASE WHEN YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE()) THEN fee_charged ELSE 0 END), 0) AS month_fee,
+                    COALESCE(SUM(fee_charged), 0) AS total_fee,
+                    COUNT(*) AS total_count,
+                    SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END) AS found_count
+                FROM aadhaar_pan_logs
+            ")->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                return [
+                    'today_fee'   => (float)($row['today_fee'] ?? 0),
+                    'month_fee'   => (float)($row['month_fee'] ?? 0),
+                    'total_fee'   => (float)($row['total_fee'] ?? 0),
+                    'total_count' => (int)($row['total_count'] ?? 0),
+                    'found_count' => (int)($row['found_count'] ?? 0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            error_log('AadhaarPanController::fetchAdminStats warning: ' . $e->getMessage());
+        }
+        return $defaults;
+    }
+
     /**
      * GET /services/aadhaar-to-pan
      */
@@ -111,7 +164,14 @@ class AadhaarPanController
         $serviceEnabled = (bool)$cfg['enabled'];
         $serviceFee = (float)$cfg['fee'];
 
-        $recentLogs = $this->fetchRecentLogs($userId, $isAdmin);
+        $searchQuery = $isAdmin ? trim((string)($_GET['q'] ?? '')) : '';
+        $statusFilter = $isAdmin ? strtoupper(trim((string)($_GET['status'] ?? ''))) : '';
+        if (!in_array($statusFilter, ['SUCCESS', 'FAILED'], true)) {
+            $statusFilter = '';
+        }
+
+        $recentLogs = $this->fetchRecentLogs($userId, $isAdmin, $searchQuery, $statusFilter);
+        $adminStats = $isAdmin ? $this->fetchAdminStats() : [];
         $result = null;
 
         require dirname(__DIR__) . '/Views/user/aadhaar_to_pan.php';
@@ -246,7 +306,10 @@ class AadhaarPanController
         // Non-AJAX fallback
         $serviceEnabled = (bool)$cfg['enabled'];
         $serviceFee = (float)$cfg['fee'];
+        $searchQuery = '';
+        $statusFilter = '';
         $recentLogs = $this->fetchRecentLogs($userId, $isAdmin);
+        $adminStats = $isAdmin ? $this->fetchAdminStats() : [];
         $result = $apiResult;
         require dirname(__DIR__) . '/Views/user/aadhaar_to_pan.php';
     }
