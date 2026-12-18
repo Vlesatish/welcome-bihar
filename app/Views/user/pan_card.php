@@ -743,12 +743,12 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="state">SELECT STATE <span class="req-star">*</span></label>
                     <select class="pan-select" id="state" name="state" required>
-                        <option value="">-- Select State --</option>
+                        <option value="" selected>-- Select State --</option>
                         <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
                         <option value="Andhra Pradesh">Andhra Pradesh</option>
                         <option value="Arunachal Pradesh">Arunachal Pradesh</option>
                         <option value="Assam">Assam</option>
-                        <option value="Bihar" selected>Bihar</option>
+                        <option value="Bihar">Bihar</option>
                         <option value="Chandigarh">Chandigarh</option>
                         <option value="Chhattisgarh">Chhattisgarh</option>
                         <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
@@ -786,67 +786,67 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 5. AADHAAR NO -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="aadhaar_no">AADHAAR NO <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="aadhaar_no" inputmode="numeric" name="aadhaar_no" placeholder="E.g. 369852147895" maxlength="12" pattern="\d{12}" required>
+                    <input type="text" class="pan-input" id="aadhaar_no" inputmode="numeric" name="aadhaar_no" placeholder="E.g. XXXX XXXX 1234" maxlength="12" pattern="\d{12}" required>
                 </div>
 
                 <!-- 6. MOBILE NO -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="mobile_no">MOBILE NO <span class="req-star">*</span></label>
-                    <input type="tel" class="pan-input" id="mobile_no" name="mobile_no" placeholder="E.g. 8523698520" maxlength="10" pattern="\d{10}" required>
+                    <input type="tel" class="pan-input" id="mobile_no" name="mobile_no" placeholder="E.g. 98XXXXXX10" maxlength="10" pattern="\d{10}" required>
                 </div>
 
                 <!-- 7. EMAIL ID -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="email_id">EMAIL ID <span class="req-star">*</span></label>
-                    <input type="email" class="pan-input" id="email_id" name="email_id" placeholder="E.g. rkpm@gmail.com" required>
+                    <input type="email" class="pan-input" id="email_id" name="email_id" placeholder="E.g. ramesh@example.com" required>
                 </div>
 
                 <!-- 8. FATHER NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="father_name">FATHER NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="father_name" name="father_name" placeholder="Enter Father Name" required>
+                    <input type="text" class="pan-input" id="father_name" name="father_name" placeholder="E.g. Suresh Kumar" required>
                 </div>
 
                 <!-- 9. MOTHER NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="mother_name">MOTHER NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="mother_name" name="mother_name" placeholder="Enter Mother Name" required>
+                    <input type="text" class="pan-input" id="mother_name" name="mother_name" placeholder="E.g. Sunita Devi" required>
                 </div>
 
                 <!-- 10. HUSBAND NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="husband_name">HUSBAND NAME</label>
-                    <input type="text" class="pan-input" id="husband_name" name="husband_name" placeholder="Enter Husband Name">
+                    <input type="text" class="pan-input" id="husband_name" name="husband_name" placeholder="E.g. Amit Kumar">
                 </div>
 
                 <!-- 11. VILLAGE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="village">VILLAGE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="village" name="village" placeholder="Enter Village" required>
+                    <input type="text" class="pan-input" id="village" name="village" placeholder="E.g. Rampur" required>
                 </div>
 
                 <!-- 12. POST OFFICE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="post_office">POST OFFICE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="post_office" name="post_office" placeholder="Enter Post Office" required>
+                    <input type="text" class="pan-input" id="post_office" name="post_office" placeholder="E.g. Bihta" required>
                 </div>
 
                 <!-- 13. BLOCK NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="block_name">BLOCK NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="block_name" name="block_name" placeholder="Enter Block Name" required>
+                    <input type="text" class="pan-input" id="block_name" name="block_name" placeholder="E.g. Bihta" required>
                 </div>
 
                 <!-- 14. DISTRICT NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="district_name">DISTRICT NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="district_name" name="district_name" placeholder="Enter District Name" required>
+                    <input type="text" class="pan-input" id="district_name" name="district_name" placeholder="E.g. Patna" required>
                 </div>
 
                 <!-- 15. PINCODE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="pincode">PINCODE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="pincode" inputmode="numeric" name="pincode" placeholder="E.g. 852369" maxlength="6" pattern="\d{6}" required>
+                    <input type="text" class="pan-input" id="pincode" inputmode="numeric" name="pincode" placeholder="E.g. 801103" maxlength="6" pattern="\d{6}" required>
                 </div>
 
                 <!-- MINOR CASE SECTION (Auto-shown only when applicant age < 18 at apply date) -->
@@ -870,7 +870,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             </div>
                             <div class="col-12 col-md-6 pan-form-group mb-0">
                                 <label class="pan-label" for="father_aadhaar_no" id="fatherAadhaarLabel">FATHER AADHAAR NO <span class="req-star">*</span></label>
-                                <input type="text" class="pan-input" id="father_aadhaar_no" name="father_aadhaar_no" placeholder="Enter 12-digit Father Aadhaar No" maxlength="12" pattern="\d{12}" inputmode="numeric" autocomplete="off">
+                                <input type="text" class="pan-input" id="father_aadhaar_no" name="father_aadhaar_no" placeholder="E.g. XXXX XXXX 5678" maxlength="12" pattern="\d{12}" inputmode="numeric" autocomplete="off">
                                 <div class="pan-helper">Minor applicant (18 वर्ष से कम) के लिए पिता/माता का 12 अंकों का आधार नंबर अनिवार्य है।</div>
                             </div>
                         </div>
@@ -1993,10 +1993,10 @@ function updateMinorGuardianLabel() {
     if (!typeEl || !lblEl || !inpEl) return;
     if (typeEl.value === 'MOTHER') {
         lblEl.innerHTML = 'MOTHER AADHAAR NO <span class="req-star">*</span>';
-        inpEl.placeholder = 'Enter 12-digit Mother Aadhaar No';
+        inpEl.placeholder = 'E.g. XXXX XXXX 9012';
     } else {
         lblEl.innerHTML = 'FATHER AADHAAR NO <span class="req-star">*</span>';
-        inpEl.placeholder = 'Enter 12-digit Father Aadhaar No';
+        inpEl.placeholder = 'E.g. XXXX XXXX 5678';
     }
 }
 
