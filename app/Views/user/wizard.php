@@ -58,6 +58,61 @@
     border-radius: 0.5rem;
     font-size: 0.8rem;
 }
+/* Stack the existing controls when the table would overflow the workspace. */
+.entry-label { display: none; }
+.batch-entry { container-type: inline-size; }
+@container (max-width: 1100px) {
+    .batch-entry .table-responsive { min-height: 0 !important; overflow: visible; }
+    .batch-entry .entry-table, .batch-entry #entriesTableBody {
+        display: block; min-width: 0 !important; width: 100%; border: 0;
+    }
+    .entry-table thead { display: none; }
+    .entry-table .entry-row {
+        display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px;
+        padding: 12px; border: none; scroll-margin-top: 84px;
+    }
+    .entry-table .entry-row + .entry-row { border-top: 7px solid #edf2fa; }
+    .entry-table .entry-row > td {
+        grid-column: 1 / -1; min-width: 0; border: none; padding: 0;
+        background: transparent; overflow-wrap: anywhere; box-shadow: none;
+    }
+    .entry-table .entry-row:hover { background: white; }
+    .entry-table td:has(.row-details-cell > span.text-muted:only-child) { display: none; }
+    .entry-table .entry-row > td:first-child {
+        grid-area: 1 / 1; display: flex; align-items: center; gap: 8px;
+        font-weight: 700; color: #1e40af;
+    }
+    .entry-table .entry-row > td:first-child::before { content: "Entry"; }
+    .entry-table .row-serial-badge { background: #e0ebff; color: #164aba; }
+    .entry-table .entry-row > td:last-child { grid-area: 1 / 2; }
+    .entry-table .btn-delete-row { width: 42px; height: 40px; }
+    .entry-table .entry-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #344563; }
+    .entry-table :is(.form-control,.form-select) {
+        width: 100% !important; min-width: 0 !important; max-width: 100%; min-height: 46px;
+        font-size: 16px !important; padding-inline-start: 11px; scroll-margin-top: 96px;
+    }
+    .entry-table .row-details-cell, .entry-table .row-details-cell * { min-width: 0 !important; max-width: 100%; }
+    .entry-table .entry-row > td:has(.row-rate) {
+        background: #eff6ff; border-radius: 8px; padding: 9px 12px; color: #1e40af; font-weight: 600;
+    }
+    .entry-table .entry-row > td:has(.row-rate)::before { content: "Entry fee"; float: left; }
+    .batch-entry .card-header { flex-wrap: wrap; gap: 6px; padding: 10px 12px !important; }
+    .batch-entry .card-footer { padding: 12px !important; }
+    .batch-entry .card-footer > *, .batch-entry .card-footer button, .batch-entry .card-footer > div > div {
+        width: 100%; justify-content: center !important; min-height: 44px;
+    }
+    .batch-entry #btnAddRow .bi-plus-lg { display: none; }
+}
+@container (min-width: 560px) and (max-width: 1100px) {
+    .entry-table .entry-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .entry-table .entry-row > td:last-child { justify-self: end; }
+    .entry-table .entry-row > td:nth-child(n+2):nth-child(-n+5) { grid-column: auto; }
+}
+@media (max-width: 575px) {
+    .batch-heading > div { display: contents !important; }
+    .batch-heading h1 { flex-wrap: wrap; }
+    .batch-heading > div > div { flex-basis: 100%; order: -1; }
+}
 </style>
 
 <!-- TOAST CONTAINER -->
@@ -66,7 +121,7 @@
 <div class="container-fluid px-2 px-md-4 py-2 mb-5" style="max-width: 1400px;">
 
     <!-- TOP BAR: CLEAN SERVICE HEADER -->
-    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
+    <div class="batch-heading d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 pb-2 border-bottom">
         <div class="d-flex align-items-center gap-2">
             <a href="/applications" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1 shadow-2xs">
                 <i class="bi bi-arrow-left"></i>
@@ -102,7 +157,7 @@
 
     <!-- FULL-WIDTH EDITABLE APPLICATIONS TABLE CARD -->
 
-    <div class="card shadow-sm border rounded-3 bg-white mb-3" style="border: 1px solid #e2e8f0;">
+    <div class="batch-entry card shadow-sm border rounded-3 bg-white mb-3" style="border: 1px solid #e2e8f0;">
         <!-- Card Header -->
         <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-2">

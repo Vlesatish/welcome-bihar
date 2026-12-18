@@ -115,12 +115,26 @@ document.addEventListener('DOMContentLoaded', function () {
             </td>
         `;
 
+        const headers = tableBody.closest('table').tHead.rows[0].cells;
+        tr.querySelectorAll('td > select, td > input').forEach(control => {
+            const index = control.parentElement.cellIndex;
+            control.id = rowId + '-field-' + index;
+            const label = document.createElement('label');
+            label.className = 'entry-label';
+            label.htmlFor = control.id;
+            label.textContent = headers[index].textContent;
+            control.before(label);
+        });
         tableBody.appendChild(tr);
         bindRowEvents(tr, defDistrict, defBlock, defCode);
         reindexRows();
 
         if (shouldFocus) {
             setTimeout(() => {
+                if (getComputedStyle(tr).display === 'grid') {
+                    if (tableBody.rows.length > 1) tr.scrollIntoView({block:'start'});
+                    return;
+                }
                 const numInput = tr.querySelector('.row-number');
                 if (numInput) numInput.focus();
             }, 50);
