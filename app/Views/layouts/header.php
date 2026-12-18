@@ -118,6 +118,9 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-speedometer2"></i>
                     <span>Dashboard</span>
                 </a>
+                <a class="wb-sidebar-link <?= $currentUri === '/admin/profit' ? 'active' : '' ?>" href="/admin/profit">
+                    <i class="bi bi-graph-up-arrow"></i><span>Profit &amp; Loss</span>
+                </a>
                 <a class="wb-sidebar-link <?= (strpos($currentUri, '/admin/applications') === 0 || $currentUri === '/applications') ? 'active' : '' ?>" href="/admin/applications">
                     <i class="bi bi-folder2-open"></i>
                     <span>Applications</span>

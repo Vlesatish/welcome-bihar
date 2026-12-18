@@ -153,6 +153,10 @@ trait ApplicationStatusTrait
                 // Admin or Operator action
                 $completedAt = ($newStatus === 'COMPLETED' || $newStatus === 'APPROVED') ? date('Y-m-d H:i:s') : $app['completed_at'];
                 $completedBy = ($newStatus === 'COMPLETED' || $newStatus === 'APPROVED') ? $actorUserId : $app['completed_by'];
+                if ($newStatus === 'COMPLETED' && $currentStatus === 'COMPLETED' && $app['completed_at']) {
+                    $completedAt = $app['completed_at'];
+                    $completedBy = $app['completed_by'];
+                }
 
                 $upd = $db->prepare("
                     UPDATE applications

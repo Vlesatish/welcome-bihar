@@ -328,6 +328,10 @@ try {
             $ctrl->dashboard();
             break;
 
+        case '/admin/profit':
+            (new \App\Controllers\ProfitController())->index();
+            break;
+
         case '/admin/system-update':
             $ctrl = new \App\Controllers\AdminController();
             $ctrl->systemUpdate();
