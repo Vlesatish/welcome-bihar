@@ -8,10 +8,10 @@ $start = static function($target=0) { ?>
 <input type="hidden" name="token" value="<?= bin2hex(random_bytes(16)) ?>">
 <?php };
 ?>
+<?php if (!$admin): require __DIR__."/wallet.php"; else: ?>
 <div class="container-fluid py-3">
 <h3>PAN commission &amp; wallet</h3>
 <p class="text-muted">Commission is credited once on completion. Correction rates are fixed at submission. Pending amounts are estimates.</p>
-<?php if ($admin): ?>
 <section class="card p-3 mb-4" id="correction-rates">
 <?php $packages = \App\Services\PanCorrection::combinations(); ?>
 <h5>PAN Correction · <?= count($packages) ?> combinations</h5>
@@ -50,37 +50,11 @@ $start = static function($target=0) { ?>
 <p>Clear an individual rate to restore this default.</p>
 <?php $start() ?><input class="form-control w-auto" type="number" min=".01" step=".01" name="amount" required value="<?= $esc($base) ?>">
 <button class="btn btn-primary" name="action" value="base">Save default</button></form></div></div></div>
-<?php else: ?>
-<div class="row g-3 mb-3">
-<?php foreach (['Wallet'=>$balance,'Today • PAN'=>$income['today'],'This month • PAN'=>$income['monthly']] as $label=>$value): ?>
-<div class="col-md-4"><div class="card shadow-sm p-3"><?= $label ?><strong class="fs-4 text-success"><?= $money($value) ?></strong></div></div>
-<?php endforeach ?>
-</div>
-<div class="card p-3 mb-3"><h5>Invite retailers · WB<?= (int)$id ?></h5>
-<input aria-label="Referral link" class="form-control mb-2" readonly id="invite" value="/register?ref=WB<?= (int)$id ?>">
-<script>const inviteLink=document.getElementById('invite');inviteLink.value=location.origin+inviteLink.value;inviteLink.onclick=()=>inviteLink.select()</script>
-<div><a href="/distributor/retailers/new">Add retailer</a> · <a href="/distributor/team">Team (<?= count($team) ?> active)</a> · <a href="/distributor/applications">Applications</a></div></div>
-<div class="row g-3 mb-4">
-<?php foreach (['transfer'=>'Transfer to retailer','withdraw'=>'Request UPI withdrawal'] as $kind=>$title): ?>
-<div class="col-lg-6"><div class="card p-3 h-100"><h5><?= $title ?></h5>
-<?php $start() ?>
-<?php if ($kind==='transfer'): ?>
-<select name="target" class="form-select" required><option value="">Choose retailer</option>
-<?php foreach ($team as $member): ?><option value="<?= $member['id'] ?>"><?= $esc($member['name']) ?> #<?= $member['id'] ?></option><?php endforeach ?></select>
-<?php else: ?><input class="form-control" name="upi" placeholder="Your UPI ID" required><?php endif ?>
-<input class="form-control w-auto" name="amount" type="number" min=".01" step=".01" placeholder="Amount (₹)" required>
-<button class="btn btn-primary" name="action" value="<?= $kind ?>"><?= $title ?></button></form>
-<small class="mt-2"><?= $kind==='transfer'?'Transfers are immediate. Verify the retailer ID.':'Debited now and returned if rejected. Admin pays manually.' ?></small></div></div>
-<?php endforeach ?></div>
-<?php endif ?>
 <div class="card p-3 mb-3">
 <h5>Own new PAN entries · ₹5 on completion</h5>
-<?php if ($admin): $start(); ?>
+<?php $start(); ?>
 <label><input type="checkbox" name="enabled" value="1" <?= $selfEnabled ? 'checked' : '' ?>> Enable for all distributors</label>
 <button class="btn btn-outline-primary btn-sm" name="action" value="self_rate">Save option</button></form>
-<?php else: ?>
-<div><?= $selfEnabled ? 'Enabled' : 'Disabled' ?> · <a href="/services/pan-card">Apply for PAN</a> · <a href="/services/pan-card/list">New PAN Card List</a> · <a href="/services/pan-card/correction/list">PAN Correction List</a></div>
-<?php endif ?>
 <small>Correction entries use separate rates. The own-entry switch also applies to corrections. The setting at completion applies to pending PAN entries.</small>
 </div>
 <h5>PAN applications</h5>
@@ -105,4 +79,5 @@ $start = static function($target=0) { ?>
 <?php endif ?></td></tr>
 <?php endforeach ?>
 </tbody></table></div></div>
+<?php endif ?>
 <?php require dirname(__DIR__).'/layouts/footer.php'; ?>
