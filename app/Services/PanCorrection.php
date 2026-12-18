@@ -48,6 +48,47 @@ final class PanCorrection
         return $selected;
     }
 
+    public static function combinations(): array
+    {
+        $sets = [[]];
+        foreach (array_keys(self::extras()) as $field) {
+            foreach ($sets as $set) {
+                if ($field === 'full' && in_array('name', $set, true)) continue;
+                $sets[] = [...$set, $field];
+            }
+        }
+        usort($sets, static fn($a,$b) => count($a) <=> count($b));
+        $result = [];
+        foreach ($sets as $set) {
+            $key = implode('+', array_keys(self::selection($set)));
+            $result[$key] = $set;
+        }
+        return $result;
+    }
+
+    // PartnerController wraps the entire form in one transaction.
+    public static function saveRates(array $rows): void
+    {
+        $sets = self::combinations();
+        $current = self::pricing();
+        foreach ($rows as $key => $row) {
+            if (!isset($sets[$key]) || !is_array($row)) throw new DomainException('Invalid combination.');
+            $row['changes'] = $sets[$key];
+            unset($row['saved_key']);
+            $previous = $row['previous'] ?? '';
+            $values = ($row['fee'] ?? '').'/'.($row['commission'] ?? '');
+            if (!isset($row['remove']) && $values === $previous) continue;
+            $price = $current[$key] ?? [];
+            if ($previous !== ($price['fee'] ?? '').'/'.($price['commission'] ?? '')) {
+                throw new DomainException('Rates changed. Refresh before saving.');
+            }
+            if (!isset($row['remove']) && $values === '/') {
+                throw new DomainException('Use Disable to remove an existing rate.');
+            }
+            self::save($row);
+        }
+    }
+
     public static function save(array $post): void
     {
         $key = implode('+', array_keys(self::selection($post['changes'] ?? [])));

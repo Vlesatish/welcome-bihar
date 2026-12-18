@@ -13,31 +13,33 @@ $start = static function($target=0) { ?>
 <p class="text-muted">Commission is credited once on completion. Correction rates are fixed at submission. Pending amounts are estimates.</p>
 <?php if ($admin): ?>
 <section class="card p-3 mb-4" id="correction-rates">
-<h5>PAN Correction · Fees &amp; commission</h5>
-<p class="small">हर पैकेज में शामिल हैं <strong><?= $esc(\App\Services\PanCorrection::commonLabel()) ?></strong>। सिर्फ अतिरिक्त बदलाव चुनें। बेस पैकेज की दर सेव करने के लिए सभी विकल्प खाली छोड़ें।</p>
-<?php $start() ?>
-<div class="d-flex flex-wrap gap-3 w-100 mb-2">
-<?php foreach (\App\Services\PanCorrection::extras() as $key=>$title): ?>
-<label><input type="checkbox" name="changes[]" value="<?= $esc($key) ?>"> <?= $esc($title) ?></label>
+<?php $packages = \App\Services\PanCorrection::combinations(); ?>
+<h5>PAN Correction · <?= count($packages) ?> combinations</h5>
+<p class="small mb-1">हर पैकेज में शामिल हैं <strong><?= $esc(\App\Services\PanCorrection::commonLabel()) ?></strong>।</p>
+<p class="small text-muted">नाम की स्पेलिंग और पूरा नाम अलग विकल्प हैं। जिस पैकेज को चालू करना है उसकी फीस और कमीशन दोनों भरें। बिना कमीशन के लिए 0 भरें।</p>
+<form method="post" action="/partners">
+<?= csrf_field() ?>
+<input type="hidden" name="action" value="correction_bulk">
+<div class="table-responsive" style="max-height:55vh">
+<table class="table align-middle mb-0">
+<thead class="table-light sticky-top"><tr><th>#</th><th>Additional changes</th><th>Fee ₹</th><th>Commission ₹</th><th>Status</th></tr></thead>
+<tbody>
+<?php $n=0; foreach ($packages as $combo=>$keys):
+    $price = $correctionRates[$combo] ?? [];
+    $prefix = 'rates['.$esc($combo).']';
+    $label = $keys ? implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],$keys)) : 'Base package';
+?>
+<tr><td><?= ++$n ?></td><td><?= $esc($label) ?>
+<input type="hidden" name="<?= $prefix ?>[previous]" value="<?= $esc(($price['fee']??'').'/'.($price['commission']??'')) ?>"></td>
+<?php foreach (['fee','commission'] as $field): ?>
+<td><input class="form-control form-control-sm" style="width:108px" type="number" aria-label="<?= $esc($label.' '.$field) ?>" name="<?= $prefix ?>[<?= $field ?>]" value="<?= $esc($price[$field]??'') ?>" min="<?= $field==='fee'?'0.01':'0' ?>" step="0.01" placeholder="—"></td>
 <?php endforeach ?>
-</div>
-<label>Total fee (₹)<input class="form-control" type="number" name="fee" min=".01" step=".01" required></label>
-<label>Commission (₹)<input class="form-control" type="number" name="commission" min="0" step=".01" required></label>
-<button class="btn btn-primary align-self-end" name="action" value="correction_rate">Save combination</button>
+<td class="text-nowrap"><?php if ($price): ?><label><input type="checkbox" name="<?= $prefix ?>[remove]" value="1"> Disable</label><?php else: ?><small class="text-muted">Not set</small><?php endif ?></td></tr>
+<?php endforeach ?>
+</tbody></table></div>
+<div class="mt-3 d-flex align-items-center gap-3"><button class="btn btn-primary">Save all rates</button>
+<span class="small"><?= count(array_intersect_key($correctionRates,$packages)) ?> / <?= count($packages) ?> active</span></div>
 </form>
-<?php foreach ($correctionRates as $combo=>$price): ?>
-<div class="border-top mt-3 pt-2">
-<?php $start() ?>
-<input type="hidden" name="action" value="correction_rate">
-<strong class="me-auto"><?= $esc(implode(' + ',array_map(fn($k)=>\App\Services\PanCorrection::FIELDS[$k],explode('+',$combo)))) ?></strong>
-<input type="hidden" name="saved_key" value="<?= $esc($combo) ?>">
-<?php foreach(explode('+',$combo) as $key): ?><input type="hidden" name="changes[]" value="<?= $esc($key) ?>"><?php endforeach ?>
-<label>Fee ₹ <input type="number" style="width:100px" name="fee" value="<?= $esc($price['fee']) ?>" min=".01" step=".01" required></label>
-<label>Commission ₹ <input type="number" style="width:100px" name="commission" value="<?= $esc($price['commission']) ?>" min="0" step=".01" required></label>
-<button class="btn btn-outline-primary btn-sm">Update</button>
-<button class="btn btn-outline-danger btn-sm" name="remove" value="1" formnovalidate onclick="return confirm('Disable this combination for new entries?')">Disable</button>
-</form></div>
-<?php endforeach ?>
 </section>
 <div class="row g-3 mb-4">
 <div class="col-lg-6"><div class="card p-3 h-100"><h5>Make a distributor</h5>

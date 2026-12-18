@@ -88,7 +88,9 @@ class PartnerController extends DistributorController
                 throw new DomainException('Enter a positive amount with up to two decimal places.');
             }
         }
-        if ($admin && $action==='correction_rate') {
+        if ($admin && $action==='correction_bulk') {
+            \App\Services\PanCorrection::saveRates($post['rates'] ?? []);
+        } elseif ($admin && $action==='correction_rate') {
             \App\Services\PanCorrection::save($post);
         } elseif ($admin && $action==='self_rate') {
             $enabled = isset($post['enabled']) ? '1' : '0';
