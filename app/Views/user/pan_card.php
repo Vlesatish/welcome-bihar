@@ -601,11 +601,16 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 .pan-proof-fields { display: grid; gap: 14px; }
 .pan-proof-fields > div { min-width: 0; }
 @media (min-width: 768px) {
-    .pan-proof-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); max-width: 970px; gap: 24px; }
+    .pan-proof-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; }
+    .pan-proof-fields .pan-proof-helper { grid-column: 1 / -1; }
     .pan-proof-fields .pan-label { line-height: 20px; }
     .pan-proof-fields :is(#existing_pan, #old_pan) { height: 46px; }
     .pan-proof-fields #old_pan { padding-block: 10px; }
     .pan-proof-fields #old_pan::file-selector-button { margin-block: -10px; padding-block: 10px; }
+}
+@media (min-width: 1100px) {
+    .pan-proof-fields { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.45fr) minmax(0, 1.55fr); max-width: none; gap: 20px; align-items: start; }
+    .pan-proof-fields .pan-proof-helper { grid-column: auto; }
 }
 .pan-correction .change-options {
     display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:8px;
@@ -685,6 +690,19 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         <input class="form-control" id="old_pan" name="old_pan" type="file" required accept=".pdf,.jpg,.jpeg,.png" aria-describedby="old_pan_help"
                             onchange="this.setCustomValidity(this.files[0]?.size > 2097152 ? 'अधिकतम 2 MB की फाइल चुनें।' : ''); this.reportValidity()">
                         <small id="old_pan_help" class="text-muted">PDF, JPG या PNG · अधिकतम 2 MB</small>
+                    </div>
+                    <div class="pan-proof-helper">
+                        <label class="pan-label">PAN नंबर नहीं पता?</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-warning fw-bold d-inline-flex align-items-center justify-content-center gap-1.5 px-3 shadow-2xs" style="height: 46px; border-radius: 10px; font-size: 0.85rem;" data-bs-toggle="modal" data-bs-target="#modalFindPanByAadhaar">
+                                <i class="bi bi-search"></i>
+                                <span>आधार से PAN पता करें</span>
+                            </button>
+                            <a href="/services/aadhaar-to-pan" class="btn btn-outline-primary fw-bold d-inline-flex align-items-center justify-content-center gap-1.5 px-3" style="height: 46px; border-radius: 10px; font-size: 0.85rem;">
+                                <i class="bi bi-box-arrow-up-right"></i>
+                                <span>Aadhaar to PAN</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
                 <fieldset><legend class="fs-6 fw-bold">अतिरिक्त बदलाव (वैकल्पिक)</legend>
@@ -2078,5 +2096,130 @@ document.getElementById('panCardForm')?.addEventListener('submit', function(e) {
     }
 });
 </script>
+
+<?php if ($correction): ?>
+<!-- Instant Aadhaar to PAN Finder Modal -->
+<div class="modal fade" id="modalFindPanByAadhaar" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header border-bottom py-2.5 px-3.5">
+                <h5 class="modal-title h6 fw-bold mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-search text-warning"></i>
+                    <span>आधार से PAN पता करें</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3.5">
+                <form id="corrA2pForm" autocomplete="off">
+                    <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                    <div class="mb-3">
+                        <label for="corrA2pAadhaar" class="form-label small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.72rem;">Aadhaar Number</label>
+                        <input type="text" id="corrA2pAadhaar" class="form-control form-control-lg font-monospace fw-bold" inputmode="numeric" maxlength="12" placeholder="12-digit Aadhaar" required>
+                    </div>
+                    <button type="submit" id="corrA2pBtn" class="btn btn-warning w-100 fw-bold py-2">
+                        <span class="lbl"><i class="bi bi-search me-1"></i>Find PAN Number</span>
+                        <span class="spn d-none"><span class="spinner-border spinner-border-sm me-1"></span>Checking...</span>
+                    </button>
+                </form>
+                <div id="corrA2pResult" class="d-none mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    const modalEl = document.getElementById('modalFindPanByAadhaar');
+    const form = document.getElementById('corrA2pForm');
+    const inp = document.getElementById('corrA2pAadhaar');
+    const btn = document.getElementById('corrA2pBtn');
+    const resBox = document.getElementById('corrA2pResult');
+    if (!modalEl || !form || !inp || !btn || !resBox) return;
+
+    const lbl = btn.querySelector('.lbl');
+    const spn = btn.querySelector('.spn');
+
+    inp.addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 12);
+    });
+
+    modalEl.addEventListener('shown.bs.modal', function () {
+        const mainAadhaar = document.getElementById('aadhaar_no');
+        if (mainAadhaar && mainAadhaar.value && !inp.value) {
+            inp.value = mainAadhaar.value.replace(/\D/g, '').slice(0, 12);
+        }
+        inp.focus();
+    });
+
+    function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+    }
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const aadhaar = inp.value.replace(/\D/g, '');
+        if (aadhaar.length !== 12) {
+            resBox.classList.remove('d-none');
+            resBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">12 अंकों का आधार नंबर डालें।</div>';
+            inp.focus();
+            return;
+        }
+
+        btn.disabled = true;
+        lbl.classList.add('d-none');
+        spn.classList.remove('d-none');
+        resBox.classList.add('d-none');
+        resBox.innerHTML = '';
+
+        try {
+            const fd = new FormData(form);
+            fd.set('aadhaar_no', aadhaar);
+            fd.set('ajax', '1');
+            const r = await fetch('/api/aadhaar-to-pan', {
+                method: 'POST',
+                body: fd,
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await r.json();
+            resBox.classList.remove('d-none');
+
+            if (data && data.success && data.pan_no) {
+                const pan = String(data.pan_no).toUpperCase().trim();
+                const panField = document.getElementById('existing_pan');
+                const mainAadhaar = document.getElementById('aadhaar_no');
+                if (panField) {
+                    panField.value = pan;
+                    panField.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (mainAadhaar && !mainAadhaar.value) {
+                    mainAadhaar.value = aadhaar;
+                }
+                if (typeof data.new_balance === 'number') {
+                    document.querySelectorAll('[data-wallet-balance]').forEach(el => {
+                        el.textContent = '₹' + data.new_balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    });
+                }
+                resBox.innerHTML =
+                    '<div class="p-3 rounded-3 bg-success-subtle border border-success-subtle d-flex align-items-center justify-content-between gap-2">' +
+                        '<div>' +
+                            '<div class="text-success small fw-bold">PAN मिल गया (फॉर्म में भर दिया गया)</div>' +
+                            '<div class="font-monospace fw-bold text-success fs-4" style="letter-spacing:0.08em;">' + esc(pan) + '</div>' +
+                        '</div>' +
+                        '<button type="button" class="btn btn-sm btn-success fw-bold" data-bs-dismiss="modal">OK</button>' +
+                    '</div>';
+            } else {
+                resBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">' + esc((data && data.message) || 'PAN not found.') + '</div>';
+            }
+        } catch (err) {
+            resBox.classList.remove('d-none');
+            resBox.innerHTML = '<div class="p-2.5 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold text-center">Network error. Please try again.</div>';
+        } finally {
+            btn.disabled = false;
+            lbl.classList.remove('d-none');
+            spn.classList.add('d-none');
+        }
+    });
+})();
+</script>
+<?php endif; ?>
 
 <?php require dirname(__DIR__) . '/layouts/footer.php'; ?>
