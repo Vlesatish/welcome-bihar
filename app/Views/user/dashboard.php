@@ -138,8 +138,10 @@ window.filterByStatus = function (st) {
         <!-- Card Header: Clean small Filters heading + active filter indicators -->
         <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2 pb-2 border-bottom">
             <div class="d-flex align-items-center flex-wrap gap-1.5">
-                <i class="bi bi-funnel-fill text-primary" style="font-size: 0.82rem;"></i>
-                <h2 class="h6 fw-bold mb-0 text-dark" style="font-size: 0.85rem; letter-spacing: 0.2px;">Filters</h2>
+                <h2 class="h6 fw-bold mb-0 text-dark d-none d-md-block"><i class="bi bi-funnel-fill text-primary"></i> Filters</h2>
+                <button type="button" class="btn btn-sm btn-outline-primary d-md-none" data-bs-toggle="collapse" data-bs-target="#filterForm" aria-expanded="false" aria-controls="filterForm">
+                    <i class="bi bi-funnel"></i> Search &amp; filters <i class="bi bi-chevron-down"></i>
+                </button>
                 <?php if ($currentTab !== 'ALL' && !empty($currentTab)): ?>
                     <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle ms-1" style="font-size: 0.72rem;">
                         Status: <strong><?= e($currentTab) ?></strong>
@@ -177,10 +179,10 @@ window.filterByStatus = function (st) {
         </div>
 
         <!-- Filter Controls Form -->
-        <form method="GET" action="/user/dashboard" id="filterForm">
+        <form method="GET" action="/user/dashboard" id="filterForm" class="collapse d-md-block">
             <input type="hidden" name="page" id="filterPageInput" value="1">
 
-            <div class="admin-filters-grid pt-1">
+            <div class="wb-app-filters admin-filters-grid pt-1">
                 <!-- 1. District -->
                 <div class="filter-col filter-col-district">
                     <label for="filterDistrict" class="filter-label">District</label>
@@ -258,7 +260,7 @@ window.filterByStatus = function (st) {
 </div>
 
 <!-- 3. Applications Stream Table Card (Exact match to Admin & Operator Dashboard) -->
-<div class="card shadow-sm border rounded-3 mb-5 bg-white" id="adminTableCard" style="border: 1px solid #e2e8f0;">
+<div class="wb-app-feed card shadow-sm border rounded-3 mb-5 bg-white" id="adminTableCard" style="border: 1px solid #e2e8f0;">
     <div class="card-header bg-white py-3 px-3.5 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-primary"></i>

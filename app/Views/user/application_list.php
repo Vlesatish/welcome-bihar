@@ -139,7 +139,7 @@
             <span>Application List</span>
             <span class="badge bg-primary-subtle text-primary border rounded-pill px-2.5 small"><?= number_format($totalRecords) ?></span>
         </h1>
-        <p class="text-muted small mb-0" style="font-size: 0.75rem;">
+        <p class="d-none d-md-block text-muted small mb-0" style="font-size: 0.75rem;">
             Search, track live progress, download receipts and output documents
         </p>
     </div>
@@ -159,15 +159,17 @@
         <!-- Card Header: Clean small Filters heading + active filter indicators -->
         <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2 pb-2 border-bottom">
             <div class="d-flex align-items-center flex-wrap gap-1.5">
-                <i class="bi bi-funnel-fill text-primary" style="font-size: 0.82rem;"></i>
-                <h2 class="h6 fw-bold mb-0 text-dark" style="font-size: 0.85rem; letter-spacing: 0.2px;">Filters</h2>
+                <h2 class="h6 fw-bold mb-0 text-dark d-none d-md-block"><i class="bi bi-funnel-fill text-primary"></i> Filters</h2>
+                <button type="button" class="btn btn-sm btn-outline-primary d-md-none" data-bs-toggle="collapse" data-bs-target="#appFilterForm" aria-expanded="false" aria-controls="appFilterForm">
+                    <i class="bi bi-funnel"></i> Search &amp; filters <i class="bi bi-chevron-down"></i>
+                </button>
                 <?php if (!empty($districtId)): ?>
-                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem;">
+                    <span class="badge bg-light text-dark border text-wrap text-break" style="font-size: 0.72rem;">
                         District: <strong><?= e($districtId) ?></strong>
                     </span>
                 <?php endif; ?>
                 <?php if (!empty($blockId)): ?>
-                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem;">
+                    <span class="badge bg-light text-dark border text-wrap text-break" style="font-size: 0.72rem;">
                         Block: <strong><?= e($blockId) ?></strong>
                     </span>
                 <?php endif; ?>
@@ -177,17 +179,17 @@
                     </span>
                 <?php endif; ?>
                 <?php if (!empty($appCode)): ?>
-                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem;">
+                    <span class="badge bg-light text-dark border text-wrap text-break" style="font-size: 0.72rem;">
                         Code: <strong><?= e($appCode) ?></strong>
                     </span>
                 <?php endif; ?>
                 <?php if ($dateFilter !== '' && $dateFilter !== 'ALL'): ?>
-                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem;">
+                    <span class="badge bg-light text-dark border text-wrap text-break" style="font-size: 0.72rem;">
                         Date: <strong><?= e($dateFilter) ?></strong>
                     </span>
                 <?php endif; ?>
                 <?php if (!empty($search)): ?>
-                    <span class="badge bg-light text-dark border" style="font-size: 0.72rem;">
+                    <span class="badge bg-light text-dark border text-wrap text-break" style="font-size: 0.72rem;">
                         Search: <strong>"<?= e($search) ?>"</strong>
                     </span>
                 <?php endif; ?>
@@ -197,8 +199,8 @@
             </div>
         </div>
 
-        <form method="GET" action="/applications" id="appFilterForm">
-            <div class="filters-grid pt-1">
+        <form method="GET" action="/applications" id="appFilterForm" class="collapse d-md-block">
+            <div class="wb-app-filters filters-grid pt-1">
                 <!-- 1. District -->
                 <div class="filter-col filter-col-district">
                     <label for="filter_district_id" class="filter-label">District</label>
@@ -322,7 +324,7 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <!-- Applications Table Card -->
-<div class="card shadow-sm border rounded-3 bg-white mb-4" style="border: 1px solid #e2e8f0;">
+<div class="wb-app-feed card shadow-sm border rounded-3 bg-white mb-4" style="border: 1px solid #e2e8f0;">
     <div class="card-header bg-white py-3 px-3.5 border-bottom d-flex align-items-center justify-content-between">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-primary"></i>

@@ -1092,3 +1092,61 @@ footer:not(.bg-white) a:hover {
 @media (max-height:550px) {
     #wbSidebar :is(.wb-sidebar-footer,.wb-sidebar-brand) { padding-block: 7px; }
 }
+
+/* Shared retailer application list and dashboard stream */
+.wb-app-feed { container-type: inline-size; }
+@container (max-width: 1050px) {
+    .wb-app-feed > .card-header { flex-wrap: wrap; gap: 8px; padding: 12px !important; }
+    .wb-app-feed .table-responsive { overflow: visible; }
+    .wb-app-feed table, .wb-app-feed tbody {
+        display: block; width: 100%; min-width: 0 !important; border: 0;
+    }
+    .wb-app-feed thead { display: none; }
+    .wb-app-feed tbody { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 8px; background: #f2f5fa; }
+    .wb-app-feed tr.app-clickable-row {
+        display: grid; min-width: 0; padding: 12px; gap: 9px 6px;
+        grid-template-columns: minmax(0,1fr) auto;
+        grid-template-areas: "person fee" "reference reference" "number number" "status date" "actions actions";
+        background: #fff; border: 1px solid #dce4ee; border-radius: 12px;
+        box-shadow: 0 2px 4px #17355b08;
+    }
+    .wb-app-feed .app-clickable-row > td {
+        padding: 0 !important; border: 0; box-shadow: none !important; background: transparent;
+        min-width: 0; overflow-wrap: anywhere; white-space: normal !important; align-self: center;
+    }
+    .wb-app-feed td:nth-child(1) { grid-area: reference; font-size: 12px; color: #526581 !important; }
+    .wb-app-feed td:nth-child(2) { grid-area: person; font-size: 15px; }
+    .wb-app-feed td:nth-child(3) { grid-area: number; font-size: 13px; }
+    .wb-app-feed td:nth-child(3)::before {
+        content: "Application No."; display: block; font: 500 11px/1.5 system-ui; color: #596b82;
+    }
+    .wb-app-feed td:nth-child(4) { grid-area: fee; justify-self: end; max-width: 110px; }
+    .wb-app-feed td:nth-child(5) { grid-area: status; }
+    .wb-app-feed td:nth-child(6) { grid-area: date; text-align: right; font-size: 12px; max-width: 100px; }
+    .wb-app-feed .app-clickable-row > td:nth-child(7) { grid-area: actions; border-top: 1px solid #edf0f6; padding-top: 9px !important; }
+    .wb-app-feed td > div, .wb-app-feed td > div > * { min-width: 0; max-width: 100%; }
+    .wb-app-feed td .text-truncate { white-space: normal; max-width: 100% !important; overflow-wrap: anywhere; }
+    .wb-app-feed td:last-child > .d-inline-flex {
+        width: 100%; display: flex !important; flex-wrap: wrap !important; gap: 6px; justify-content: flex-start !important;
+    }
+    .wb-app-feed td:last-child .btn {
+        flex: 1 1 auto; min-height: 40px; display: inline-flex; justify-content: center; align-items: center;
+        font-size: 13px !important; white-space: normal !important; overflow-wrap: anywhere;
+    }
+    .wb-app-feed td:last-child .badge { white-space: normal !important; }
+    .wb-app-feed .pagination, .wb-app-feed .card-body > .text-center > .d-flex { flex-wrap: wrap; }
+}
+@container (min-width: 720px) and (max-width: 1050px) {
+    .wb-app-feed tbody { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .wb-app-feed #adminNoRequestsRow { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+    .wb-app-filters:is(.filters-grid,.admin-filters-grid) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .wb-app-filters:is(.filters-grid,.admin-filters-grid) > * { min-width: 0; }
+    .wb-app-filters .filter-col-date, .wb-app-filters .filter-col-search { grid-column: 1 / -1; }
+    .wb-app-filters :is(input,select,button) { max-width: 100%; min-height: 42px; }
+    #modalAppDetails :is(.modal-title,td,th) { overflow-wrap: anywhere; white-space: normal !important; }
+    #modalAppDetails .modal-footer { flex-wrap: wrap; }
+    #modalAppDetails .modal-body { padding: 12px !important; }
+    #modalAppDetails table { table-layout: fixed; width: 100%; }
+}
