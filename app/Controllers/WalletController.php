@@ -67,15 +67,19 @@ class WalletController
         $balance = WalletService::getBalance($userId);
         $providerInfo = $this->provider->getProviderInfo();
 
-        // Check auto UPI setting
+        // Check auto UPI setting and fetch manual UPI display details
         $autoUpiSetting = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'gateway_auto_upi'")->fetchColumn();
         $autoUpiEnabled = ($autoUpiSetting === false || ((string)$autoUpiSetting !== '0' && strtolower((string)$autoUpiSetting) !== 'false'));
 
-        // Auto-reconcile recent pending orders on page visit so completed payments credit immediately
+        $paySettingsRows = $db->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('gateway_merchant_name', 'gateway_upi_id')")->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+        $merchantName = trim((string)($paySettingsRows['gateway_merchant_name'] ?? 'Welcome Bihar'));
+        $merchantUpiId = trim((string)($paySettingsRows['gateway_upi_id'] ?? ''));
+
+        // Auto-reconcile recent pending AllAPI orders on page visit so completed payments credit immediately
         try {
             $pendingStmt = $db->prepare("
                 SELECT id, order_id FROM topup_orders 
-                WHERE user_id = ? AND status = 'PENDING' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                WHERE user_id = ? AND provider = 'ALL_API' AND status = 'PENDING' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
                 ORDER BY id DESC LIMIT 3
             ");
             $pendingStmt->execute([$userId]);
@@ -331,7 +335,7 @@ class WalletController
         }
 
         // Live check if already paid before serving QR
-        if ($order['status'] === 'PENDING') {
+        if ($order['status'] === 'PENDING' && ($order['provider'] ?? 'ALL_API') === 'ALL_API') {
             try {
                 $statusCheck = $this->provider->checkPaymentStatus($order['order_id']);
                 if (!empty($statusCheck['status']) && $statusCheck['status'] === 'PAID') {
@@ -548,7 +552,7 @@ class WalletController
         try {
             $stmt = $db->prepare("
                 SELECT id, order_id, amount FROM topup_orders 
-                WHERE user_id = ? AND status = 'PENDING' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+                WHERE user_id = ? AND provider = 'ALL_API' AND status = 'PENDING' AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
                 ORDER BY id DESC LIMIT 2
             ");
             $stmt->execute([$userId]);
@@ -802,5 +806,142 @@ class WalletController
         ];
 
         CsvService::streamCsv('welcome_bihar_passbook_' . date('Ymd_His') . '.csv', $headers, $rows);
+    }
+
+    /**
+     * Submit a Manual UPI / QR screenshot verification request for Admin review
+     */
+    public function submitManualTopup(): void
+    {
+        if (!AuthService::check()) {
+            header('Location: /login');
+            exit;
+        }
+
+        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
+            $_SESSION['flash_error'] = 'Invalid CSRF token. Please try again.';
+            header('Location: /wallet/topup');
+            exit;
+        }
+
+        $userId = AuthService::id();
+        $user = AuthService::user();
+        $amount = round((float)($_POST['manual_amount'] ?? 0), 2);
+        $utr = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string)($_POST['manual_utr'] ?? ''))));
+        $notes = trim((string)($_POST['manual_notes'] ?? ''));
+
+        if ($amount < 50 || $amount > 50000) {
+            $_SESSION['flash_error'] = 'Manual recharge amount must be between ₹50 and ₹50,000.';
+            header('Location: /wallet/topup');
+            exit;
+        }
+
+        if (strlen($utr) < 6 || strlen($utr) > 32) {
+            $_SESSION['flash_error'] = 'Please enter a valid 6–32 character UPI UTR / Reference number.';
+            header('Location: /wallet/topup');
+            exit;
+        }
+
+        $db = Database::getConnection();
+
+        // Prevent duplicate UTR submission
+        $dupStmt = $db->prepare("SELECT order_id, status FROM topup_orders WHERE provider_utr = ? AND status IN ('PENDING', 'PENDING_VERIFICATION', 'PAID') LIMIT 1");
+        $dupStmt->execute([$utr]);
+        if ($dupRow = $dupStmt->fetch()) {
+            $_SESSION['flash_error'] = "This UTR ({$utr}) has already been submitted under Order {$dupRow['order_id']} ({$dupRow['status']}).";
+            header('Location: /wallet/topup');
+            exit;
+        }
+
+        // Handle optional payment screenshot upload
+        $proofUrl = null;
+        if (!empty($_FILES['payment_screenshot']) && ($_FILES['payment_screenshot']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $file = $_FILES['payment_screenshot'];
+            if ($file['error'] !== UPLOAD_ERR_OK) {
+                $_SESSION['flash_error'] = 'Failed to upload payment screenshot.';
+                header('Location: /wallet/topup');
+                exit;
+            }
+            if ((int)$file['size'] > 5 * 1024 * 1024) {
+                $_SESSION['flash_error'] = 'Screenshot file size must not exceed 5 MB.';
+                header('Location: /wallet/topup');
+                exit;
+            }
+
+            $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+            $allowed = [
+                'jpg' => ['image/jpeg', 'image/pjpeg'],
+                'jpeg' => ['image/jpeg', 'image/pjpeg'],
+                'png' => ['image/png'],
+                'webp' => ['image/webp'],
+                'pdf' => ['application/pdf']
+            ];
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = finfo_file($finfo, $file['tmp_name']);
+            finfo_close($finfo);
+
+            if (!isset($allowed[$ext]) || !in_array($mime, $allowed[$ext], true)) {
+                $_SESSION['flash_error'] = 'Invalid screenshot format. Allowed: JPG, PNG, WEBP, PDF.';
+                header('Location: /wallet/topup');
+                exit;
+            }
+
+            $destDir = dirname(__DIR__, 2) . '/public/uploads/topup_proofs';
+            if (!is_dir($destDir)) {
+                @mkdir($destDir, 0755, true);
+            }
+            $fileName = 'manual_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+            if (!move_uploaded_file($file['tmp_name'], $destDir . '/' . $fileName)) {
+                $_SESSION['flash_error'] = 'Could not save payment proof file.';
+                header('Location: /wallet/topup');
+                exit;
+            }
+            $proofUrl = '/uploads/topup_proofs/' . $fileName;
+        }
+
+        $orderId = 'ORDM' . date('YmdHis') . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        $ins = $db->prepare("
+            INSERT INTO topup_orders (
+                order_id, user_id, amount, status, provider, provider_txn_id, provider_utr,
+                qr_image_url, manual_remarks, expires_at, created_at
+            ) VALUES (
+                ?, ?, ?, 'PENDING', 'MANUAL_UPI', 'MANUAL', ?,
+                ?, ?, DATE_ADD(NOW(), INTERVAL 72 HOUR), NOW()
+            )
+        ");
+        $ins->execute([
+            $orderId,
+            $userId,
+            $amount,
+            $utr,
+            $proofUrl,
+            $notes !== '' ? $notes : 'Submitted via Manual QR / Screenshot Upload'
+        ]);
+        $orderDbId = (int)$db->lastInsertId();
+
+        AuditService::log('TOPUP_MANUAL_SUBMITTED', 'TOPUP_ORDER', (string)$orderDbId, [
+            'order_id' => $orderId,
+            'amount' => $amount,
+            'utr' => $utr,
+            'has_proof' => $proofUrl !== null
+        ], $userId, $user['role'] ?? 'USER');
+
+        // Alert active admins for manual verification
+        try {
+            $adminIds = $db->query("SELECT id FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE'")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($adminIds as $aid) {
+                NotificationService::create(
+                    (int)$aid,
+                    'Manual Recharge Request',
+                    "{$user['name']} submitted ₹" . number_format($amount, 2) . " (UTR: {$utr}) for verification.",
+                    'INFO',
+                    '/admin/reconciliation?search=' . urlencode($orderId)
+                );
+            }
+        } catch (\Throwable $e) {}
+
+        $_SESSION['flash_success'] = "Manual recharge request {$orderId} (₹" . number_format($amount, 2) . ") submitted for admin verification.";
+        header('Location: /wallet/topup');
+        exit;
     }
 }

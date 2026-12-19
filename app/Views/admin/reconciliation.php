@@ -157,14 +157,22 @@
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
                                         <?php if ($ord['status'] === 'PENDING'): ?>
-                                            <!-- Provider Live Recheck Button -->
-                                            <form method="POST" action="/admin/reconciliation/recheck" style="display:inline;">
-                                                <?= csrf_field() ?>
-                                                <input type="hidden" name="order_id" value="<?= e($ord['order_id']) ?>">
-                                                <button type="submit" class="btn btn-xs btn-outline-primary py-1 px-2" title="Query ALL API live status">
-                                                    <i class="bi bi-arrow-clockwise me-1"></i> Live Check
-                                                </button>
-                                            </form>
+                                            <?php if (($ord['provider'] ?? 'ALL_API') === 'MANUAL_UPI'): ?>
+                                                <?php if (!empty($ord['qr_image_url'])): ?>
+                                                    <a href="<?= e($ord['qr_image_url']) ?>" target="_blank" class="btn btn-xs btn-outline-info py-1 px-2" title="View Uploaded Payment Proof">
+                                                        <i class="bi bi-image me-1"></i> Proof
+                                                    </a>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <!-- Provider Live Recheck Button -->
+                                                <form method="POST" action="/admin/reconciliation/recheck" style="display:inline;">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="order_id" value="<?= e($ord['order_id']) ?>">
+                                                    <button type="submit" class="btn btn-xs btn-outline-primary py-1 px-2" title="Query ALL API live status">
+                                                        <i class="bi bi-arrow-clockwise me-1"></i> Live Check
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
 
                                             <!-- Manual Review Modal Trigger -->
                                             <button type="button" class="btn btn-xs btn-outline-warning py-1 px-2"
@@ -268,6 +276,8 @@ function openManualModal(ord) {
     document.getElementById('mv_lbl_order_id').textContent = ord.order_id;
     document.getElementById('mv_lbl_amount').textContent = '₹' + parseFloat(ord.amount).toFixed(2);
     document.getElementById('mv_lbl_user').textContent = ord.user_name + ' (' + ord.user_mobile + ')';
+    const utrInput = document.querySelector('#manualVerifyModal input[name="utr"]');
+    if (utrInput) utrInput.value = ord.provider_utr || '';
     const modal = new bootstrap.Modal(document.getElementById('manualVerifyModal'));
     modal.show();
 }

@@ -64,18 +64,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
     <style>
         .wb-sidebar-dropdown { position: relative; width: 100%; margin-bottom: 2px; }
         .wb-sidebar-dropdown-toggle { display: flex; align-items: center; width: 100%; cursor: pointer; user-select: none; }
-        .wb-sidebar-dropdown-toggle .wb-dropdown-arrow { font-size: 0.72rem; margin-left: 0.35rem; color: #94a3b8; transition: transform 0.25s ease, color 0.18s ease; flex-shrink: 0; }
-        .wb-sidebar-dropdown-toggle:hover .wb-dropdown-arrow { color: #ffffff; }
-        .wb-sidebar-dropdown-toggle[aria-expanded="true"] .wb-dropdown-arrow,
-        .wb-sidebar-dropdown-toggle:not(.collapsed) .wb-dropdown-arrow,
-        .wb-sidebar-dropdown.open .wb-dropdown-arrow { transform: rotate(180deg); color: #60a5fa; }
-        .wb-sidebar-submenu { display: flex !important; flex-direction: column !important; gap: 3px !important; padding: 0.35rem 0 0.35rem 0.85rem !important; margin: 4px 0 6px 1.15rem !important; border-left: 2px solid rgba(255, 255, 255, 0.15) !important; }
-        .wb-submenu-link { display: flex !important; align-items: center !important; gap: 0.65rem !important; padding: 0.48rem 0.75rem !important; border-radius: 6px !important; color: #cbd5e1 !important; text-decoration: none !important; font-size: 0.84rem !important; font-weight: 500 !important; line-height: 1.25 !important; transition: all 0.18s ease !important; background: transparent !important; }
-        .wb-submenu-link i { font-size: 0.95rem !important; width: 18px !important; text-align: center !important; color: #94a3b8 !important; transition: color 0.18s ease !important; flex-shrink: 0 !important; }
-        .wb-submenu-link:hover { background: rgba(255, 255, 255, 0.08) !important; color: #ffffff !important; text-decoration: none !important; }
-        .wb-submenu-link:hover i { color: #60a5fa !important; }
-        .wb-submenu-link.active { background: rgba(37, 99, 235, 0.25) !important; color: #93c5fd !important; font-weight: 600 !important; box-shadow: inset 3px 0 0 #3b82f6 !important; }
-        .wb-submenu-link.active i { color: #60a5fa !important; }
+        .wb-sidebar-dropdown-toggle .wb-dropdown-arrow { font-size: 0.72rem; margin-left: auto; color: #94a3b8; transition: transform 0.25s ease, color 0.18s ease; flex-shrink: 0; }
         @keyframes wbYellowBlink {
             0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 8px rgba(250, 204, 21, 0.9); }
             50% { opacity: 0.35; transform: scale(0.94); box-shadow: 0 0 2px rgba(250, 204, 21, 0.2); }
@@ -127,9 +116,23 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
         <div class="wb-sidebar-brand">
             <a class="wb-brand" href="/">
                 <span class="wb-emblem"><i class="bi bi-shield-check"></i></span>
-                <span>Welcome Bihar<small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
+                <span>
+                    <span class="d-inline-flex align-items-center gap-1.5">
+                        <span class="wb-brand-title">Welcome Bihar</span>
+                        <span class="wb-brand-pill">PORTAL</span>
+                    </span>
+                    <small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff Mode' : 'Retailer Mode') : ($profileBadge . ' Portal')) ?></small>
+                </span>
             </a>
             <button class="d-lg-none" aria-label="Close navigation" id="wbSidebarClose" type="button"><i class="bi bi-x-lg"></i></button>
+        </div>
+
+        <!-- Sidebar Search Box -->
+        <div class="wb-sidebar-search">
+            <div class="wb-search-box">
+                <i class="bi bi-search"></i>
+                <input type="search" id="wbSidebarSearch" placeholder="Search services..." aria-label="Search sidebar services" autocomplete="off">
+            </div>
         </div>
 
         <nav class="wb-sidebar-nav" aria-label="Main navigation">
@@ -216,7 +219,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <div class="px-3 pt-2 pb-1">
                     <form method="POST" action="/admin/system-update" onsubmit="return confirm('Run 1-Click System & Database Update now? This will synchronize all database columns, tables, and migrations.')">
                         <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-sm btn-outline-warning w-100 text-start d-flex align-items-center justify-content-between px-2.5 py-1.5 shadow-2xs" style="border-radius: 6px; font-size: 0.76rem; font-weight: 600;">
+                        <button type="submit" class="btn btn-sm w-100 text-start d-flex align-items-center justify-content-between px-2.5 py-1.5 shadow-2xs" style="border-radius: 8px; font-size: 0.76rem; font-weight: 600; background: #fffbeb; color: #92400e; border: 1px solid #fde68a;">
                             <span class="d-flex align-items-center gap-2">
                                 <i class="bi bi-cloud-arrow-down-fill text-warning"></i>
                                 <span>1-Click Update</span>
@@ -228,24 +231,45 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
             <?php elseif ($currentRole === 'DISTRIBUTOR'): ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/distributor/dashboard' ? 'active' : '' ?>" href="/distributor/dashboard">
-                    <i class="bi bi-speedometer2"></i>
+                    <i class="bi bi-grid"></i>
                     <span>Dashboard</span>
                 </a>
+                <?php
+                $isDistWalletActive = strpos($currentUri, '/wallet/') === 0 || $currentUri === '/partners';
+                ?>
+                <div class="wb-sidebar-dropdown <?= $isDistWalletActive ? 'open' : '' ?>">
+                    <a class="wb-sidebar-link wb-sidebar-dropdown-toggle <?= $isDistWalletActive ? 'active' : 'collapsed' ?>"
+                       data-bs-toggle="collapse"
+                       href="#distWalletSubmenu"
+                       role="button"
+                       aria-expanded="<?= $isDistWalletActive ? 'true' : 'false' ?>"
+                       aria-controls="distWalletSubmenu">
+                        <i class="bi bi-wallet2 text-warning"></i>
+                        <span>Wallet &amp; Ledger</span>
+                        <i class="bi bi-chevron-down wb-dropdown-arrow ms-auto"></i>
+                    </a>
+                    <div class="collapse <?= $isDistWalletActive ? 'show' : '' ?>" id="distWalletSubmenu">
+                        <div class="wb-sidebar-submenu">
+                            <a class="wb-submenu-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup">
+                                <span>Add Balance</span>
+                            </a>
+                            <a class="wb-submenu-link <?= strpos($currentUri, '/wallet/passbook') === 0 ? 'active' : '' ?>" href="/wallet/passbook">
+                                <span>Wallet Ledger</span>
+                            </a>
+                            <a class="wb-submenu-link <?= $currentUri === '/partners' ? 'active' : '' ?>" href="/partners">
+                                <span>PAN Commission &amp; Wallet</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="wb-nav-header">All Services</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/applications/new' ? 'active' : '' ?>" href="/applications/new"><i class="bi bi-plus-square"></i><span>New Application</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/applications' ? 'active' : '' ?>" href="/applications"><i class="bi bi-file-earmark-text"></i><span>My Applications</span></a>
-                <div class="wb-nav-header">PAN services</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card' ? 'active' : '' ?>" href="/services/pan-card"><i class="bi bi-person-vcard"></i><span>PAN Card Apply</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction' ? 'active' : '' ?>" href="/services/pan-card/correction"><i class="bi bi-pencil-square"></i> <span>PAN Card Correction</span><span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span></a>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/pan-card/list','/pan-card/list','/services/pan-card-list'], true) ? 'active' : '' ?>" href="/services/pan-card/list"><i class="bi bi-card-list"></i><span>New PAN Card List</span></a>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/pan-card/correction/list' ? 'active' : '' ?>" href="/services/pan-card/correction/list"><i class="bi bi-pencil-square"></i><span>PAN Correction List</span></a>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan"><i class="bi bi-search text-warning"></i><span>Aadhaar to PAN</span><span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span></a>
-                <div class="wb-nav-header">Finance</div>
-                <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup"><i class="bi bi-wallet2"></i><span>Wallet Recharge</span></a>
-                <a class="wb-sidebar-link <?= $currentUri === '/partners' ? 'active' : '' ?>" href="/partners"><i class="bi bi-cash-stack"></i><span>PAN Commission &amp; Wallet</span></a>
-                <a class="wb-sidebar-link <?= strpos($currentUri, '/wallet/passbook') === 0 ? 'active' : '' ?>" href="/wallet/passbook">
-                    <i class="bi bi-wallet2"></i>
-                    <span>Wallet Passbook</span>
-                </a>
                 <div class="wb-nav-header">Retailer team</div>
                 <a class="wb-sidebar-link <?= strpos($currentUri, '/distributor/retailers') === 0 ? 'active' : '' ?>" href="/distributor/retailers/new">
                     <i class="bi bi-person-plus-fill"></i>
@@ -303,9 +327,35 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
             <?php elseif ($currentRole === 'USER'): ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/dashboard' ? 'active' : '' ?>" href="/user/dashboard">
-                    <i class="bi bi-speedometer2"></i>
+                    <i class="bi bi-grid"></i>
                     <span>Dashboard</span>
                 </a>
+                <?php
+                $isWalletParentActive = strpos($currentUri, '/wallet/') === 0;
+                ?>
+                <div class="wb-sidebar-dropdown <?= $isWalletParentActive ? 'open' : '' ?>">
+                    <a class="wb-sidebar-link wb-sidebar-dropdown-toggle <?= $isWalletParentActive ? 'active' : 'collapsed' ?>"
+                       data-bs-toggle="collapse"
+                       href="#walletLedgerSubmenu"
+                       role="button"
+                       aria-expanded="<?= $isWalletParentActive ? 'true' : 'false' ?>"
+                       aria-controls="walletLedgerSubmenu">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Wallet &amp; Ledger</span>
+                        <i class="bi bi-chevron-down wb-dropdown-arrow ms-auto"></i>
+                    </a>
+                    <div class="collapse <?= $isWalletParentActive ? 'show' : '' ?>" id="walletLedgerSubmenu">
+                        <div class="wb-sidebar-submenu">
+                            <a class="wb-submenu-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup">
+                                <span>Add Balance</span>
+                            </a>
+                            <a class="wb-submenu-link <?= strpos($currentUri, '/wallet/passbook') === 0 ? 'active' : '' ?>" href="/wallet/passbook">
+                                <span>Wallet Ledger</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="wb-nav-header">All Services</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/applications/new' ? 'active' : '' ?>" href="/applications/new">
                     <i class="bi bi-plus-circle"></i>
                     <span>New Application</span>
@@ -339,22 +389,13 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     </div>
                 </div>
                 <a class="wb-sidebar-link <?= in_array($currentUri, ['/services/aadhaar-to-pan', '/aadhaar-to-pan', '/services/pan-find'], true) ? 'active' : '' ?>" href="/services/aadhaar-to-pan">
-                    <i class="bi bi-search text-warning"></i>
+                    <i class="bi bi-search"></i>
                     <span>Aadhaar to PAN</span>
                     <span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span>
                 </a>
                 <a class="wb-sidebar-link <?= ($currentUri === '/applications' && $currentUri !== '/applications/new') ? 'active' : '' ?>" href="/applications">
                     <i class="bi bi-file-earmark-text"></i>
                     <span>Application List</span>
-                </a>
-                <div class="wb-nav-header">Finance</div>
-                <a class="wb-sidebar-link <?= $currentUri === '/wallet/passbook' ? 'active' : '' ?>" href="/wallet/passbook">
-                    <i class="bi bi-receipt"></i>
-                    <span>Wallet Passbook</span>
-                </a>
-                <a class="wb-sidebar-link <?= $currentUri === '/wallet/topup' ? 'active' : '' ?>" href="/wallet/topup">
-                    <i class="bi bi-qr-code-scan"></i>
-                    <span>Top Up Wallet</span>
                 </a>
                 <div class="wb-nav-header">Account</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/profile' ? 'active' : '' ?>" href="/user/profile">
@@ -381,6 +422,24 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
     <!-- Main Content Wrapper -->
     <div class="wb-main-wrapper" id="wbMainWrapper">
+        <?php
+            $topbarTitles = [
+                '/wallet/topup' => 'Wallet Recharge - Welcome Bihar',
+                '/wallet/passbook' => 'Wallet Passbook - Welcome Bihar',
+                '/user/dashboard' => 'Dashboard - Welcome Bihar',
+                '/admin/dashboard' => 'Dashboard - Welcome Bihar',
+                '/distributor/dashboard' => 'Dashboard - Welcome Bihar',
+                '/applications/new' => 'New Application - Welcome Bihar',
+                '/applications' => 'Applications - Welcome Bihar',
+                '/services/pan-card' => 'PAN Card Apply - Welcome Bihar',
+                '/services/pan-card/correction' => 'PAN Card Correction - Welcome Bihar',
+                '/services/aadhaar-to-pan' => 'Aadhaar to PAN - Welcome Bihar',
+                '/user/profile' => 'Profile Settings - Welcome Bihar',
+                '/admin/settings' => 'System Settings - Welcome Bihar',
+                '/admin/reconciliation' => 'Reconciliation - Welcome Bihar',
+            ];
+            $resolvedTopbarTitle = $topbarTitles[$currentUri] ?? 'Welcome Bihar';
+        ?>
         <!-- Sleek Minimal Topbar -->
         <header class="wb-topbar">
             <div class="d-flex align-items-center gap-3">
@@ -388,11 +447,11 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-list fs-5"></i>
                 </button>
                 <div class="d-none d-md-block fw-bold text-dark fs-6">
-                    <span>Welcome Bihar</span>
+                    <span><?= e($resolvedTopbarTitle) ?></span>
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2.5">
 
                 <?php if ($isDualRole): ?>
                     <!-- Header Mode Switcher (POST + CSRF) -->
@@ -408,22 +467,15 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <?php endif; ?>
 
                 <!-- Wallet Balance Badge -->
-                <a href="/wallet/passbook" class="btn btn-sm btn-light border d-flex align-items-center gap-1 rounded-pill px-3 py-1 text-decoration-none shadow-sm" title="Wallet Balance">
-                    <i class="bi bi-wallet2 text-success fw-bold"></i>
-                    <span class="fw-bold text-dark topbar-balance-text" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
+                <a href="<?= ($currentRole === 'USER' && $activeMode === 'RETAILER') ? '/wallet/topup' : '/wallet/passbook' ?>" class="wb-topbar-wallet" title="Wallet Balance">
+                    <i class="bi bi-wallet2"></i>
+                    <span class="topbar-balance-text font-monospace" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
                 </a>
-
-                <?php if ($currentRole === 'USER' && $activeMode === 'RETAILER'): ?>
-                    <a href="/wallet/topup" class="btn btn-sm btn-warning rounded-pill px-2 py-1 fw-semibold d-none d-sm-inline-flex align-items-center gap-1">
-                        <i class="bi bi-plus-lg"></i>
-                        <span>Top-Up</span>
-                    </a>
-                <?php endif; ?>
 
                 <!-- Notification Bell Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-sm btn-light border rounded-circle p-2 position-relative shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications" aria-label="Notifications">
-                        <i class="bi bi-bell-fill text-secondary fs-6"></i>
+                    <button class="btn btn-sm btn-light border rounded-circle p-2 position-relative shadow-2xs" style="width: 36px; height: 36px;" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications" aria-label="Notifications">
+                        <i class="bi bi-bell text-secondary"></i>
                         <?php if ($unreadNotifsCount > 0): ?>
                             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
                                 <?= $unreadNotifsCount > 9 ? '9+' : $unreadNotifsCount ?>
@@ -457,14 +509,18 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 
                 <!-- User Dropdown Menu -->
                 <div class="dropdown ms-1">
-                    <button class="btn btn-sm btn-light border rounded-pill px-2.5 py-1 fw-semibold d-flex align-items-center gap-1.5 shadow-sm" type="button" data-bs-toggle="dropdown">
-                        <i class="bi bi-person-fill text-primary"></i>
+                    <button class="btn btn-sm bg-transparent border-0 rounded-pill px-2 py-1 fw-semibold d-flex align-items-center gap-2 text-dark" type="button" data-bs-toggle="dropdown">
+                        <span class="wb-topbar-avatar"><?= e(mb_strtoupper(mb_substr(trim($currentUser['name']), 0, 1))) ?></span>
                         <span class="d-none d-sm-inline"><?= e($currentUser['name']) ?></span>
-                        <span class="badge bg-secondary rounded-pill py-0.5 px-1.5" style="font-size: 0.65rem; font-weight: 600;"><?= e($profileBadge) ?></span>
                         <i class="bi bi-chevron-down small text-muted"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
-                        <li><h6 class="dropdown-header"><?= e($currentUser['email'] ?: $currentUser['mobile']) ?></h6></li>
+                        <li>
+                            <h6 class="dropdown-header d-flex align-items-center justify-content-between gap-2">
+                                <span><?= e($currentUser['email'] ?: $currentUser['mobile']) ?></span>
+                                <span class="badge bg-primary-subtle text-primary border"><?= e($profileBadge) ?></span>
+                            </h6>
+                        </li>
                         <li><a class="dropdown-item" href="/user/profile"><i class="bi bi-person me-2"></i> <?= e(__('profile')) ?></a></li>
                         <?php if ($currentRole === 'USER' && $activeMode === 'RETAILER'): ?>
                             <li><a class="dropdown-item" href="/wallet/topup"><i class="bi bi-qr-code me-2"></i> <?= e(__('topup_wallet')) ?></a></li>

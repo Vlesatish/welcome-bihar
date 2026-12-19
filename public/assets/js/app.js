@@ -103,6 +103,67 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // 0.1 Sidebar Service Search Filter
+    const sidebarSearchInput = document.getElementById('wbSidebarSearch');
+    if (sidebar && sidebarSearchInput) {
+        const navContainer = sidebar.querySelector('.wb-sidebar-nav');
+        sidebarSearchInput.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            if (!navContainer) return;
+
+            const children = Array.from(navContainer.children);
+            children.forEach(el => {
+                if (el.classList.contains('wb-nav-header')) return;
+                if (el.classList.contains('wb-sidebar-dropdown')) {
+                    const toggle = el.querySelector('.wb-sidebar-dropdown-toggle');
+                    const subLinks = Array.from(el.querySelectorAll('.wb-submenu-link'));
+                    const collapseEl = el.querySelector('.collapse');
+                    if (q === '') {
+                        el.style.display = '';
+                        subLinks.forEach(sl => { sl.style.display = ''; });
+                        return;
+                    }
+                    const parentMatch = toggle && toggle.textContent.toLowerCase().includes(q);
+                    let anySubMatch = false;
+                    subLinks.forEach(sl => {
+                        const hit = parentMatch || sl.textContent.toLowerCase().includes(q);
+                        sl.style.display = hit ? '' : 'none';
+                        if (hit) anySubMatch = true;
+                    });
+                    el.style.display = (parentMatch || anySubMatch) ? '' : 'none';
+                    if (anySubMatch && collapseEl && !collapseEl.classList.contains('show')) {
+                        collapseEl.classList.add('show');
+                    }
+                } else if (el.classList.contains('wb-sidebar-link')) {
+                    if (q === '') {
+                        el.style.display = '';
+                    } else {
+                        el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    }
+                }
+            });
+
+            // Hide section headers whose following links are all hidden
+            children.forEach((el, idx) => {
+                if (!el.classList.contains('wb-nav-header')) return;
+                if (q === '') {
+                    el.style.display = '';
+                    return;
+                }
+                let hasVisibleSibling = false;
+                for (let i = idx + 1; i < children.length; i++) {
+                    const nextEl = children[i];
+                    if (nextEl.classList.contains('wb-nav-header')) break;
+                    if (nextEl.style.display !== 'none') {
+                        hasVisibleSibling = true;
+                        break;
+                    }
+                }
+                el.style.display = hasVisibleSibling ? '' : 'none';
+            });
+        });
+    }
+
     // 1. Cascading District -> Block Loader (for AJAX-driven forms like user permissions)
     const districtSelect = document.getElementById('district_select');
     const blockSelect = document.getElementById('block_select');

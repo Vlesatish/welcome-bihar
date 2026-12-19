@@ -901,6 +901,12 @@ try {
             $ctrl->initiateTopup();
             break;
 
+        case '/wallet/topup/manual':
+            if ($requestMethod !== 'POST') { http_response_code(405); exit('Method Not Allowed'); }
+            $ctrl = new \App\Controllers\WalletController();
+            $ctrl->submitManualTopup();
+            break;
+
         case '/wallet/topup/pay':
             $ctrl = new \App\Controllers\WalletController();
             $ctrl->showPaymentQr();
