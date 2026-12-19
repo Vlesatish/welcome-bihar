@@ -21,41 +21,55 @@ $teamPending = (int)($stats['pending'] ?? 0);
 $teamApproved = (int)($stats['approved'] ?? 0);
 $teamRejected = (int)($stats['rejected'] ?? 0);
 $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
+
+$shortService = static function (array $app): string {
+    $code = strtoupper(trim((string)($app['application_code'] ?? '')));
+    if ($code !== '' && !in_array($code, ['OTHER', 'RTPS'], true)) {
+        return $code;
+    }
+    $raw = trim((string)($app['dt_name_en'] ?? ''));
+    return match (true) {
+        stripos($raw, 'Block') !== false => 'RTPS Pass',
+        stripos($raw, 'Correction') !== false => 'PAN Edit',
+        stripos($raw, 'Pan') !== false => 'PAN Apply',
+        $raw !== '' => mb_strimwidth($raw, 0, 16, '…'),
+        default => 'Service'
+    };
+};
+
+$shortStatusText = static function (string $status): string {
+    return match (strtoupper($status)) {
+        'PENDING' => 'Pending',
+        'IN_PROCESS', 'UNDER_REVIEW' => 'Process',
+        'APPROVED', 'COMPLETED' => 'Approved',
+        'REJECTED' => 'Rejected',
+        default => ucfirst(strtolower($status))
+    };
+};
 ?>
 
 <style>
 .dist-hero {
     background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
-    border-radius: 16px;
-    padding: 1.25rem 1.5rem;
+    border-radius: 14px;
+    padding: 0.9rem 1.25rem;
     color: #ffffff;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.25);
-}
-.dist-hero::after {
-    content: '';
-    position: absolute;
-    right: -40px;
-    top: -40px;
-    width: 180px;
-    height: 180px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, transparent 70%);
-    pointer-events: none;
+    box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.22);
 }
 .dist-kpi {
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 14px;
-    padding: 1.1rem 1.2rem;
+    padding: 1rem 1.15rem;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     position: relative;
     overflow: hidden;
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 .dist-kpi:hover {
@@ -75,44 +89,45 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     color: #64748b;
 }
 .dist-kpi-value {
-    font-size: 1.55rem;
+    font-size: 1.5rem;
     font-weight: 800;
     color: #0f172a;
     line-height: 1.2;
-    margin-top: 0.25rem;
+    margin-top: 0.2rem;
 }
 .dist-kpi-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     flex-shrink: 0;
 }
 .dist-kpi-footer {
-    margin-top: 0.85rem;
-    padding-top: 0.65rem;
+    margin-top: 0.75rem;
+    padding-top: 0.55rem;
     border-top: 1px solid #f1f5f9;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
 }
 
 .dist-quick-tile {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    padding: 0.85rem 0.95rem;
+    padding: 0.7rem 0.85rem;
     text-decoration: none;
     color: #0f172a;
     height: 100%;
+    min-width: 0;
     transition: all 0.18s ease;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
     position: relative;
@@ -125,24 +140,22 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     color: #0f172a;
 }
 .dist-quick-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.05rem;
+    font-size: 0.98rem;
     flex-shrink: 0;
 }
 .dist-quick-title {
-    font-size: 0.84rem;
+    font-size: 0.82rem;
     font-weight: 700;
     line-height: 1.2;
-}
-.dist-quick-sub {
-    font-size: 0.7rem;
-    color: #64748b;
-    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .dist-panel {
@@ -153,7 +166,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     overflow: hidden;
 }
 .dist-panel-header {
-    padding: 0.9rem 1.15rem;
+    padding: 0.85rem 1.1rem;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
     align-items: center;
@@ -165,7 +178,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 0.7rem 0.85rem;
+    padding: 0.65rem 0.75rem;
     text-align: center;
 }
 .dist-mini-stat .num {
@@ -185,9 +198,9 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     border: 1px solid #e2e8f0;
     background: #f8fafc;
     color: #475569;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    padding: 0.32rem 0.75rem;
+    padding: 0.28rem 0.7rem;
     border-radius: 999px;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -199,40 +212,34 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
 }
 </style>
 
-<!-- 1. Welcome Banner -->
+<!-- 1. Compact Header Strip -->
 <div class="dist-hero mb-3">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 position-relative" style="z-index: 1;">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge bg-warning text-dark fw-bold px-2 py-1" style="font-size: 0.66rem; letter-spacing: 0.04em;">DISTRIBUTOR PORTAL</span>
-                <?php if ($centerName !== ''): ?>
-                    <span class="small text-white-50 fw-semibold"><?= e($centerName) ?></span>
-                <?php endif; ?>
-            </div>
-            <h1 class="h4 fw-bold mb-0 text-white">Welcome, <?= e($distName) ?></h1>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-warning text-dark fw-bold px-2 py-0.5" style="font-size: 0.66rem;">DISTRIBUTOR</span>
+            <h1 class="h6 fw-bold mb-0 text-white"><?= e($centerName ?: $distName) ?></h1>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <a href="/wallet/topup" class="btn btn-sm btn-warning fw-bold px-3 py-1.5 shadow-sm">
-                <i class="bi bi-wallet2 me-1"></i>Add Balance
+            <a href="/wallet/topup" class="btn btn-sm btn-warning fw-bold px-3 py-1 shadow-sm">
+                <i class="bi bi-wallet2 me-1"></i>Recharge
             </a>
-            <a href="/distributor/retailers/new" class="btn btn-sm btn-light text-dark fw-bold px-3 py-1.5 shadow-sm">
-                <i class="bi bi-person-plus-fill text-success me-1"></i>Add Retailer
+            <a href="/distributor/retailers/new" class="btn btn-sm btn-light text-dark fw-bold px-3 py-1 shadow-sm">
+                <i class="bi bi-person-plus-fill text-success me-1"></i>+ Retailer
             </a>
-            <a href="/applications/new" class="btn btn-sm btn-outline-light fw-semibold px-3 py-1.5">
-                <i class="bi bi-plus-circle me-1"></i>New Application
+            <a href="/applications/new" class="btn btn-sm btn-outline-light fw-semibold px-3 py-1">
+                <i class="bi bi-plus-circle me-1"></i>+ Apply
             </a>
         </div>
     </div>
 </div>
 
-<!-- 2. Equal-Height Executive KPI Cards -->
+<!-- 2. Equal-Height KPI Cards -->
 <div class="row g-3 mb-3">
-    <!-- Wallet Balance -->
     <div class="col-6 col-xl-3">
         <div class="dist-kpi dist-kpi-blue">
-            <a href="/wallet/topup" class="d-flex align-items-start justify-content-between gap-2 text-decoration-none text-reset" title="Go to Wallet Recharge">
+            <a href="/wallet/topup" class="d-flex align-items-start justify-content-between gap-2 text-decoration-none text-reset" title="Wallet Recharge">
                 <div>
-                    <div class="dist-kpi-label"><?= e(__('wallet_balance')) ?></div>
+                    <div class="dist-kpi-label">Wallet</div>
                     <div class="dist-kpi-value" data-wallet-balance>₹<?= number_format($balance, 2) ?></div>
                 </div>
                 <div class="dist-kpi-icon" style="background: #eff6ff; color: #2563eb;">
@@ -246,12 +253,11 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
         </div>
     </div>
 
-    <!-- Active Retailers -->
     <div class="col-6 col-xl-3">
         <div class="dist-kpi dist-kpi-purple">
             <div class="d-flex align-items-start justify-content-between gap-2">
                 <div>
-                    <div class="dist-kpi-label">Retailer Team</div>
+                    <div class="dist-kpi-label">Team</div>
                     <div class="dist-kpi-value"><?= number_format($totalTeamMembers) ?></div>
                 </div>
                 <div class="dist-kpi-icon" style="background: #f5f3ff; color: #7c3aed;">
@@ -259,18 +265,17 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                 </div>
             </div>
             <div class="dist-kpi-footer">
-                <a href="/distributor/team" class="fw-semibold text-decoration-none" style="color: #7c3aed;">Manage Team &rarr;</a>
+                <a href="/distributor/team" class="fw-semibold text-decoration-none" style="color: #7c3aed;">Manage &rarr;</a>
                 <a href="/distributor/retailers/new" class="badge bg-light text-dark border text-decoration-none">+ Add</a>
             </div>
         </div>
     </div>
 
-    <!-- Commissions Earned -->
     <div class="col-6 col-xl-3">
         <div class="dist-kpi dist-kpi-green">
             <div class="d-flex align-items-start justify-content-between gap-2">
                 <div>
-                    <div class="dist-kpi-label">Commission Earned</div>
+                    <div class="dist-kpi-label">Commission</div>
                     <div class="dist-kpi-value text-success">₹<?= number_format($commissionEarned, 2) ?></div>
                 </div>
                 <div class="dist-kpi-icon" style="background: #ecfdf5; color: #059669;">
@@ -278,18 +283,17 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                 </div>
             </div>
             <div class="dist-kpi-footer">
-                <a href="/partners" class="text-success fw-semibold text-decoration-none">PAN Earnings &rarr;</a>
+                <a href="/partners" class="text-success fw-semibold text-decoration-none">Payouts &rarr;</a>
                 <span class="text-muted"><?= $teamTotal ?> Apps</span>
             </div>
         </div>
     </div>
 
-    <!-- Review Queue -->
     <div class="col-6 col-xl-3">
         <div class="dist-kpi dist-kpi-amber">
             <div class="d-flex align-items-start justify-content-between gap-2">
                 <div>
-                    <div class="dist-kpi-label">Team Pending</div>
+                    <div class="dist-kpi-label">Pending</div>
                     <div class="dist-kpi-value" style="color: #b45309;"><?= number_format($teamPending) ?></div>
                 </div>
                 <div class="dist-kpi-icon" style="background: #fffbeb; color: #d97706;">
@@ -297,111 +301,86 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                 </div>
             </div>
             <div class="dist-kpi-footer">
-                <a href="/distributor/applications" class="fw-semibold text-decoration-none" style="color: #b45309;">View Queue &rarr;</a>
+                <a href="/distributor/applications" class="fw-semibold text-decoration-none" style="color: #b45309;">Queue &rarr;</a>
                 <span class="badge <?= $reviewEnabled ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' ?>">
-                    <?= $reviewEnabled ? 'Review ON' : 'Review OFF' ?>
+                    <?= $reviewEnabled ? 'ON' : 'OFF' ?>
                 </span>
             </div>
         </div>
     </div>
 </div>
 
-<!-- 3. Quick Services Grid -->
+<!-- 3. Quick Services (Clean Single-Line Tiles) -->
 <div class="row g-2.5 mb-3">
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/services/pan-card" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #eff6ff; color: #1d4ed8;"><i class="bi bi-person-vcard-fill"></i></span>
-            <div>
-                <div class="dist-quick-title">PAN Apply</div>
-                <div class="dist-quick-sub">New PAN Card</div>
-            </div>
+            <div class="min-w-0"><div class="dist-quick-title">PAN Apply</div></div>
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/services/pan-card/correction" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #fef3c7; color: #b45309;"><i class="bi bi-pencil-square"></i></span>
-            <div class="flex-grow-1 min-w-0">
-                <div class="dist-quick-title d-flex align-items-center gap-1">
-                    <span>PAN Correction</span>
-                </div>
-                <div class="dist-quick-sub">Update Details</div>
-            </div>
-            <span class="wb-new-blink position-absolute top-0 end-0 m-1.5" style="margin-left: 0;">NEW</span>
+            <div class="min-w-0"><div class="dist-quick-title">PAN Edit</div></div>
+            <span class="wb-new-blink position-absolute top-0 end-0 m-1" style="margin-left: 0;">NEW</span>
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/services/aadhaar-to-pan" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #ecfdf5; color: #059669;"><i class="bi bi-search"></i></span>
-            <div class="flex-grow-1 min-w-0">
-                <div class="dist-quick-title">Aadhaar to PAN</div>
-                <div class="dist-quick-sub">Instant Find</div>
-            </div>
-            <span class="wb-new-blink position-absolute top-0 end-0 m-1.5" style="margin-left: 0;">NEW</span>
+            <div class="min-w-0"><div class="dist-quick-title">Find PAN</div></div>
+            <span class="wb-new-blink position-absolute top-0 end-0 m-1" style="margin-left: 0;">NEW</span>
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/applications/new" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #f5f3ff; color: #7c3aed;"><i class="bi bi-file-earmark-plus-fill"></i></span>
-            <div>
-                <div class="dist-quick-title">New Service</div>
-                <div class="dist-quick-sub">RTPS / Citizen</div>
-            </div>
+            <div class="min-w-0"><div class="dist-quick-title">New App</div></div>
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/partners" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #ecfeff; color: #0891b2;"><i class="bi bi-piggy-bank-fill"></i></span>
-            <div>
-                <div class="dist-quick-title">Commission</div>
-                <div class="dist-quick-sub">PAN &amp; Payout</div>
-            </div>
+            <div class="min-w-0"><div class="dist-quick-title">Payouts</div></div>
         </a>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <a href="/distributor/team" class="dist-quick-tile">
             <span class="dist-quick-icon" style="background: #fff1f2; color: #e11d48;"><i class="bi bi-diagram-3-fill"></i></span>
-            <div>
-                <div class="dist-quick-title">My Team</div>
-                <div class="dist-quick-sub"><?= $totalTeamMembers ?> Retailers</div>
-            </div>
+            <div class="min-w-0"><div class="dist-quick-title">Team (<?= $totalTeamMembers ?>)</div></div>
         </a>
     </div>
 </div>
 
-<!-- 4. Main Content Grid: Recent Applications + Overview Sidebar -->
+<!-- 4. Main Content Grid -->
 <div class="row g-3">
-    <!-- Left: Recent Applications (Team & Own Tabs) -->
     <div class="col-12 col-xl-8">
         <div class="dist-panel h-100">
             <div class="dist-panel-header">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <i class="bi bi-folder2-open text-primary fs-6"></i>
-                    <span class="fw-bold text-dark small">Recent Applications</span>
+                    <span class="fw-bold text-dark small">Applications</span>
                     <div class="d-inline-flex gap-1 ms-1">
                         <button type="button" class="dist-tab-btn <?= $defaultTab === 'team' ? 'active' : '' ?>" data-dist-tab="team">
                             Team (<?= count($recentApplications) ?>)
                         </button>
                         <button type="button" class="dist-tab-btn <?= $defaultTab === 'mine' ? 'active' : '' ?>" data-dist-tab="mine">
-                            My Own (<?= count($myRecentApplications) ?>)
+                            Own (<?= count($myRecentApplications) ?>)
                         </button>
                     </div>
                 </div>
                 <a href="/distributor/applications" id="distViewAllLink" class="btn btn-sm btn-outline-primary fw-semibold py-1 px-2.5" style="font-size: 0.76rem;">
-                    View All &rarr;
+                    All &rarr;
                 </a>
             </div>
 
             <!-- Tab 1: Team Submissions -->
             <div id="distTabTeam" class="<?= $defaultTab === 'team' ? '' : 'd-none' ?>">
                 <?php if (empty($recentApplications)): ?>
-                    <div class="text-center py-5 px-3 text-muted">
-                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light border mb-2" style="width: 56px; height: 56px;">
-                            <i class="bi bi-people text-secondary fs-4"></i>
-                        </div>
-                        <div class="fw-semibold text-dark small">No team applications yet</div>
-                        <div class="small text-muted mb-3">Add retailers under your network to track their submissions and earn commissions.</div>
+                    <div class="text-center py-4 px-3 text-muted">
+                        <div class="fw-semibold text-dark small mb-2">No team applications</div>
                         <a href="/distributor/retailers/new" class="btn btn-sm btn-primary fw-semibold px-3">
-                            <i class="bi bi-person-plus me-1"></i>Add Your First Retailer
+                            <i class="bi bi-person-plus me-1"></i>Add Retailer
                         </a>
                     </div>
                 <?php else: ?>
@@ -409,30 +388,27 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                         <table class="table table-hover align-middle mb-0 small">
                             <thead class="table-light text-muted text-uppercase" style="font-size: 0.7rem;">
                                 <tr>
-                                    <th class="ps-3 py-2.5">Reference</th>
+                                    <th class="ps-3 py-2.5">Ref</th>
                                     <th class="py-2.5">Service</th>
                                     <th class="py-2.5">Retailer</th>
                                     <th class="py-2.5">Applicant</th>
-                                    <th class="py-2.5">Commission</th>
+                                    <th class="py-2.5">Comm.</th>
                                     <th class="py-2.5">Status</th>
                                     <th class="py-2.5">Date</th>
-                                    <th class="text-end pe-3 py-2.5">Action</th>
+                                    <th class="text-end pe-3 py-2.5"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($recentApplications as $app): ?>
                                     <tr>
-                                        <td class="ps-3">
+                                        <td class="ps-3 text-nowrap">
                                             <a href="/applications/view?id=<?= (int)$app['id'] ?>" class="fw-bold font-monospace text-decoration-none text-primary">
                                                 <?= e((string)$app['app_ref']) ?>
                                             </a>
                                         </td>
-                                        <td class="fw-semibold text-dark"><?= e((string)($app['dt_name_en'] ?: $app['application_code'] ?: 'Service')) ?></td>
+                                        <td class="fw-semibold text-dark text-nowrap"><?= e($shortService($app)) ?></td>
                                         <td>
-                                            <div class="fw-semibold text-dark"><?= e((string)$app['operator_name']) ?></div>
-                                            <?php if (!empty($app['center_name'])): ?>
-                                                <div class="text-muted" style="font-size: 0.7rem;"><?= e((string)$app['center_name']) ?></div>
-                                            <?php endif; ?>
+                                            <div class="fw-semibold text-dark text-nowrap"><?= e((string)$app['operator_name']) ?></div>
                                         </td>
                                         <td>
                                             <div class="fw-semibold text-dark"><?= e((string)$app['applicant_name']) ?></div>
@@ -443,9 +419,9 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                                         <td class="fw-bold text-success text-nowrap">
                                             <?= !empty($app['is_commission_paid']) ? '+₹' . number_format((float)$app['commission_credited'], 2) : (!empty($app['is_refunded']) || in_array($app['status'], ['REJECTED', 'COMPLETED'], true) ? '₹0' : '<span class="text-muted fw-normal">Pending</span>') ?>
                                         </td>
-                                        <td>
+                                        <td class="text-nowrap">
                                             <span class="badge-status badge-<?= strtolower((string)$app['status']) ?>">
-                                                <?= e(__('status_' . strtolower((string)$app['status']))) ?>
+                                                <?= e($shortStatusText((string)$app['status'])) ?>
                                             </span>
                                         </td>
                                         <td class="text-muted text-nowrap"><?= date('d M, h:i A', strtotime((string)$app['created_at'])) ?></td>
@@ -465,14 +441,10 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
             <!-- Tab 2: My Own Applications -->
             <div id="distTabMine" class="<?= $defaultTab === 'mine' ? '' : 'd-none' ?>">
                 <?php if (empty($myRecentApplications)): ?>
-                    <div class="text-center py-5 px-3 text-muted">
-                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light border mb-2" style="width: 56px; height: 56px;">
-                            <i class="bi bi-file-earmark-text text-secondary fs-4"></i>
-                        </div>
-                        <div class="fw-semibold text-dark small">No personal applications yet</div>
-                        <div class="small text-muted mb-3">Submit a new PAN or citizen service application anytime.</div>
+                    <div class="text-center py-4 px-3 text-muted">
+                        <div class="fw-semibold text-dark small mb-2">No applications</div>
                         <a href="/applications/new" class="btn btn-sm btn-primary fw-semibold px-3">
-                            <i class="bi bi-plus-circle me-1"></i>New Application
+                            <i class="bi bi-plus-circle me-1"></i>New App
                         </a>
                     </div>
                 <?php else: ?>
@@ -480,24 +452,24 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                         <table class="table table-hover align-middle mb-0 small">
                             <thead class="table-light text-muted text-uppercase" style="font-size: 0.7rem;">
                                 <tr>
-                                    <th class="ps-3 py-2.5">Reference</th>
+                                    <th class="ps-3 py-2.5">Ref</th>
                                     <th class="py-2.5">Service</th>
                                     <th class="py-2.5">Applicant</th>
                                     <th class="py-2.5">Fee</th>
                                     <th class="py-2.5">Status</th>
                                     <th class="py-2.5">Date</th>
-                                    <th class="text-end pe-3 py-2.5">Action</th>
+                                    <th class="text-end pe-3 py-2.5"></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($myRecentApplications as $app): ?>
                                     <tr>
-                                        <td class="ps-3">
+                                        <td class="ps-3 text-nowrap">
                                             <a href="/applications/view?id=<?= (int)$app['id'] ?>" class="fw-bold font-monospace text-decoration-none text-primary">
                                                 <?= e((string)$app['app_ref']) ?>
                                             </a>
                                         </td>
-                                        <td class="fw-semibold text-dark"><?= e((string)($app['dt_name_en'] ?: $app['application_code'] ?: 'Service')) ?></td>
+                                        <td class="fw-semibold text-dark text-nowrap"><?= e($shortService($app)) ?></td>
                                         <td>
                                             <div class="fw-semibold text-dark"><?= e((string)$app['applicant_name']) ?></div>
                                             <?php if (!empty($app['applicant_mobile'])): ?>
@@ -505,9 +477,9 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                                             <?php endif; ?>
                                         </td>
                                         <td class="fw-semibold text-dark text-nowrap">₹<?= number_format((float)($app['fee_debited'] ?? 0), 2) ?></td>
-                                        <td>
+                                        <td class="text-nowrap">
                                             <span class="badge-status badge-<?= strtolower((string)$app['status']) ?>">
-                                                <?= e(__('status_' . strtolower((string)$app['status']))) ?>
+                                                <?= e($shortStatusText((string)$app['status'])) ?>
                                             </span>
                                         </td>
                                         <td class="text-muted text-nowrap"><?= date('d M, h:i A', strtotime((string)$app['created_at'])) ?></td>
@@ -526,11 +498,11 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
         </div>
     </div>
 
-    <!-- Right: Overview, Scope & Shortcuts -->
+    <!-- Right: Summary & Links -->
     <div class="col-12 col-xl-4">
         <div class="dist-panel mb-3">
             <div class="dist-panel-header">
-                <span class="fw-bold text-dark small"><i class="bi bi-bar-chart-fill text-primary me-1.5"></i>Application Summary</span>
+                <span class="fw-bold text-dark small"><i class="bi bi-bar-chart-fill text-primary me-1.5"></i>Summary</span>
                 <span class="badge bg-light text-secondary border"><?= (int)$myStats['total'] + $teamTotal ?> Total</span>
             </div>
             <div class="p-3">
@@ -538,7 +510,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                     <div class="col-6">
                         <div class="dist-mini-stat">
                             <div class="num text-primary"><?= (int)$myStats['total'] ?></div>
-                            <div class="lbl">My Apps</div>
+                            <div class="lbl">Own</div>
                         </div>
                     </div>
                     <div class="col-6">
@@ -550,7 +522,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                     <div class="col-6">
                         <div class="dist-mini-stat">
                             <div class="num text-warning"><?= $teamPending + (int)$myStats['active'] ?></div>
-                            <div class="lbl">In Progress</div>
+                            <div class="lbl">Active</div>
                         </div>
                     </div>
                     <div class="col-6">
@@ -565,35 +537,35 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
 
         <div class="dist-panel">
             <div class="dist-panel-header">
-                <span class="fw-bold text-dark small"><i class="bi bi-geo-alt-fill text-danger me-1.5"></i>Permitted Area</span>
+                <span class="fw-bold text-dark small"><i class="bi bi-geo-alt-fill text-danger me-1.5"></i>Area</span>
             </div>
             <div class="p-3">
                 <?php if (!empty($permittedLocations)): ?>
                     <div class="d-flex flex-wrap gap-1.5">
                         <?php foreach ($permittedLocations as $pl): ?>
-                            <span class="badge bg-light text-dark border px-2.5 py-1.5 fw-semibold">
-                                <?= e((string)$pl['district_name']) ?><?= !empty($pl['block_name']) ? ' · ' . e((string)$pl['block_name']) : ' (All Blocks)' ?>
+                            <span class="badge bg-light text-dark border px-2 py-1 fw-semibold">
+                                <?= e((string)$pl['district_name']) ?><?= !empty($pl['block_name']) ? ' · ' . e((string)$pl['block_name']) : '' ?>
                             </span>
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
                     <div class="d-flex align-items-center gap-2 small text-success fw-semibold">
                         <i class="bi bi-check-circle-fill"></i>
-                        <span>All Districts &amp; Blocks Enabled</span>
+                        <span>All Districts</span>
                     </div>
                 <?php endif; ?>
 
-                <div class="mt-3 pt-2.5 border-top d-flex flex-column gap-1.5">
-                    <a href="/services/pan-card/list" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded hover-bg-light">
-                        <span><i class="bi bi-card-list text-primary me-2"></i>New PAN Card List</span>
+                <div class="mt-2.5 pt-2 border-top d-flex flex-column gap-1">
+                    <a href="/services/pan-card/list" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded">
+                        <span><i class="bi bi-card-list text-primary me-2"></i>PAN List</span>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
-                    <a href="/services/pan-card/correction/list" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded hover-bg-light">
-                        <span><i class="bi bi-pencil-square text-warning me-2"></i>PAN Correction List</span>
+                    <a href="/services/pan-card/correction/list" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded">
+                        <span><i class="bi bi-pencil-square text-warning me-2"></i>Correction List</span>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
-                    <a href="/wallet/passbook" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded hover-bg-light">
-                        <span><i class="bi bi-receipt text-success me-2"></i>Wallet Passbook</span>
+                    <a href="/wallet/passbook" class="d-flex align-items-center justify-content-between text-decoration-none small text-dark py-1 px-2 rounded">
+                        <span><i class="bi bi-receipt text-success me-2"></i>Passbook</span>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
                 </div>
