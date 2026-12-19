@@ -34,8 +34,12 @@
 <div class="dw py-2">
 <h1>PAN Commission &amp; Wallet</h1>
 <div class="tiles">
-<?php foreach ([['Balance',$balance,'wallet2'],['Earned today',$income['today'],'graph-up-arrow'],['This month',$income['monthly'],'calendar3']] as [$label,$value,$icon]): ?>
+<?php foreach ([['Balance',$balance,'wallet2'],['Earned today',$income['today'],'graph-up-arrow'],['This month',$income['monthly'],'calendar3']] as $idx => [$label,$value,$icon]): ?>
+<?php if ($idx === 0): ?>
+<a href="/wallet/topup" class="panel stat text-decoration-none" title="Go to Wallet Recharge"><div><small><?= $label ?></small><strong><?= $money($value) ?></strong></div><i class="bi bi-<?= $icon ?>"></i></a>
+<?php else: ?>
 <div class="panel stat"><div><small><?= $label ?></small><strong><?= $money($value) ?></strong></div><i class="bi bi-<?= $icon ?>"></i></div>
+<?php endif ?>
 <?php endforeach ?>
 </div>
 <div class="tiles actions">

@@ -408,7 +408,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                 <?php endif; ?>
 
                 <!-- Wallet Balance Badge -->
-                <a href="/wallet/passbook" class="btn btn-sm btn-light border d-flex align-items-center gap-1 rounded-pill px-3 py-1 text-decoration-none shadow-sm" title="Wallet Balance">
+                <a href="/wallet/topup" class="btn btn-sm btn-light border d-flex align-items-center gap-1 rounded-pill px-3 py-1 text-decoration-none shadow-sm" title="Wallet Recharge">
                     <i class="bi bi-wallet2 text-success fw-bold"></i>
                     <span class="fw-bold text-dark topbar-balance-text" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
                 </a>
@@ -466,9 +466,7 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
                         <li><h6 class="dropdown-header"><?= e($currentUser['email'] ?: $currentUser['mobile']) ?></h6></li>
                         <li><a class="dropdown-item" href="/user/profile"><i class="bi bi-person me-2"></i> <?= e(__('profile')) ?></a></li>
-                        <?php if ($currentRole === 'USER' && $activeMode === 'RETAILER'): ?>
-                            <li><a class="dropdown-item" href="/wallet/topup"><i class="bi bi-qr-code me-2"></i> <?= e(__('topup_wallet')) ?></a></li>
-                        <?php endif; ?>
+                        <li><a class="dropdown-item" href="/wallet/topup"><i class="bi bi-qr-code me-2"></i> <?= e(__('topup_wallet')) ?></a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i> <?= e(__('logout')) ?></a></li>
                     </ul>

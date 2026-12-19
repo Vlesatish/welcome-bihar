@@ -44,9 +44,9 @@
         <a class="btn btn-outline-success" href="/wallet/passbook/export-csv?<?= e(http_build_query($_GET)) ?>"><i class="bi bi-download"></i> CSV</a>
     </div>
     <div class="bar balance">
-        <div><small><i class="bi bi-wallet2 me-1"></i> Available balance</small>
+        <a href="/wallet/topup" class="text-white text-decoration-none" title="Go to Wallet Recharge"><small><i class="bi bi-wallet2 me-1"></i> Available balance</small>
             <strong>₹<?= number_format($balance, 2) ?></strong>
-        </div>
+        </a>
         <a href="/wallet/topup" class="btn btn-light text-primary"><i class="bi bi-plus-lg"></i> Top Up</a>
     </div>
     <div class="sheet">

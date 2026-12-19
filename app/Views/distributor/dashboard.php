@@ -230,7 +230,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
     <!-- Wallet Balance -->
     <div class="col-6 col-xl-3">
         <div class="dist-kpi dist-kpi-blue">
-            <div class="d-flex align-items-start justify-content-between gap-2">
+            <a href="/wallet/topup" class="d-flex align-items-start justify-content-between gap-2 text-decoration-none text-reset" title="Go to Wallet Recharge">
                 <div>
                     <div class="dist-kpi-label"><?= e(__('wallet_balance')) ?></div>
                     <div class="dist-kpi-value" data-wallet-balance>₹<?= number_format($balance, 2) ?></div>
@@ -238,7 +238,7 @@ $commissionEarned = (float)($stats['total_commission_earned'] ?? 0);
                 <div class="dist-kpi-icon" style="background: #eff6ff; color: #2563eb;">
                     <i class="bi bi-wallet2"></i>
                 </div>
-            </div>
+            </a>
             <div class="dist-kpi-footer">
                 <a href="/wallet/passbook" class="text-primary fw-semibold text-decoration-none">Passbook &rarr;</a>
                 <a href="/wallet/topup" class="badge bg-primary-subtle text-primary text-decoration-none">+ Recharge</a>
