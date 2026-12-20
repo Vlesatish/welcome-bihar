@@ -572,8 +572,12 @@
     }
     await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
     if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
-    await sleep(200);
-    if (m.spouse_name) fillText(['Spouse Name'], m.spouse_name);
+    await sleep(250);
+    let spouseName = String(m.spouse_name || '').trim();
+    if (!spouseName && norm(m.marital_status) === 'married' && (norm(m.relationship) === 'husband' || norm(m.relationship) === 'wife')) {
+      spouseName = String(app.hof_name || (app.hof && app.hof.full_name) || '').trim();
+    }
+    if (spouseName) fillText(['Spouse Name'], spouseName);
     if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
     fillSelect(['Nationality'], m.nationality || 'Indian');

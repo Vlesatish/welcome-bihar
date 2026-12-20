@@ -522,11 +522,15 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">Marital Status</label>
-                <select name="member_marital[]" class="form-select form-select-sm">
+                <select name="member_marital[]" class="form-select form-select-sm js-m-marital">
                     <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
                         <option value="<?= e($ms) ?>" <?= $ms === 'Unmarried' ? 'selected' : '' ?>><?= e($ms) ?></option>
                     <?php endforeach; ?>
                 </select>
+            </div>
+            <div class="col-6 col-md-3 m-spouse-wrap d-none">
+                <label class="rc-label">Spouse Name <span class="rc-req">*</span></label>
+                <input type="text" name="member_spouse[]" class="form-control form-control-sm m-spouse-input" placeholder="Spouse Name">
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
@@ -565,7 +569,6 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <label class="rc-label">Birth Certificate (Minor &lt;18)</label>
                 <input type="file" name="member_birth_cert[]" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
             </div>
-            <input type="hidden" name="member_spouse[]" value="">
             <input type="hidden" name="member_income[]" value="">
         </div>
     </div>
@@ -614,6 +617,26 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         if (hint) hint.classList.toggle('d-none', boxes.length > 0);
     }
 
+    function syncMemberSpouse(box) {
+        if (!box) return;
+        const mSel = box.querySelector('.js-m-marital');
+        const wrap = box.querySelector('.m-spouse-wrap');
+        const inp = box.querySelector('.m-spouse-input');
+        if (!mSel || !wrap || !inp) return;
+        const isMarried = (mSel.value === 'Married');
+        wrap.classList.toggle('d-none', !isMarried);
+        inp.required = isMarried;
+        if (!isMarried) {
+            inp.value = '';
+        } else if (!inp.value.trim()) {
+            const rel = box.querySelector('select[name="member_relationship[]"]')?.value || '';
+            if (rel === 'HUSBAND' || rel === 'WIFE') {
+                const hofName = document.querySelector('input[name="hof_name"]')?.value?.trim() || '';
+                if (hofName) inp.value = hofName;
+            }
+        }
+    }
+
     if (addBtn && container && tpl) {
         addBtn.addEventListener('click', () => {
             const clone = tpl.content.cloneNode(true);
@@ -621,7 +644,24 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             const mMob = clone.querySelector('.m-mobile');
             if (mMob && hofMob) mMob.value = hofMob;
             container.appendChild(clone);
+            const addedBox = container.lastElementChild;
+            syncMemberSpouse(addedBox);
             refreshMemberNumbers();
+        });
+
+        container.addEventListener('change', (e) => {
+            const box = e.target.closest('.rc-member-box');
+            if (!box) return;
+            if (e.target.name === 'member_relationship[]') {
+                const rel = e.target.value;
+                const mSel = box.querySelector('.js-m-marital');
+                if ((rel === 'HUSBAND' || rel === 'WIFE') && mSel) {
+                    mSel.value = 'Married';
+                }
+                syncMemberSpouse(box);
+            } else if (e.target.classList.contains('js-m-marital')) {
+                syncMemberSpouse(box);
+            }
         });
 
         container.addEventListener('click', (e) => {
@@ -631,6 +671,20 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 refreshMemberNumbers();
             }
         });
+    }
+
+    // HOF Marital Status -> require Spouse Name when Married
+    const hofMarital = document.querySelector('select[name="hof_marital_status"]');
+    const hofSpouse = document.querySelector('input[name="hof_spouse_name"]');
+    function syncHofSpouse() {
+        if (!hofMarital || !hofSpouse) return;
+        const isMarried = (hofMarital.value === 'Married');
+        hofSpouse.required = isMarried;
+        hofSpouse.placeholder = isMarried ? 'Required for Married' : 'Optional';
+    }
+    if (hofMarital && hofSpouse) {
+        hofMarital.addEventListener('change', syncHofSpouse);
+        syncHofSpouse();
     }
 
     const form = document.getElementById('rationCardForm');
