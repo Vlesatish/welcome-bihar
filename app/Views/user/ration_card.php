@@ -113,15 +113,15 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label class="rc-label">Head of Family Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_name" class="form-control form-control-sm" placeholder="e.g. Soni Kumari" required>
+                        <input type="text" name="hof_name" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-4">
                         <label class="rc-label">Father's Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_father_name" class="form-control form-control-sm" placeholder="e.g. Brijnand Singh" required>
+                        <input type="text" name="hof_father_name" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-4">
                         <label class="rc-label">Mother's Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_mother_name" class="form-control form-control-sm" placeholder="e.g. Mina Devi" required>
+                        <input type="text" name="hof_mother_name" class="form-control form-control-sm" required>
                     </div>
 
                     <div class="col-6 col-md-3">
@@ -134,7 +134,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_dob" class="form-control form-control-sm font-monospace" placeholder="01/01/1989" maxlength="10" required>
+                        <input type="text" name="hof_dob" class="form-control form-control-sm font-monospace" maxlength="10" required>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
@@ -146,16 +146,16 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Spouse Name <span id="hofSpouseReq" class="rc-req">*</span></label>
-                        <input type="text" name="hof_spouse_name" class="form-control form-control-sm" placeholder="Required for Married">
+                        <input type="text" name="hof_spouse_name" class="form-control form-control-sm">
                     </div>
 
                     <div class="col-6 col-md-4">
                         <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_aadhaar" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" placeholder="12-digit Aadhaar" required>
+                        <input type="text" name="hof_aadhaar" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
                     </div>
                     <div class="col-6 col-md-4">
                         <label class="rc-label">Mobile Number (All Members) <span class="rc-req">*</span></label>
-                        <input type="text" id="hof_mobile" name="hof_mobile" class="form-control form-control-sm font-monospace js-digits" data-max="10" maxlength="10" inputmode="numeric" placeholder="10-digit mobile" required>
+                        <input type="text" id="hof_mobile" name="hof_mobile" class="form-control form-control-sm font-monospace js-digits" data-max="10" maxlength="10" inputmode="numeric" required>
                     </div>
                     <div class="col-md-4">
                         <label class="rc-label">Single Member Card Type <span class="rc-req">*</span></label>
@@ -183,11 +183,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Annual Income (₹) <span class="rc-req">*</span></label>
-                        <input type="number" name="hof_annual_income" class="form-control form-control-sm font-monospace" placeholder="90000" value="90000" required>
+                        <input type="number" name="hof_annual_income" class="form-control form-control-sm font-monospace" value="90000" required>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Income Certificate ID <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_income_cert_id" class="form-control form-control-sm font-monospace" placeholder="e.g. 65465465" required>
+                        <input type="text" name="hof_income_cert_id" class="form-control form-control-sm font-monospace" required>
                     </div>
 
                     <div class="col-md-6">
@@ -201,7 +201,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-md-6" id="rcCasteCertWrap">
                         <label class="rc-label">Caste Certificate Number <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control form-control-sm font-monospace" placeholder="e.g. 1471638" required>
+                        <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control form-control-sm font-monospace" required>
                     </div>
                 </div>
 
@@ -232,28 +232,28 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-md-3">
                         <label class="rc-label">Street / Road / Lane <span class="rc-req">*</span></label>
-                        <input type="text" name="street" class="form-control form-control-sm" placeholder="e.g. Dema" required>
+                        <input type="text" name="street" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-3">
                         <label class="rc-label">Area / Locality / Sector <span class="rc-req">*</span></label>
-                        <input type="text" name="area" class="form-control form-control-sm" placeholder="e.g. Mohanpur" required>
+                        <input type="text" name="area" class="form-control form-control-sm" required>
                     </div>
 
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Landmark</label>
-                        <input type="text" name="landmark" class="form-control form-control-sm" placeholder="Optional">
+                        <input type="text" name="landmark" class="form-control form-control-sm">
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Ward No.</label>
-                        <input type="text" name="ward_no" class="form-control form-control-sm" placeholder="Optional">
+                        <input type="text" name="ward_no" class="form-control form-control-sm">
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">Post Office <span class="rc-req">*</span></label>
-                        <input type="text" name="post_office" class="form-control form-control-sm" placeholder="e.g. Mohanpur" required>
+                        <input type="text" name="post_office" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="rc-label">PIN Code <span class="rc-req">*</span></label>
-                        <input type="text" name="pincode" class="form-control form-control-sm font-monospace js-digits" data-max="6" maxlength="6" inputmode="numeric" placeholder="e.g. 824231" required>
+                        <input type="text" name="pincode" class="form-control form-control-sm font-monospace js-digits" data-max="6" maxlength="6" inputmode="numeric" required>
                     </div>
 
                     <div class="col-md-3">
@@ -267,15 +267,15 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     </div>
                     <div class="col-md-3">
                         <label class="rc-label">Sub-district / Tehsil (Block) <span class="rc-req">*</span></label>
-                        <input type="text" name="sub_district" class="form-control form-control-sm" placeholder="e.g. Konch" required>
+                        <input type="text" name="sub_district" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-3">
                         <label class="rc-label">Village / Town / City <span class="rc-req">*</span></label>
-                        <input type="text" name="village" class="form-control form-control-sm" placeholder="e.g. Gangti" required>
+                        <input type="text" name="village" class="form-control form-control-sm" required>
                     </div>
                     <div class="col-md-3">
                         <label class="rc-label">Gram Panchayat</label>
-                        <input type="text" name="gram_panchayat" class="form-control form-control-sm" placeholder="e.g. Utren">
+                        <input type="text" name="gram_panchayat" class="form-control form-control-sm">
                     </div>
 
                     <div class="col-12">
@@ -353,15 +353,15 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         <div class="row g-2.5">
             <div class="col-md-3">
                 <label class="rc-label">Full Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_name[]" class="form-control form-control-sm" placeholder="Full Name" required>
+                <input type="text" name="member_name[]" class="form-control form-control-sm" required>
             </div>
             <div class="col-md-3">
                 <label class="rc-label">Father's Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_father[]" class="form-control form-control-sm" placeholder="Father's Name" required>
+                <input type="text" name="member_father[]" class="form-control form-control-sm" required>
             </div>
             <div class="col-md-3">
                 <label class="rc-label">Mother's Name</label>
-                <input type="text" name="member_mother[]" class="form-control form-control-sm" value="Na" placeholder="Na">
+                <input type="text" name="member_mother[]" class="form-control form-control-sm" value="Na">
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Relationship <span class="rc-req">*</span></label>
@@ -382,7 +382,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                <input type="text" name="member_dob[]" class="form-control form-control-sm font-monospace" placeholder="01/01/2010" maxlength="10" required>
+                <input type="text" name="member_dob[]" class="form-control form-control-sm font-monospace" maxlength="10" required>
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">Marital Status</label>
@@ -394,11 +394,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-3 m-spouse-wrap d-none">
                 <label class="rc-label">Spouse Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_spouse[]" class="form-control form-control-sm m-spouse-input" placeholder="Spouse Name">
+                <input type="text" name="member_spouse[]" class="form-control form-control-sm m-spouse-input">
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
-                <input type="text" name="member_aadhaar[]" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" placeholder="12-digit Aadhaar" required>
+                <input type="text" name="member_aadhaar[]" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
             </div>
 
             <div class="col-6 col-md-3">
@@ -550,7 +550,6 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         if (!hofMarital || !hofSpouse) return;
         const isMarried = (hofMarital.value === 'Married');
         hofSpouse.required = isMarried;
-        hofSpouse.placeholder = isMarried ? 'Required for Married' : 'Optional';
         if (hofSpouseReq) hofSpouseReq.classList.toggle('d-none', !isMarried);
     }
     if (hofMarital && hofSpouse) {
