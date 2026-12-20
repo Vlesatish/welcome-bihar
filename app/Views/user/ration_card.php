@@ -538,8 +538,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <input type="text" name="member_father[]" class="form-control" required>
             </div>
             <div class="col-md-3">
-                <label class="rc-label">Mother's Name</label>
-                <input type="text" name="member_mother[]" class="form-control" value="Na">
+                <label class="rc-label">Mother's Name <span class="rc-req">*</span></label>
+                <input type="text" name="member_mother[]" class="form-control" required>
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Relationship <span class="rc-req">*</span></label>
