@@ -782,9 +782,9 @@
       setStatus('Save blocked: check highlighted required field.');
       return false;
     }
-    // Wait up to 3.5s for Next button to become enabled, then click Next
+    // Wait up to 5s for Next button to become enabled, then click Next
     const start = Date.now();
-    while (Date.now() - start < 3500) {
+    while (Date.now() - start < 5000) {
       const nextBtn = findPageButton('next');
       if (nextBtn) {
         setStatus('Clicking Next...');
@@ -1051,16 +1051,9 @@
           fallbackIndex: 0
         });
       }
-      setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Waiting 2.5s before Save...`);
-      await sleep(2500);
-
-      const saveBtn = findPageButton('save');
-      if (saveBtn) {
-        saveBtn.click();
-        await waitAndClickConsent(4000);
-      }
-
-      setStatus(`Member #${idx + 1} (${m.full_name}) saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+      setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Saving -> Next...`);
+      const movedNext = await clickSaveThenNext(true, 2500);
+      setStatus(`Member #${idx + 1} (${m.full_name}) ${movedNext ? 'saved & Next clicked' : 'saved'} (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
     } finally {
       isStepRunning = false;
       setTimeout(scheduleAutoHandleMemberList, 1200);
