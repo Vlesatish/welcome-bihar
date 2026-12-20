@@ -67,7 +67,6 @@ async function fetchFileAsBase64(fileUrl) {
     if (!res.ok) {
       return { success: false, message: `HTTP ${res.status} (${targetUrl})` };
     }
-    const contentType = res.headers.get('content-type') || 'application/octet-stream';
     const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
     let binary = '';
@@ -78,7 +77,16 @@ async function fetchFileAsBase64(fileUrl) {
     const base64 = btoa(binary);
     const cleanPath = targetUrl.split('?')[0];
     const filename = cleanPath.substring(cleanPath.lastIndexOf('/') + 1) || 'document.jpg';
-    return { success: true, base64, mime: contentType.split(';')[0].trim(), filename };
+    let mime = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!mime || mime === 'application/octet-stream' || mime === 'binary/octet-stream') {
+      const ext = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
+      if (ext === 'png') mime = 'image/png';
+      else if (ext === 'jpg' || ext === 'jpeg') mime = 'image/jpeg';
+      else if (ext === 'pdf') mime = 'application/pdf';
+      else if (ext === 'webp') mime = 'image/webp';
+      else mime = 'image/jpeg';
+    }
+    return { success: true, base64, mime, filename };
   } catch (err) {
     return { success: false, message: err.message || 'Download failed' };
   }

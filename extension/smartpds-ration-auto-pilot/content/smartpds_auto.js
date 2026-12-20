@@ -294,15 +294,39 @@
     consentObserver.observe(document.body, { childList: true, subtree: true });
   }
 
-  async function attachFileByLabel(patterns, url, opts = {}) {
-    if (!url) return { ok: false, reason: 'no_url' };
+  function isPhotoUploaded() {
+    const txt = (document.body ? document.body.innerText : '').toLowerCase();
+    if (txt.includes('retake photo') || txt.includes('remove photo') || txt.includes('change photo')) {
+      return true;
+    }
+    const imgs = Array.from(document.querySelectorAll('img')).filter((img) => !insideWidget(img) && isVisible(img));
+    return imgs.some((img) => {
+      const src = String(img.getAttribute('src') || '');
+      return src.startsWith('data:image/') || src.startsWith('blob:');
+    });
+  }
 
+  function isDocFilenameVisible(filename) {
+    const base = String(filename || '').replace(/\.[^.]+$/, '').toLowerCase();
+    const shortPrefix = base.slice(0, 14);
+    if (!shortPrefix || shortPrefix.length < 5) return false;
+    const bodyText = (document.body ? document.body.innerText : '').toLowerCase();
+    return bodyText.includes(shortPrefix);
+  }
+
+  function findFileInputCandidates(patterns, opts = {}) {
+    const usedSet = opts.usedInputs instanceof Set ? opts.usedInputs : null;
     const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'))
-      .filter((f) => !insideWidget(f) && !f.disabled);
+      .filter((f) => !insideWidget(f) && !f.disabled && (!usedSet || !usedSet.has(f)));
 
-    let targetInput = null;
+    const ranked = [];
+    const pushUnique = (el) => {
+      if (el && !ranked.includes(el) && !el.disabled && !insideWidget(el) && (!usedSet || !usedSet.has(el))) {
+        ranked.push(el);
+      }
+    };
 
-    // 1. Match via label element -> sibling/parent file input
+    // 1. Match via label element -> htmlFor or closest ancestor container
     const labels = Array.from(document.querySelectorAll('label, p, div, span, h6'))
       .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 90);
 
@@ -310,51 +334,155 @@
       if (!matchAnyPattern(lbl.textContent, patterns)) continue;
       if (lbl.tagName === 'LABEL' && lbl.htmlFor) {
         const byId = document.getElementById(lbl.htmlFor);
-        if (byId && byId.type === 'file' && !byId.disabled) {
-          targetInput = byId;
-          break;
-        }
+        if (byId && byId.type === 'file') pushUnique(byId);
       }
       let container = lbl.parentElement;
-      for (let depth = 0; depth < 4 && container; depth++, container = container.parentElement) {
+      for (let depth = 0; depth < 5 && container; depth++, container = container.parentElement) {
         const found = Array.from(container.querySelectorAll('input[type="file"]'))
-          .filter((f) => !insideWidget(f) && !f.disabled);
+          .filter((f) => !insideWidget(f) && !f.disabled && (!usedSet || !usedSet.has(f)));
         if (found.length === 1) {
-          targetInput = found[0];
+          pushUnique(found[0]);
+          break;
+        }
+        if (found.length > 1 && opts.kind === 'photo') {
+          // Inside photo box there may be Choose file + Open Camera (capture) inputs
+          const nonCapture = found.filter((f) => !f.hasAttribute('capture'));
+          nonCapture.forEach(pushUnique);
+          found.forEach(pushUnique);
           break;
         }
       }
-      if (targetInput) break;
     }
 
-    // 2. Match via ancestor text of each input[type="file"]
-    if (!targetInput) {
-      for (const inp of allFileInputs) {
-        const meta = [inp.id, inp.name, inp.getAttribute('aria-label')].join(' ');
-        if (matchAnyPattern(meta, patterns)) {
-          targetInput = inp;
+    // 2. Match via input attributes or ancestor text
+    for (const inp of allFileInputs) {
+      const meta = [inp.id, inp.name, inp.getAttribute('aria-label')].join(' ');
+      if (matchAnyPattern(meta, patterns)) {
+        pushUnique(inp);
+        continue;
+      }
+      let node = inp.parentElement;
+      for (let d = 0; d < 6 && node; d++, node = node.parentElement) {
+        const siblingFiles = node.querySelectorAll('input[type="file"]').length;
+        if (siblingFiles > 1) break;
+        if (matchAnyPattern(node.textContent || '', patterns)) {
+          pushUnique(inp);
           break;
         }
-        let node = inp.parentElement;
-        for (let d = 0; d < 6 && node; d++, node = node.parentElement) {
-          const siblingFiles = node.querySelectorAll('input[type="file"]').length;
-          if (siblingFiles > 1) break;
-          if (matchAnyPattern(node.textContent || '', patterns)) {
-            targetInput = inp;
-            break;
-          }
-        }
-        if (targetInput) break;
       }
     }
 
-    // 3. Fallback by accept type / index (e.g. photo = image-only input, doc = pdf/image input)
-    if (!targetInput && typeof opts.fallbackIndex === 'number' && allFileInputs[opts.fallbackIndex]) {
-      targetInput = allFileInputs[opts.fallbackIndex];
+    // 3. Kind-based preference (photo = image-only accept without pdf; doc = accepts pdf or non-photo)
+    if (opts.kind === 'photo') {
+      allFileInputs
+        .filter((f) => {
+          const acc = String(f.getAttribute('accept') || '').toLowerCase();
+          return (acc.includes('image') || acc.includes('png') || acc.includes('jpg') || acc.includes('jpeg')) && !acc.includes('pdf');
+        })
+        .forEach(pushUnique);
+    } else if (opts.kind === 'doc') {
+      allFileInputs
+        .filter((f) => {
+          const acc = String(f.getAttribute('accept') || '').toLowerCase();
+          return acc.includes('pdf');
+        })
+        .forEach(pushUnique);
     }
 
-    if (!targetInput) {
-      console.warn('[WB SmartPDS] File input not found for:', patterns, 'Available:', allFileInputs.length);
+    // 4. Fallback index + remaining inputs
+    if (typeof opts.fallbackIndex === 'number' && allFileInputs[opts.fallbackIndex]) {
+      pushUnique(allFileInputs[opts.fallbackIndex]);
+    }
+    allFileInputs.forEach(pushUnique);
+
+    return ranked;
+  }
+
+  async function normalizePhotoFile(file) {
+    const validMime = file.type === 'image/png' || file.type === 'image/jpeg';
+    if (validMime && file.size <= 950 * 1024) return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width || 1, bitmap.height || 1));
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      bitmap.close();
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+      if (!blob) return file;
+      const base = String(file.name || 'photo').replace(/\.[^.]+$/, '');
+      return new File([blob], base + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+    } catch (_) {
+      return file;
+    }
+  }
+
+  function dispatchFileToInput(targetInput, file) {
+    try { targetInput.value = ''; } catch (_) {}
+    try {
+      const tracker = targetInput._valueTracker;
+      if (tracker && typeof tracker.setValue === 'function') {
+        tracker.setValue('__wb_reset_' + Date.now());
+      }
+    } catch (_) {}
+
+    const dt = new DataTransfer();
+    dt.items.add(file);
+
+    const filesDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'files');
+    if (filesDesc && typeof filesDesc.set === 'function') {
+      filesDesc.set.call(targetInput, dt.files);
+    } else {
+      targetInput.files = dt.files;
+    }
+
+    targetInput.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    targetInput.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    return dt;
+  }
+
+  function dispatchDropFallback(targetInput, file) {
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      let zone = targetInput.parentElement;
+      for (let d = 0; d < 4 && zone; d++, zone = zone.parentElement) {
+        if (isVisible(zone)) {
+          zone.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function waitForCondition(fn, timeoutMs = 1400, stepMs = 150) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (fn()) return true;
+      await sleep(stepMs);
+    }
+    return !!fn();
+  }
+
+  async function attachFileByLabel(patterns, url, opts = {}) {
+    if (!url) return { ok: false, reason: 'no_url' };
+
+    if (opts.kind === 'photo' && isPhotoUploaded()) {
+      return { ok: true, filename: 'already_uploaded', already: true };
+    }
+
+    const candidates0 = findFileInputCandidates(patterns, opts);
+    if (!candidates0.length) {
+      console.warn('[WB SmartPDS] File input not found for:', patterns);
       return { ok: false, reason: 'input_not_found' };
     }
 
@@ -369,20 +497,58 @@
     const bin = atob(resp.base64);
     const arr = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    const file = new File([arr], resp.filename || 'document.jpg', { type: resp.mime || 'image/jpeg' });
-    const dt = new DataTransfer();
-    dt.items.add(file);
-
-    const filesDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'files');
-    if (filesDesc && typeof filesDesc.set === 'function') {
-      filesDesc.set.call(targetInput, dt.files);
-    } else {
-      targetInput.files = dt.files;
+    let file = new File([arr], resp.filename || 'document.jpg', {
+      type: resp.mime || 'image/jpeg',
+      lastModified: Date.now()
+    });
+    if (opts.kind === 'photo') {
+      file = await normalizePhotoFile(file);
     }
 
-    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
-    targetInput.dispatchEvent(new Event('change', { bubbles: true }));
-    return { ok: true, filename: file.name };
+    const verifyFn = opts.kind === 'photo'
+      ? () => isPhotoUploaded()
+      : () => isDocFilenameVisible(file.name);
+
+    const maxAttempts = opts.kind === 'photo' ? 3 : 2;
+    let lastInput = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const freshCandidates = findFileInputCandidates(patterns, opts);
+      const targetInput = freshCandidates[attempt] || freshCandidates[0] || candidates0[0];
+      if (!targetInput) break;
+      lastInput = targetInput;
+
+      // Fresh File instance on retries so React never skips due to identical object reference
+      const attemptFile = attempt === 0
+        ? file
+        : new File([file], file.name, { type: file.type, lastModified: Date.now() + attempt });
+
+      dispatchFileToInput(targetInput, attemptFile);
+
+      if (await waitForCondition(verifyFn, opts.kind === 'photo' ? 1400 : 1000, 150)) {
+        if (opts.usedInputs instanceof Set) opts.usedInputs.add(targetInput);
+        return { ok: true, filename: attemptFile.name, verified: true };
+      }
+
+      // If standard input change did not trigger UI update, also try dropzone event
+      dispatchDropFallback(targetInput, attemptFile);
+      if (await waitForCondition(verifyFn, 700, 150)) {
+        if (opts.usedInputs instanceof Set) opts.usedInputs.add(targetInput);
+        return { ok: true, filename: attemptFile.name, verified: true };
+      }
+
+      await sleep(300);
+    }
+
+    if (opts.usedInputs instanceof Set && lastInput) {
+      opts.usedInputs.add(lastInput);
+    }
+
+    if (opts.kind === 'photo') {
+      console.warn('[WB SmartPDS] Photo did not confirm preview after retries:', file.name, 'inputs tried:', candidates0.length);
+      return { ok: false, reason: 'photo_not_confirmed' };
+    }
+    return { ok: true, filename: file.name, verified: false };
   }
 
   function closeDatepicker() {
@@ -493,21 +659,45 @@
 
     let filesOk = 0;
     const notes = [];
+    const usedInputs = new Set();
+
     if (d.hof_photo) {
-      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, { fallbackIndex: 0 });
+      setStatus('Uploading HOF photograph...');
+      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+        kind: 'photo',
+        fallbackIndex: 0,
+        usedInputs
+      });
       if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+      await sleep(600);
     }
     if (d.hof_caste_doc) {
-      const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, { fallbackIndex: 1 });
+      setStatus('Uploading Caste document...');
+      const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, {
+        kind: 'doc',
+        fallbackIndex: 1,
+        usedInputs
+      });
       if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
+      await sleep(600);
     }
 
-    // Re-verify Caste Category + Consent after async uploads in case React re-rendered the dropdown
+    // Re-verify Caste Category + Consent + Photo after async uploads in case React re-rendered
     closeDatepicker();
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
     const casteSel = findCasteSelect();
     if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
       await fillCasteCategory(h.caste_category);
+    }
+    if (d.hof_photo && !isPhotoUploaded()) {
+      setStatus('Retrying HOF photograph upload...');
+      const retryPhoto = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+        kind: 'photo',
+        fallbackIndex: 0
+      });
+      if (retryPhoto.ok && !notes.includes('Photo:retried')) {
+        filesOk = Math.max(filesOk, 1);
+      }
     }
 
     setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
@@ -595,21 +785,46 @@
 
     let filesOk = 0;
     const notes = [];
+    const usedInputs = new Set();
     if (m.photo_url) {
-      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, { fallbackIndex: 0 });
+      setStatus(`Uploading Member #${idx + 1} photo...`);
+      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+        kind: 'photo',
+        fallbackIndex: 0,
+        usedInputs
+      });
       if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+      await sleep(600);
     }
     if (m.aadhaar_doc_url) {
-      const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, { fallbackIndex: 1 });
+      setStatus(`Uploading Member #${idx + 1} Aadhaar...`);
+      const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, {
+        kind: 'doc',
+        fallbackIndex: 1,
+        usedInputs
+      });
       if (r2.ok) filesOk++; else notes.push('Aadhaar:' + r2.reason);
+      await sleep(600);
     }
     if (m.birth_cert_doc_url) {
-      const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, { fallbackIndex: 2 });
+      setStatus(`Uploading Member #${idx + 1} Birth Cert...`);
+      const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, {
+        kind: 'doc',
+        fallbackIndex: 2,
+        usedInputs
+      });
       if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
+      await sleep(500);
     }
 
     closeDatepicker();
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+    if (m.photo_url && !isPhotoUploaded()) {
+      await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+        kind: 'photo',
+        fallbackIndex: 0
+      });
+    }
     setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Waiting 2.5s before Save...`);
     await sleep(2500);
 
@@ -742,13 +957,26 @@
     setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
 
     let filesOk = 0;
+    const usedInputs = new Set();
     if (d.address_proof) {
-      const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, { fallbackIndex: 0 });
+      setStatus('Uploading Address Proof...');
+      const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, {
+        kind: 'doc',
+        fallbackIndex: 0,
+        usedInputs
+      });
       if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
+      await sleep(600);
     }
     if (d.family_photo) {
-      const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, { fallbackIndex: 1 });
+      setStatus('Uploading Family photograph...');
+      const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, {
+        kind: 'doc',
+        fallbackIndex: 1,
+        usedInputs
+      });
       if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
+      await sleep(600);
     }
 
     setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
