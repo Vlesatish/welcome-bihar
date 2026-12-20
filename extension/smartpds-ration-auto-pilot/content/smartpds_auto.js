@@ -35,6 +35,46 @@
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  function safeSendMessage(payload, cb, timeoutMs = 8000) {
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (typeof cb === 'function') cb(res);
+    };
+    const timer = timeoutMs > 0
+      ? setTimeout(() => finish({ success: false, timeout: true, message: 'Extension busy — click Refresh' }), timeoutMs)
+      : null;
+
+    try {
+      if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) {
+        finish({ success: false, invalidated: true, message: 'Extension reloaded — press F5 to refresh page.' });
+        return;
+      }
+      chrome.runtime.sendMessage(payload, (res) => {
+        const err = chrome.runtime && chrome.runtime.lastError;
+        if (err) {
+          const msg = err.message || 'Extension error';
+          finish({
+            success: false,
+            invalidated: /invalidated/i.test(msg),
+            message: /invalidated/i.test(msg) ? 'Extension reloaded — press F5 to refresh page.' : msg
+          });
+          return;
+        }
+        finish(res || { success: false, message: 'No response from background worker' });
+      });
+    } catch (e) {
+      const msg = (e && e.message) ? e.message : 'Extension error';
+      finish({
+        success: false,
+        invalidated: /invalidated/i.test(msg),
+        message: /invalidated/i.test(msg) ? 'Extension reloaded — press F5 to refresh page.' : msg
+      });
+    }
+  }
+
   function norm(s) {
     return String(s || '')
       .normalize('NFC')
@@ -704,7 +744,7 @@
     }
 
     const resp = await new Promise((resolve) => {
-      chrome.runtime.sendMessage({ type: 'FETCH_FILE', url }, resolve);
+      safeSendMessage({ type: 'FETCH_FILE', url }, resolve, 15000);
     });
     if (!resp || !resp.success || !resp.base64) {
       console.warn('[WB SmartPDS] File fetch failed:', url, resp);
@@ -1312,15 +1352,19 @@
         el.addEventListener('click', () => {
           const id = parseInt(el.getAttribute('data-id'), 10);
           const picked = queue.find((x) => x.id === id) || null;
+          if (!picked) return;
           setActiveApp(picked);
-          if (activeApp) {
-            chrome.runtime.sendMessage({ type: 'START_APP', id: activeApp.id });
-            setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
-            renderBody();
-            scheduleAutoFillAddress();
-            scheduleAutoHandleMemberList();
-            scheduleAutoFillCommon();
-          }
+          setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
+          // Render immediately so UI never blocks on background messaging
+          renderBody();
+          safeSendMessage({ type: 'START_APP', id: activeApp.id }, (res) => {
+            if (res && res.invalidated) {
+              setStatus('Extension reloaded — Refresh (F5) this page!');
+            }
+          }, 6000);
+          scheduleAutoFillAddress();
+          scheduleAutoHandleMemberList();
+          scheduleAutoFillCommon();
         });
       });
       return;
@@ -1373,7 +1417,7 @@
     bodyEl.querySelector('#wbMarkDone')?.addEventListener('click', () => {
       const rcNo = (bodyEl.querySelector('#wbRcNoInp')?.value || '').trim() || detectSmartPdsAppNo();
       setStatus('Marking completed...');
-      chrome.runtime.sendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
+      safeSendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
         if (res && res.success) {
           setStatus(`Completed! ${rcNo}`);
           setActiveApp(null);
@@ -1381,14 +1425,14 @@
         } else {
           setStatus((res && res.message) || 'Failed to mark completed');
         }
-      });
+      }, 10000);
     });
 
     bodyEl.querySelector('#wbMarkReject')?.addEventListener('click', () => {
       const reason = prompt('Enter rejection reason:', 'Document mismatch / invalid details');
       if (!reason) return;
       setStatus('Rejecting...');
-      chrome.runtime.sendMessage({ type: 'REJECT_APP', id: activeApp.id, reason }, (res) => {
+      safeSendMessage({ type: 'REJECT_APP', id: activeApp.id, reason }, (res) => {
         if (res && res.success) {
           setStatus('Rejected & refunded.');
           setActiveApp(null);
@@ -1396,22 +1440,53 @@
         } else {
           setStatus((res && res.message) || 'Reject failed');
         }
-      });
+      }, 10000);
     });
   }
 
-  function loadQueue() {
+  function loadQueue(retryCount = 0) {
     setStatus('Loading queue...');
-    chrome.runtime.sendMessage({ type: 'FETCH_QUEUE' }, (res) => {
+    safeSendMessage({ type: 'FETCH_QUEUE' }, (res) => {
+      if (res && res.invalidated) {
+        setStatus('Extension reload hua — Refresh Page dabao');
+        if (bodyEl) {
+          bodyEl.innerHTML = `
+            <div style="padding:14px;text-align:center;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;">
+              <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px;">Extension reload hua hai. Smart PDS page ko refresh karein.</div>
+              <button id="wbReloadPageBtn" class="wb-btn wb-btn-primary" style="text-align:center;width:100%;">Refresh Page (F5)</button>
+            </div>`;
+          bodyEl.querySelector('#wbReloadPageBtn')?.addEventListener('click', () => window.location.reload());
+        }
+        return;
+      }
+
       if (res && res.success) {
         queue = Array.isArray(res.queue) ? res.queue : [];
+        // Keep activeApp synced with latest queue data if one is selected
+        if (activeApp) {
+          const fresh = queue.find((x) => x.id === activeApp.id);
+          if (fresh) {
+            activeApp = fresh;
+            try { sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp)); } catch (_) {}
+          }
+        }
         setStatus(`Queue ready: ${queue.length} pending`);
-      } else {
-        queue = [];
+        renderBody();
+        return;
+      }
+
+      if (retryCount < 1) {
+        setTimeout(() => loadQueue(retryCount + 1), 600);
+        return;
+      }
+
+      if (!queue.length) {
         setStatus((res && res.message) ? res.message : 'Configure Worker Key in extension popup');
+      } else {
+        setStatus((res && res.message) ? res.message : 'Using cached queue (click Refresh)');
       }
       renderBody();
-    });
+    }, 8000);
   }
 
   function mountWidget() {
@@ -1461,13 +1536,14 @@
     fab.addEventListener('click', () => {
       drawer.classList.add('open');
       fab.style.display = 'none';
+      renderBody();
       loadQueue();
     });
     root.querySelector('#wbCloseBtn').addEventListener('click', () => {
       drawer.classList.remove('open');
       fab.style.display = 'flex';
     });
-    root.querySelector('#wbRefreshBtn').addEventListener('click', loadQueue);
+    root.querySelector('#wbRefreshBtn').addEventListener('click', () => loadQueue());
   }
 
   mountWidget();
