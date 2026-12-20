@@ -209,6 +209,42 @@
     return false;
   }
 
+  let lastConsentClickAt = 0;
+
+  function clickConsentCheckAndSave() {
+    if (Date.now() - lastConsentClickAt < 1200) return false;
+    const btns = Array.from(document.querySelectorAll('button, [role="button"]'))
+      .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled);
+    for (const b of btns) {
+      const t = norm(b.textContent);
+      if (t === 'check and save' || t.includes('check and save')) {
+        lastConsentClickAt = Date.now();
+        b.click();
+        setStatus('Auto-clicked "Check and Save" on Consent modal.');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function waitAndClickConsent(timeoutMs = 2000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (clickConsentCheckAndSave()) return true;
+      await sleep(250);
+    }
+    return false;
+  }
+
+  // Watch for "Consent for Authentication" modal anytime an application is active
+  const consentObserver = new MutationObserver(() => {
+    if (!activeApp) return;
+    clickConsentCheckAndSave();
+  });
+  if (document.body) {
+    consentObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
   async function attachFileByLabel(patterns, url, opts = {}) {
     if (!url) return { ok: false, reason: 'no_url' };
 
@@ -351,6 +387,21 @@
     if (d.hof_caste_doc) {
       const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, { fallbackIndex: 1 });
       if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
+    }
+
+    await sleep(400);
+    // If Consent modal already opened, click "Check and Save"; otherwise click "Next"/"Save" then auto-click "Check and Save"
+    if (!clickConsentCheckAndSave()) {
+      const nextBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
+        .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled)
+        .find((b) => {
+          const t = norm(b.textContent);
+          return t === 'next' || t === 'save';
+        });
+      if (nextBtn) {
+        nextBtn.click();
+        await waitAndClickConsent(3500);
+      }
     }
 
     setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
