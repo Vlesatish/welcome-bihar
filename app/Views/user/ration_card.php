@@ -190,7 +190,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <input type="text" name="hof_income_cert_id" class="form-control form-control-sm font-monospace" placeholder="e.g. 65465465" required>
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label class="rc-label">Caste Category Type <span class="rc-req">*</span></label>
                         <select name="hof_caste_category" id="rcCasteCategory" class="form-select form-select-sm" required>
                             <option value="">Select</option>
@@ -199,13 +199,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="col-md-4" id="rcCasteCertWrap">
+                    <div class="col-md-6" id="rcCasteCertWrap">
                         <label class="rc-label">Caste Certificate Number <span class="rc-req">*</span></label>
                         <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control form-control-sm font-monospace" placeholder="e.g. 1471638" required>
-                    </div>
-                    <div class="col-md-4" id="rcCasteDocWrap">
-                        <label class="rc-label">Caste Category Document (PDF/JPG/PNG)</label>
-                        <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
                     </div>
                 </div>
 
@@ -310,8 +306,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 
                 <div class="rc-divider"></div>
 
-                <!-- ==================== 4. DOCUMENTS & COMMON DETAILS ==================== -->
-                <div class="rc-sec-title"><span class="rc-sec-badge">4</span><span>Group Photo, Documents &amp; Dealer</span></div>
+                <!-- ==================== 4. DOCUMENTS & GROUP PHOTO ==================== -->
+                <div class="rc-sec-title"><span class="rc-sec-badge">4</span><span>Group Photo &amp; Documents</span></div>
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label class="rc-label">Group Photo (JPG/PNG) <span class="rc-req">*</span></label>
@@ -322,12 +318,13 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <label class="rc-label">Address Proof (PDF/JPG/PNG) <span class="rc-req">*</span></label>
                         <input type="file" name="address_proof_doc" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
                     </div>
-                    <div class="col-md-4">
-                        <label class="rc-label">Preferred FPS (Optional)</label>
-                        <input type="text" name="fps_1" class="form-control form-control-sm" placeholder="Auto 1st recommended">
+                    <div class="col-md-4" id="rcCasteDocWrap">
+                        <label class="rc-label">Caste Category Document (PDF/JPG/PNG)</label>
+                        <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
                     </div>
                 </div>
 
+                <input type="hidden" name="fps_1" value="">
                 <input type="hidden" name="gas_status" value="No">
                 <input type="hidden" name="bank_add" value="No">
                 <input type="hidden" name="nominee_add" value="No">
