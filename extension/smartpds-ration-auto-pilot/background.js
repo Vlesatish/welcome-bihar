@@ -48,12 +48,24 @@ async function fetchFileAsBase64(fileUrl) {
   if (!fileUrl) return { success: false, message: 'Empty URL' };
 
   try {
-    const res = await fetch(fileUrl, {
+    let targetUrl = String(fileUrl).trim();
+    const uploadIdx = targetUrl.indexOf('/uploads/');
+    if (uploadIdx !== -1 && cfg.portalUrl) {
+      targetUrl = cfg.portalUrl + targetUrl.substring(uploadIdx);
+    } else if (targetUrl.startsWith('/') && cfg.portalUrl) {
+      targetUrl = cfg.portalUrl + targetUrl;
+    }
+
+    if (cfg.workerKey && !targetUrl.includes('worker_key=')) {
+      targetUrl += (targetUrl.includes('?') ? '&' : '?') + 'worker_key=' + encodeURIComponent(cfg.workerKey);
+    }
+
+    const res = await fetch(targetUrl, {
       method: 'GET',
       headers: cfg.workerKey ? { 'X-Worker-Key': cfg.workerKey } : {}
     });
     if (!res.ok) {
-      return { success: false, message: `HTTP ${res.status}` };
+      return { success: false, message: `HTTP ${res.status} (${targetUrl})` };
     }
     const contentType = res.headers.get('content-type') || 'application/octet-stream';
     const buf = await res.arrayBuffer();
@@ -64,7 +76,7 @@ async function fetchFileAsBase64(fileUrl) {
       binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
     }
     const base64 = btoa(binary);
-    const cleanPath = fileUrl.split('?')[0];
+    const cleanPath = targetUrl.split('?')[0];
     const filename = cleanPath.substring(cleanPath.lastIndexOf('/') + 1) || 'document.jpg';
     return { success: true, base64, mime: contentType.split(';')[0].trim(), filename };
   } catch (err) {

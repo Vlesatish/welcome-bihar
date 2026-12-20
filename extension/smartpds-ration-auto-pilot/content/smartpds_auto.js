@@ -209,29 +209,77 @@
     return false;
   }
 
-  async function attachFileByLabel(patterns, url) {
-    if (!url) return false;
-    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((f) => !insideWidget(f) && !f.disabled);
+  async function attachFileByLabel(patterns, url, opts = {}) {
+    if (!url) return { ok: false, reason: 'no_url' };
+
+    const allFileInputs = Array.from(document.querySelectorAll('input[type="file"]'))
+      .filter((f) => !insideWidget(f) && !f.disabled);
+
     let targetInput = null;
 
-    for (const inp of fileInputs) {
-      let node = inp.parentElement;
-      for (let d = 0; d < 4 && node; d++, node = node.parentElement) {
-        if (node.querySelectorAll('input[type="file"]').length > 1) break;
-        if (matchAnyPattern(node.textContent || '', patterns)) {
-          targetInput = inp;
+    // 1. Match via label element -> sibling/parent file input
+    const labels = Array.from(document.querySelectorAll('label, p, div, span, h6'))
+      .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 90);
+
+    for (const lbl of labels) {
+      if (!matchAnyPattern(lbl.textContent, patterns)) continue;
+      if (lbl.tagName === 'LABEL' && lbl.htmlFor) {
+        const byId = document.getElementById(lbl.htmlFor);
+        if (byId && byId.type === 'file' && !byId.disabled) {
+          targetInput = byId;
+          break;
+        }
+      }
+      let container = lbl.parentElement;
+      for (let depth = 0; depth < 4 && container; depth++, container = container.parentElement) {
+        const found = Array.from(container.querySelectorAll('input[type="file"]'))
+          .filter((f) => !insideWidget(f) && !f.disabled);
+        if (found.length === 1) {
+          targetInput = found[0];
           break;
         }
       }
       if (targetInput) break;
     }
 
-    if (!targetInput) return false;
+    // 2. Match via ancestor text of each input[type="file"]
+    if (!targetInput) {
+      for (const inp of allFileInputs) {
+        const meta = [inp.id, inp.name, inp.getAttribute('aria-label')].join(' ');
+        if (matchAnyPattern(meta, patterns)) {
+          targetInput = inp;
+          break;
+        }
+        let node = inp.parentElement;
+        for (let d = 0; d < 6 && node; d++, node = node.parentElement) {
+          const siblingFiles = node.querySelectorAll('input[type="file"]').length;
+          if (siblingFiles > 1) break;
+          if (matchAnyPattern(node.textContent || '', patterns)) {
+            targetInput = inp;
+            break;
+          }
+        }
+        if (targetInput) break;
+      }
+    }
+
+    // 3. Fallback by accept type / index (e.g. photo = image-only input, doc = pdf/image input)
+    if (!targetInput && typeof opts.fallbackIndex === 'number' && allFileInputs[opts.fallbackIndex]) {
+      targetInput = allFileInputs[opts.fallbackIndex];
+    }
+
+    if (!targetInput) {
+      console.warn('[WB SmartPDS] File input not found for:', patterns, 'Available:', allFileInputs.length);
+      return { ok: false, reason: 'input_not_found' };
+    }
 
     const resp = await new Promise((resolve) => {
       chrome.runtime.sendMessage({ type: 'FETCH_FILE', url }, resolve);
     });
-    if (!resp || !resp.success || !resp.base64) return false;
+    if (!resp || !resp.success || !resp.base64) {
+      console.warn('[WB SmartPDS] File fetch failed:', url, resp);
+      return { ok: false, reason: (resp && resp.message) || 'fetch_failed' };
+    }
 
     const bin = atob(resp.base64);
     const arr = new Uint8Array(bin.length);
@@ -239,10 +287,17 @@
     const file = new File([arr], resp.filename || 'document.jpg', { type: resp.mime || 'image/jpeg' });
     const dt = new DataTransfer();
     dt.items.add(file);
-    targetInput.files = dt.files;
+
+    const filesDesc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'files');
+    if (filesDesc && typeof filesDesc.set === 'function') {
+      filesDesc.set.call(targetInput, dt.files);
+    } else {
+      targetInput.files = dt.files;
+    }
+
     targetInput.dispatchEvent(new Event('input', { bubbles: true }));
     targetInput.dispatchEvent(new Event('change', { bubbles: true }));
-    return true;
+    return { ok: true, filename: file.name };
   }
 
   // ==================== STEP AUTO-FILLERS ====================
@@ -284,11 +339,21 @@
     setRadioByLabel(['Disability'], h.disability || 'No');
     if (fillSelect(['Select Category'], h.single_member_type || 'Non-single Member Family')) filled++;
 
-    let filesOk = 0;
-    if (d.hof_photo && await attachFileByLabel(['Upload photograph', 'Upload Photo'], d.hof_photo)) filesOk++;
-    if (d.hof_caste_doc && await attachFileByLabel(['Caste Category Document'], d.hof_caste_doc)) filesOk++;
+    // Wait briefly in case Caste Category selection unlocks Caste Document upload
+    await sleep(300);
 
-    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files). Verify & click Next.`);
+    let filesOk = 0;
+    const notes = [];
+    if (d.hof_photo) {
+      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, { fallbackIndex: 0 });
+      if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+    }
+    if (d.hof_caste_doc) {
+      const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, { fallbackIndex: 1 });
+      if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
+    }
+
+    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   async function fillStep2Address(app) {
@@ -361,11 +426,21 @@
     setRadioByLabel(['Disability'], m.disability || 'No');
 
     let filesOk = 0;
-    if (m.photo_url && await attachFileByLabel(['Upload photograph', 'Upload Photo'], m.photo_url)) filesOk++;
-    if (m.aadhaar_doc_url && await attachFileByLabel(['Aadhaar Card Document'], m.aadhaar_doc_url)) filesOk++;
-    if (m.birth_cert_doc_url && await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url)) filesOk++;
+    const notes = [];
+    if (m.photo_url) {
+      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, { fallbackIndex: 0 });
+      if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+    }
+    if (m.aadhaar_doc_url) {
+      const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, { fallbackIndex: 1 });
+      if (r2.ok) filesOk++; else notes.push('Aadhaar:' + r2.reason);
+    }
+    if (m.birth_cert_doc_url) {
+      const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, { fallbackIndex: 2 });
+      if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
+    }
 
-    setStatus(`Member #${idx + 1} (${m.full_name}) filled (${filled} fields, ${filesOk} files).`);
+    setStatus(`Member #${idx + 1} (${m.full_name}) filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   async function fillStep4Common(app) {
@@ -401,10 +476,17 @@
     setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
 
     let filesOk = 0;
-    if (d.address_proof && await attachFileByLabel(['Address Proof'], d.address_proof)) filesOk++;
-    if (d.family_photo && await attachFileByLabel(['Family photograph'], d.family_photo)) filesOk++;
+    const notes = [];
+    if (d.address_proof) {
+      const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, { fallbackIndex: 0 });
+      if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
+    }
+    if (d.family_photo) {
+      const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, { fallbackIndex: 1 });
+      if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
+    }
 
-    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files). Review & Save/Next.`);
+    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   function detectSmartPdsAppNo() {
