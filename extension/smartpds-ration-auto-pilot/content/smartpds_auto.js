@@ -11,9 +11,17 @@
   window.__WB_SMARTPDS_LOADED__ = true;
 
   const SESSION_APP_KEY = 'wb_smartpds_active_app_v1';
+  const SESSION_RC_KEY = 'wb_smartpds_rc_no_v1';
+  const LOCAL_AUTOPILOT_KEY = 'wb_smartpds_autopilot_v1';
+
   let queue = [];
   let activeApp = null;
+  let lastCapturedRcNo = '';
+  let autoPilotEnabled = true;
   let isStepRunning = false;
+
+  let autoFilledHofKey = '';
+  let autoHofTimer = null;
   let autoFilledAddressKey = '';
   let autoAddrTimer = null;
   let autoMemberTimer = null;
@@ -21,22 +29,62 @@
   let autoMemberNextKey = '';
   let autoFilledCommonKey = '';
   let autoCommonTimer = null;
+  let autoSavedPreviewKey = '';
+  let autoPreviewTimer = null;
+  let autoStartedAppIds = new Set();
+  let dashboardPollInterval = null;
+  let isPollingDashboard = false;
 
   try {
     const saved = sessionStorage.getItem(SESSION_APP_KEY);
     if (saved) activeApp = JSON.parse(saved);
+    const savedRc = sessionStorage.getItem(SESSION_RC_KEY);
+    if (savedRc) lastCapturedRcNo = savedRc;
+    const savedAuto = localStorage.getItem(LOCAL_AUTOPILOT_KEY);
+    if (savedAuto !== null) autoPilotEnabled = savedAuto === '1';
   } catch (_) {}
+
+  function setCapturedRcNo(rcNo) {
+    const clean = String(rcNo || '').trim().toUpperCase();
+    if (!clean) return;
+    lastCapturedRcNo = clean;
+    try { sessionStorage.setItem(SESSION_RC_KEY, clean); } catch (_) {}
+    const rcInp = document.getElementById('wbRcNoInp');
+    if (rcInp && rcInp.value !== clean) rcInp.value = clean;
+  }
+
+  function clearCapturedRcNo() {
+    lastCapturedRcNo = '';
+    try { sessionStorage.removeItem(SESSION_RC_KEY); } catch (_) {}
+  }
 
   function setActiveApp(app) {
     activeApp = app || null;
+    autoFilledHofKey = '';
     autoFilledAddressKey = '';
     autoAttemptedMembers = new Set();
     autoMemberNextKey = '';
     autoFilledCommonKey = '';
+    autoSavedPreviewKey = '';
+    if (!activeApp) clearCapturedRcNo();
     try {
       if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
       else sessionStorage.removeItem(SESSION_APP_KEY);
     } catch (_) {}
+  }
+
+  function setAutoPilot(enabled) {
+    autoPilotEnabled = !!enabled;
+    try { localStorage.setItem(LOCAL_AUTOPILOT_KEY, autoPilotEnabled ? '1' : '0'); } catch (_) {}
+    updateAutoPilotUi();
+    if (autoPilotEnabled) {
+      autoStartedAppIds = new Set();
+      setStatus('🤖 Auto-Pilot ON — watching for data...');
+      triggerAllAutoChecks();
+      pollDashboardForNewApp();
+    } else {
+      setStatus('⏸ Auto-Pilot paused (manual buttons still work)');
+    }
   }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -366,7 +414,7 @@
   }
 
   function scheduleAutoFillAddress() {
-    if (!activeApp || isStepRunning) return;
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
     if (!isAddressDetailsPage()) return;
     const addrKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
     if (autoFilledAddressKey === addrKey) return;
@@ -375,7 +423,7 @@
     if (autoAddrTimer) clearTimeout(autoAddrTimer);
     autoAddrTimer = setTimeout(async () => {
       autoAddrTimer = null;
-      if (!activeApp || isStepRunning) return;
+      if (!autoPilotEnabled || !activeApp || isStepRunning) return;
       if (!isAddressDetailsPage() || !isAddressFormEmpty()) return;
       const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
       if (autoFilledAddressKey === keyNow) return;
@@ -494,7 +542,7 @@
   }
 
   function scheduleAutoHandleMemberList() {
-    if (!activeApp || isStepRunning) return;
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
     if (!isMemberListPage()) return;
 
     const rcKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
@@ -505,6 +553,7 @@
     if (autoMemberTimer) clearTimeout(autoMemberTimer);
     autoMemberTimer = setTimeout(async () => {
       autoMemberTimer = null;
+      if (!autoPilotEnabled) return;
       await handleMemberListAuto(activeApp);
     }, 900);
   }
@@ -517,7 +566,7 @@
   }
 
   function scheduleAutoFillCommon() {
-    if (!activeApp || isStepRunning) return;
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
     if (!isCommonDetailsPage()) return;
     const commonKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
     if (autoFilledCommonKey === commonKey) return;
@@ -525,7 +574,7 @@
     if (autoCommonTimer) clearTimeout(autoCommonTimer);
     autoCommonTimer = setTimeout(async () => {
       autoCommonTimer = null;
-      if (!activeApp || isStepRunning) return;
+      if (!autoPilotEnabled || !activeApp || isStepRunning) return;
       if (!isCommonDetailsPage()) return;
       const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
       if (autoFilledCommonKey === keyNow) return;
@@ -535,27 +584,236 @@
     }, 900);
   }
 
-  // Watch for "Consent for Authentication" modal, RC20... app no, Address Details, Member List & Common Details auto-pilot
-  const consentObserver = new MutationObserver(() => {
-    if (!activeApp) return;
-    clickConsentCheckAndSave();
-    const rcInp = document.getElementById('wbRcNoInp');
-    if (rcInp && !rcInp.value) {
-      const foundRc = detectSmartPdsAppNo();
-      if (foundRc) rcInp.value = foundRc;
+  function isRcDashboardPage() {
+    return !!findPageButton('apply new rc');
+  }
+
+  function isHofDetailsPage() {
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Head of Family Name')
+      && text.includes('Caste Category Type')
+      && !text.includes('Present Residence Address');
+  }
+
+  function isHofFormEmpty() {
+    const hofNameInputs = findControlsByLabel(['Head of Family Name'], 'input[type="text"], input:not([type])');
+    return !hofNameInputs[0] || !String(hofNameInputs[0].value || '').trim();
+  }
+
+  function scheduleAutoFillHof() {
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+    if (!isHofDetailsPage() || !isHofFormEmpty()) return;
+    const hofKey = String(activeApp.id);
+    if (autoFilledHofKey === hofKey) return;
+
+    if (autoHofTimer) clearTimeout(autoHofTimer);
+    autoHofTimer = setTimeout(async () => {
+      autoHofTimer = null;
+      if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+      if (!isHofDetailsPage() || !isHofFormEmpty()) return;
+      if (autoFilledHofKey === String(activeApp.id)) return;
+      autoFilledHofKey = String(activeApp.id);
+      setStatus(`HOF Details detected! Auto-filling ${activeApp.hof_name}...`);
+      await fillStep1Hof(activeApp);
+    }, 800);
+  }
+
+  function isPreviewSavePage() {
+    const saveAppBtn = findPageButton('save application');
+    if (!saveAppBtn) return false;
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Other Details') || !!findPageButton('edit application');
+  }
+
+  async function clickAnyConfirmOkModal(timeoutMs = 3000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const btn = findPageButton('yes')
+        || findPageButton('confirm')
+        || findPageButton('submit')
+        || findPageButton('ok')
+        || findPageButton('proceed');
+      if (btn) {
+        btn.click();
+        return true;
+      }
+      await sleep(250);
     }
-    scheduleAutoFillAddress();
-    scheduleAutoHandleMemberList();
-    scheduleAutoFillCommon();
+    return false;
+  }
+
+  async function handlePreviewSaveAuto(app) {
+    if (!app || isStepRunning || !isPreviewSavePage()) return;
+    isStepRunning = true;
+    try {
+      let rcNo = detectSmartPdsAppNo() || lastCapturedRcNo || String(app.smartpds_app_no || '').trim();
+      if (rcNo) setCapturedRcNo(rcNo);
+
+      setStatus(`Final Preview ready! Clicking Save Application (${rcNo || app.app_ref})...`);
+      await sleep(1200);
+
+      const saveAppBtn = findPageButton('save application');
+      if (!saveAppBtn) return;
+
+      saveAppBtn.scrollIntoView({ block: 'center' });
+      saveAppBtn.click();
+
+      // Handle optional confirmation modal (Yes / Confirm / Submit / OK) and wait for submission
+      await sleep(1000);
+      await clickAnyConfirmOkModal(2500);
+      await sleep(2500);
+
+      // Re-scan DOM for RC2026... in case final acknowledgement popup displays it
+      const freshRc = detectSmartPdsAppNo();
+      if (freshRc) {
+        rcNo = freshRc;
+        setCapturedRcNo(freshRc);
+      }
+
+      // Click OK on final acknowledgement popup if visible
+      await clickAnyConfirmOkModal(1500);
+
+      setStatus(`Saving RC No (${rcNo || 'N/A'}) & marking Completed...`);
+      const completeRes = await new Promise((resolve) => {
+        safeSendMessage({
+          type: 'COMPLETE_APP',
+          id: app.id,
+          smartpds_app_no: rcNo,
+          remarks: 'Auto-submitted via Smart PDS Auto-Pilot'
+        }, resolve, 12000);
+      });
+
+      if (completeRes && completeRes.success) {
+        setStatus(`✅ Completed! ${rcNo || app.app_ref}`);
+        setActiveApp(null);
+        renderBody();
+        // Wait briefly and check if Smart PDS returned to Dashboard to pick next app
+        setTimeout(() => pollDashboardForNewApp(), 2000);
+      } else {
+        setStatus(`Save clicked, portal sync failed: ${(completeRes && completeRes.message) || 'retry Mark Completed'}`);
+      }
+    } finally {
+      isStepRunning = false;
+    }
+  }
+
+  function scheduleAutoSavePreview() {
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+    if (!isPreviewSavePage()) return;
+    const prevKey = `${activeApp.id}:${detectSmartPdsAppNo() || lastCapturedRcNo || 'preview'}`;
+    if (autoSavedPreviewKey === prevKey) return;
+
+    if (autoPreviewTimer) clearTimeout(autoPreviewTimer);
+    autoPreviewTimer = setTimeout(async () => {
+      autoPreviewTimer = null;
+      if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+      if (!isPreviewSavePage()) return;
+      const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || lastCapturedRcNo || 'preview'}`;
+      if (autoSavedPreviewKey === keyNow) return;
+      autoSavedPreviewKey = keyNow;
+      await handlePreviewSaveAuto(activeApp);
+    }, 1000);
+  }
+
+  async function pollDashboardForNewApp() {
+    if (!autoPilotEnabled || isStepRunning || isPollingDashboard) return;
+    if (!isRcDashboardPage()) return;
+
+    // If activeApp already exists while back on Dashboard (e.g. fresh click Apply New RC)
+    if (activeApp) {
+      const applyBtn = findPageButton('apply new rc');
+      if (applyBtn && !autoStartedAppIds.has('clicked:' + activeApp.id)) {
+        autoStartedAppIds.add('clicked:' + activeApp.id);
+        setStatus(`Opening Apply New RC for ${activeApp.hof_name}...`);
+        applyBtn.click();
+        const openedHof = await waitForCondition(() => isHofDetailsPage(), 8000, 250);
+        if (openedHof) {
+          await sleep(800);
+          scheduleAutoFillHof();
+        }
+      }
+      return;
+    }
+
+    isPollingDashboard = true;
+    try {
+      const res = await new Promise((resolve) => {
+        safeSendMessage({ type: 'FETCH_QUEUE' }, resolve, 8000);
+      });
+      if (!res || !res.success) return;
+
+      queue = Array.isArray(res.queue) ? res.queue : [];
+      renderBody();
+
+      const pendingCandidates = queue.filter((x) => !autoStartedAppIds.has(String(x.id)));
+      const nextApp = pendingCandidates.find((x) => String(x.status).toUpperCase() === 'PENDING')
+        || pendingCandidates[0]
+        || null;
+
+      if (!nextApp) {
+        setStatus(`🤖 Watching for new data... (${queue.length} in queue)`);
+        return;
+      }
+
+      if (!autoPilotEnabled || isStepRunning || !isRcDashboardPage()) return;
+
+      autoStartedAppIds.add(String(nextApp.id));
+      autoStartedAppIds.add('clicked:' + nextApp.id);
+      setActiveApp(nextApp);
+      renderBody();
+      setStatus(`🚀 New data: ${nextApp.hof_name}! Clicking Apply New RC...`);
+
+      safeSendMessage({ type: 'START_APP', id: nextApp.id }, null, 6000);
+
+      const applyBtn = findPageButton('apply new rc');
+      if (applyBtn) {
+        applyBtn.scrollIntoView({ block: 'center' });
+        applyBtn.click();
+        const openedHof = await waitForCondition(() => isHofDetailsPage(), 8000, 250);
+        if (openedHof) {
+          await sleep(800);
+          autoFilledHofKey = String(nextApp.id);
+          await fillStep1Hof(nextApp);
+        }
+      }
+    } finally {
+      isPollingDashboard = false;
+    }
+  }
+
+  function triggerAllAutoChecks() {
+    const foundRc = detectSmartPdsAppNo();
+    if (foundRc) setCapturedRcNo(foundRc);
+
+    if (activeApp) {
+      clickConsentCheckAndSave();
+      scheduleAutoFillHof();
+      scheduleAutoFillAddress();
+      scheduleAutoHandleMemberList();
+      scheduleAutoFillCommon();
+      scheduleAutoSavePreview();
+    } else if (autoPilotEnabled && isRcDashboardPage()) {
+      pollDashboardForNewApp();
+    }
+  }
+
+  // Watch for Consent modal, RC20... app no, & full Smart PDS Auto-Pilot transitions
+  const consentObserver = new MutationObserver(() => {
+    triggerAllAutoChecks();
   });
   if (document.body) {
     consentObserver.observe(document.body, { childList: true, subtree: true });
     setTimeout(() => {
-      scheduleAutoFillAddress();
-      scheduleAutoHandleMemberList();
-      scheduleAutoFillCommon();
+      triggerAllAutoChecks();
     }, 900);
   }
+
+  // Poll every 5 seconds while sitting on Dashboard / Rc Application page
+  dashboardPollInterval = setInterval(() => {
+    if (autoPilotEnabled && !isStepRunning && !activeApp && isRcDashboardPage()) {
+      pollDashboardForNewApp();
+    }
+  }, 5000);
 
   function isPhotoUploaded() {
     const txt = (document.body ? document.body.innerText : '').toLowerCase();
@@ -1310,7 +1568,18 @@
       }
 
       setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
-      await clickSaveThenNext(false, 2500);
+      const movedNext = await clickSaveThenNext(false, 2500);
+      if (movedNext && autoPilotEnabled) {
+        setStatus('Waiting for Final Preview (Save Application)...');
+        const arrived = await waitForCondition(() => isPreviewSavePage(), 8000, 250);
+        if (arrived) {
+          await sleep(800);
+          isStepRunning = false;
+          autoSavedPreviewKey = `${app.id}:${detectSmartPdsAppNo() || lastCapturedRcNo || 'preview'}`;
+          await handlePreviewSaveAuto(app);
+          return;
+        }
+      }
     } finally {
       isStepRunning = false;
     }
@@ -1326,9 +1595,22 @@
 
   let statusEl = null;
   let bodyEl = null;
+  let autoBtnEl = null;
+  let fabDotEl = null;
 
   function setStatus(msg) {
     if (statusEl) statusEl.textContent = msg;
+  }
+
+  function updateAutoPilotUi() {
+    if (autoBtnEl) {
+      autoBtnEl.textContent = autoPilotEnabled ? '🤖 Auto-Pilot: ON' : '⏸ Auto-Pilot: OFF';
+      autoBtnEl.style.background = autoPilotEnabled ? '#059669' : '#64748b';
+    }
+    if (fabDotEl) {
+      fabDotEl.textContent = autoPilotEnabled ? 'AUTO' : 'OFF';
+      fabDotEl.style.background = autoPilotEnabled ? '#10b981' : '#64748b';
+    }
   }
 
   function esc(s) {
@@ -1340,7 +1622,7 @@
 
     if (!activeApp) {
       if (!queue.length) {
-        bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:#64748b;font-size:12px;">No pending Ration Card applications.<br>Click <b>Refresh</b> or set Worker Key in extension popup.</div>`;
+        bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:#64748b;font-size:12px;">No pending Ration Card applications.<br>${autoPilotEnabled ? '<span style="color:#059669;font-weight:700;">🤖 Auto-Pilot watching every 5s...</span>' : 'Click <b>Refresh</b> to check queue.'}</div>`;
         return;
       }
       bodyEl.innerHTML = queue.map((item) => `
@@ -1356,7 +1638,8 @@
       return;
     }
 
-    const detectedRc = detectSmartPdsAppNo();
+    const detectedRc = detectSmartPdsAppNo() || lastCapturedRcNo;
+    if (detectedRc) setCapturedRcNo(detectedRc);
     const members = Array.isArray(activeApp.members) ? activeApp.members : [];
     const memberBtns = members.map((m, idx) =>
       `<button type="button" class="wb-btn wb-btn-sub" data-fill-member="${idx}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})</button>`
@@ -1403,6 +1686,7 @@
         setStatus('Item not found — click Refresh');
         return;
       }
+      autoStartedAppIds.add(String(picked.id));
       setActiveApp(picked);
       setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
       renderBody();
@@ -1411,9 +1695,7 @@
           setStatus('Extension reloaded — Refresh (F5) this page!');
         }
       }, 6000);
-      scheduleAutoFillAddress();
-      scheduleAutoHandleMemberList();
-      scheduleAutoFillCommon();
+      triggerAllAutoChecks();
       return;
     }
 
@@ -1548,14 +1830,18 @@
         #${ROOT_ID} .wb-btn-green { background: #059669; color: #fff; text-align: center; }
         #${ROOT_ID} .wb-btn-red { background: #fee2e2; color: #b91c1c; text-align: center; }
       </style>
-      <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span></button>
+      <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v1.6</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.0</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
           </div>
+        </div>
+        <div style="background:#f1f5f9;border-bottom:1px solid #e2e8f0;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:11px;color:#475569;font-weight:700;">Hands-Free Mode</span>
+          <button type="button" id="wbAutoPilotToggle" style="border:0;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;color:#fff;background:#059669;cursor:pointer;">🤖 Auto-Pilot: ON</button>
         </div>
         <div class="wb-dbody" id="wbDrawerBody"></div>
         <div class="wb-dfoot" id="wbStatusLine">Ready</div>
@@ -1567,9 +1853,17 @@
     const drawer = root.querySelector('#wbDrawer');
     bodyEl = root.querySelector('#wbDrawerBody');
     statusEl = root.querySelector('#wbStatusLine');
+    autoBtnEl = root.querySelector('#wbAutoPilotToggle');
+    fabDotEl = root.querySelector('#wbFabDot');
+    updateAutoPilotUi();
 
     // Single delegated listener on drawer body so innerHTML updates never lose clicks
     bodyEl.addEventListener('click', handleDrawerBodyClick);
+
+    autoBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setAutoPilot(!autoPilotEnabled);
+    });
 
     fab.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1587,14 +1881,18 @@
     });
     root.querySelector('#wbRefreshBtn').addEventListener('click', (e) => {
       e.stopPropagation();
+      autoStartedAppIds = new Set();
       loadQueue();
     });
 
     window.__WB_SMARTPDS_CLEANUP__ = () => {
       try { consentObserver.disconnect(); } catch (_) {}
+      try { if (dashboardPollInterval) clearInterval(dashboardPollInterval); } catch (_) {}
+      try { if (autoHofTimer) clearTimeout(autoHofTimer); } catch (_) {}
       try { if (autoAddrTimer) clearTimeout(autoAddrTimer); } catch (_) {}
       try { if (autoMemberTimer) clearTimeout(autoMemberTimer); } catch (_) {}
       try { if (autoCommonTimer) clearTimeout(autoCommonTimer); } catch (_) {}
+      try { if (autoPreviewTimer) clearTimeout(autoPreviewTimer); } catch (_) {}
       try { root.remove(); } catch (_) {}
     };
   }
