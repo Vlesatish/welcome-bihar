@@ -336,6 +336,40 @@
     return { ok: true, filename: file.name };
   }
 
+  function findPageButton(exactText) {
+    const want = norm(exactText);
+    return Array.from(document.querySelectorAll('button, [role="button"]'))
+      .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled)
+      .find((b) => norm(b.textContent) === want);
+  }
+
+  async function clickSaveThenNext(expectConsent = false) {
+    await sleep(450);
+    const saveBtn = findPageButton('save');
+    if (saveBtn) {
+      setStatus('Clicking Save...');
+      saveBtn.click();
+      if (expectConsent) {
+        await waitAndClickConsent(3500);
+        await sleep(1600);
+      } else {
+        await sleep(1500);
+      }
+    }
+    // Wait up to 3s for Next button to become enabled, then click Next
+    const start = Date.now();
+    while (Date.now() - start < 3000) {
+      const nextBtn = findPageButton('next');
+      if (nextBtn) {
+        setStatus('Clicking Next...');
+        nextBtn.click();
+        return true;
+      }
+      await sleep(250);
+    }
+    return false;
+  }
+
   // ==================== STEP AUTO-FILLERS ====================
 
   async function fillStep1Hof(app) {
@@ -349,6 +383,7 @@
     if (fillSelect(['Gender'], h.gender)) filled++;
     if (fillText(['DOB', 'Date of Birth'], h.dob)) filled++;
     if (fillSelect(['Marital Status'], h.marital_status)) filled++;
+    await sleep(200); // Let Marital Status unlock Spouse Name if Married
     if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
     if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
@@ -389,22 +424,8 @@
       if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
     }
 
-    await sleep(400);
-    // If Consent modal already opened, click "Check and Save"; otherwise click "Next"/"Save" then auto-click "Check and Save"
-    if (!clickConsentCheckAndSave()) {
-      const nextBtn = Array.from(document.querySelectorAll('button, [role="button"]'))
-        .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled)
-        .find((b) => {
-          const t = norm(b.textContent);
-          return t === 'next' || t === 'save';
-        });
-      if (nextBtn) {
-        nextBtn.click();
-        await waitAndClickConsent(3500);
-      }
-    }
-
-    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}. Saving...`);
+    await clickSaveThenNext(true);
   }
 
   async function fillStep2Address(app) {
@@ -440,7 +461,8 @@
       setCheckboxByLabel(['Present Residence Address'], true);
     }
 
-    setStatus(`Step 2 Address filled (${filled} fields). Verify Village/Block & click Next.`);
+    setStatus(`Step 2 Address filled (${filled} fields). Saving...`);
+    await clickSaveThenNext(false);
   }
 
   async function fillMember(app, idx) {
@@ -460,6 +482,7 @@
     if (fillText(['DOB', 'Date of Birth'], m.dob)) filled++;
     await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
     if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
+    await sleep(150);
     if (m.spouse_name) fillText(['Spouse Name'], m.spouse_name);
     if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
@@ -491,7 +514,14 @@
       if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
     }
 
-    setStatus(`Member #${idx + 1} (${m.full_name}) filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    await sleep(400);
+    const saveBtn = findPageButton('save');
+    if (saveBtn) {
+      saveBtn.click();
+      await waitAndClickConsent(3500);
+    }
+
+    setStatus(`Member #${idx + 1} (${m.full_name}) filled & saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   async function fillStep4Common(app) {
@@ -537,7 +567,8 @@
       if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
     }
 
-    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}. Saving...`);
+    await clickSaveThenNext(false);
   }
 
   function detectSmartPdsAppNo() {
