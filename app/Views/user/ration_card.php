@@ -410,7 +410,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 
                         <div class="col-6 col-md-3">
                             <label class="rc-label">District <span class="rc-req">*</span></label>
-                            <select name="district" class="form-select" required>
+                            <select name="district" id="rcDistrict" class="form-select" required>
                                 <option value="">Select</option>
                                 <?php foreach (RationCardController::BIHAR_DISTRICTS as $d): ?>
                                     <option value="<?= e($d) ?>"><?= e($d) ?></option>
@@ -419,11 +419,15 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Block / Sub-district <span class="rc-req">*</span></label>
-                            <input type="text" name="sub_district" class="form-control" required>
+                            <select name="sub_district" id="rcBlock" class="form-select" required disabled>
+                                <option value="">Select District first</option>
+                            </select>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Village / Town / City <span class="rc-req">*</span></label>
-                            <input type="text" name="village" class="form-control" required>
+                            <select name="village" id="rcVillage" class="form-select" required disabled>
+                                <option value="">Select Block first</option>
+                            </select>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Gram Panchayat</label>
@@ -636,7 +640,86 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         }
     });
 
-    // Caste Category -> Hide & disable Caste Cert No & Caste Doc for General (6-सामान्य)
+    // Cascading Bihar District -> Block -> Village dropdowns (38 Districts, 534 Blocks, 42,645 Villages)
+    const distSel = document.getElementById('rcDistrict');
+    const blockSel = document.getElementById('rcBlock');
+    const villageSel = document.getElementById('rcVillage');
+    let biharLocations = null;
+
+    function fillSelectOptions(sel, items, placeholderText) {
+        if (!sel) return;
+        sel.innerHTML = '';
+        const defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = placeholderText;
+        sel.appendChild(defOpt);
+        if (!Array.isArray(items) || !items.length) {
+            sel.disabled = true;
+            return;
+        }
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < items.length; i++) {
+            const opt = document.createElement('option');
+            opt.value = items[i];
+            opt.textContent = items[i];
+            frag.appendChild(opt);
+        }
+        sel.appendChild(frag);
+        sel.disabled = false;
+    }
+
+    function updateBlocksForDistrict() {
+        if (!distSel || !blockSel || !villageSel) return;
+        const d = distSel.value;
+        fillSelectOptions(villageSel, [], 'Select Block first');
+        if (!d) {
+            fillSelectOptions(blockSel, [], 'Select District first');
+            return;
+        }
+        if (!biharLocations) {
+            fillSelectOptions(blockSel, [], 'Loading blocks...');
+            return;
+        }
+        const blocksObj = biharLocations[d] || {};
+        const blocks = Object.keys(blocksObj);
+        fillSelectOptions(blockSel, blocks, blocks.length ? 'Select Block' : 'No blocks found');
+    }
+
+    function updateVillagesForBlock() {
+        if (!distSel || !blockSel || !villageSel) return;
+        const d = distSel.value;
+        const b = blockSel.value;
+        if (!d || !b || !biharLocations) {
+            fillSelectOptions(villageSel, [], 'Select Block first');
+            return;
+        }
+        const villages = (biharLocations[d] && biharLocations[d][b]) ? biharLocations[d][b] : [];
+        fillSelectOptions(villageSel, villages, villages.length ? 'Select Village' : 'No villages found');
+    }
+
+    if (distSel && blockSel && villageSel) {
+        distSel.addEventListener('change', updateBlocksForDistrict);
+        blockSel.addEventListener('change', updateVillagesForBlock);
+
+        fetch('/assets/data/bihar_locations.json')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (!data || typeof data !== 'object') return;
+                biharLocations = data;
+                const currentDist = distSel.value;
+                const distKeys = Object.keys(data);
+                if (distKeys.length) {
+                    fillSelectOptions(distSel, distKeys, 'Select');
+                    if (currentDist && data[currentDist]) {
+                        distSel.value = currentDist;
+                        updateBlocksForDistrict();
+                    }
+                }
+            })
+            .catch(() => {});
+    }
+
+    // Caste Category -> Hide & disable Caste Cert No & Caste Doc for General (सामान्य)
     const casteSel = document.getElementById('rcCasteCategory');
     const casteCertWrap = document.getElementById('rcCasteCertWrap');
     const casteDocWrap = document.getElementById('rcCasteDocWrap');
@@ -645,7 +728,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 
     function isGeneralCaste(val) {
         const v = String(val || '').trim();
-        return v.startsWith('6-') || v.includes('सामान्य') || v.toLowerCase().includes('general');
+        return v.startsWith('4-') || v.startsWith('6-') || v.includes('सामान्य') || v.toLowerCase().includes('general');
     }
 
     function syncCasteFields() {
