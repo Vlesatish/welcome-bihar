@@ -7,7 +7,7 @@ use Exception;
 
 class SystemUpdateService
 {
-    private const SCHEMA_VERSION = '2026_12_19_v1';
+    private const SCHEMA_VERSION = '2026_12_20_v1';
     private static bool $schemaChecked = false;
 
     /**
@@ -601,7 +601,45 @@ class SystemUpdateService
                        ('aadhaar_pan_enabled', '1', 'PAN', 'Enable Aadhaar to PAN Finder service'),
                        ('aadhaar_pan_api_url', 'https://tech4point.shop/api/v12/pan-find.php', 'PAN', 'Tech4Point Aadhaar to PAN API Endpoint URL'),
                        ('aadhaar_pan_api_key', '', 'PAN', 'Tech4Point Aadhaar to PAN API Key'),
-                       ('aadhaar_pan_fee', '0.00', 'PAN', 'Wallet fee per successful Aadhaar to PAN lookup (0 = free)')");
+                       ('aadhaar_pan_fee', '0.00', 'PAN', 'Wallet fee per successful Aadhaar to PAN lookup (0 = free)'),
+                       ('ration_card_enabled', '1', 'RATION', 'Enable New Ration Card (Smart PDS 2.0) service'),
+                       ('ration_card_fee', '0.00', 'RATION', 'Wallet fee per New Ration Card application (0 = free)')");
+
+            // Ensure ration_card_applications table exists for Smart PDS 2.0 New Ration Card automation
+            if (!in_array('ration_card_applications', $tables, true)) {
+                $db->exec("
+                    CREATE TABLE IF NOT EXISTS `ration_card_applications` (
+                        `id` INT AUTO_INCREMENT PRIMARY KEY,
+                        `app_ref` VARCHAR(64) NOT NULL UNIQUE,
+                        `user_id` INT NOT NULL,
+                        `user_role` VARCHAR(32) NOT NULL DEFAULT 'USER',
+                        `hof_name` VARCHAR(150) NOT NULL,
+                        `hof_aadhaar` VARCHAR(12) NOT NULL,
+                        `hof_mobile` VARCHAR(20) NOT NULL,
+                        `district` VARCHAR(100) NULL,
+                        `sub_district` VARCHAR(100) NULL,
+                        `village` VARCHAR(150) NULL,
+                        `members_count` INT NOT NULL DEFAULT 0,
+                        `form_json` LONGTEXT NOT NULL,
+                        `members_json` LONGTEXT NULL,
+                        `documents_json` LONGTEXT NULL,
+                        `fee_charged` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                        `is_refunded` TINYINT(1) NOT NULL DEFAULT 0,
+                        `status` ENUM('PENDING','IN_PROCESS','COMPLETED','REJECTED') NOT NULL DEFAULT 'PENDING',
+                        `smartpds_app_no` VARCHAR(64) NULL,
+                        `receipt_file` VARCHAR(255) NULL,
+                        `remarks` TEXT NULL,
+                        `processed_by` INT NULL,
+                        `completed_at` DATETIME NULL,
+                        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        INDEX `idx_rc_user` (`user_id`),
+                        INDEX `idx_rc_status` (`status`),
+                        INDEX `idx_rc_aadhaar` (`hof_aadhaar`),
+                        INDEX `idx_rc_smartpds` (`smartpds_app_no`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            }
 
             self::$schemaChecked = true;
             $markerDir = dirname($markerFile);

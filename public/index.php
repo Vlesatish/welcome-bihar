@@ -802,6 +802,49 @@ try {
             (new \App\Controllers\AadhaarPanController())->lookup();
             break;
 
+        // New Ration Card (Smart PDS 2.0) + Chrome Extension Auto-Pilot API
+        case '/services/ration-card':
+        case '/ration-card':
+            $ctrl = new \App\Controllers\RationCardController();
+            if ($requestMethod === 'POST') $ctrl->apply();
+            else $ctrl->index();
+            break;
+
+        case '/services/ration-card/apply':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\RationCardController())->apply();
+            break;
+
+        case '/services/ration-card/list':
+        case '/ration-card/list':
+            (new \App\Controllers\RationCardController())->list();
+            break;
+
+        case '/services/ration-card/status':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\RationCardController())->updateStatus();
+            break;
+
+        case '/services/ration-card/extension':
+            (new \App\Controllers\RationCardController())->downloadExtension();
+            break;
+
+        case '/api/ration-card/queue':
+            (new \App\Controllers\RationCardController())->apiQueue();
+            break;
+
+        case '/api/ration-card/start':
+            (new \App\Controllers\RationCardController())->apiStart();
+            break;
+
+        case '/api/ration-card/complete':
+            (new \App\Controllers\RationCardController())->apiComplete();
+            break;
+
+        case '/api/ration-card/reject':
+            (new \App\Controllers\RationCardController())->apiReject();
+            break;
+
         case '/api/uti-crop':
             $ctrl = new \App\Controllers\PanCardController();
             $ctrl->utiCrop();

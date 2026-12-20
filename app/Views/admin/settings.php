@@ -481,6 +481,54 @@
                 </div>
             </div>
         </div>
+
+        <!-- 5. RATION CARD (SMART PDS 2.0) SETTINGS -->
+        <?php
+            $rcEnabled = ((int)($settings['ration_card_enabled'] ?? 1) === 1);
+            $rcFee = number_format(max(0.0, (float)($settings['ration_card_fee'] ?? 0)), 2, '.', '');
+        ?>
+        <div class="col-12" id="ration-card-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-card-heading text-primary"></i>
+                        <span>Ration Card (Smart PDS 2.0)</span>
+                    </h2>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge <?= $rcEnabled ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
+                            <?= $rcEnabled ? 'Active' : 'Disabled' ?>
+                        </span>
+                        <a href="/services/ration-card/extension" class="btn btn-sm btn-outline-warning text-dark fw-semibold py-0 px-2" style="font-size: 0.75rem;">
+                            <i class="bi bi-download me-1"></i>Extension ZIP
+                        </a>
+                        <a href="/services/ration-card/list" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                            Open List
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch p-2.5 bg-light rounded-3 border d-flex align-items-center justify-content-between m-0">
+                                <label class="form-check-label small fw-bold text-dark" for="ration_card_enabled">
+                                    Enable New Ration Card Service
+                                </label>
+                                <input class="form-check-input ms-2" type="checkbox" role="switch" name="ration_card_enabled" id="ration_card_enabled" value="1"
+                                       <?= $rcEnabled ? 'checked' : '' ?>>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Application Fee (₹)</label>
+                            <input type="number" name="ration_card_fee" class="form-control form-control-sm"
+                                   min="0" step="0.01" value="<?= e($rcFee) ?>">
+                        </div>
+                        <div class="col-md-3 small text-muted">
+                            Extension uses same <code>X-Worker-Key</code> above.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">

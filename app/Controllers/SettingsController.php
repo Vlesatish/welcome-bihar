@@ -55,8 +55,19 @@ class SettingsController
             'allapi_redirect_url', 'allapi_callback_url', 'allapi_token',
             'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code',
             'pan_worker_api_key',
-            'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee'
+            'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee',
+            'ration_card_enabled', 'ration_card_fee'
         ];
+
+        // Validate Ration Card fee is non-negative numeric
+        if (isset($_POST['ration_card_fee']) && trim((string)$_POST['ration_card_fee']) !== '') {
+            if (!is_numeric($_POST['ration_card_fee']) || (float)$_POST['ration_card_fee'] < 0) {
+                $_SESSION['flash_error'] = 'Ration Card application fee must be 0 or greater.';
+                header('Location: /admin/settings#ration-card-settings');
+                exit;
+            }
+            $_POST['ration_card_fee'] = number_format(max(0.0, (float)$_POST['ration_card_fee']), 2, '.', '');
+        }
 
         // Security check for Aadhaar to PAN API URL: must use HTTPS
         if (isset($_POST['aadhaar_pan_api_url']) && trim((string)$_POST['aadhaar_pan_api_url']) !== '') {
@@ -185,6 +196,9 @@ class SettingsController
         }
         if (!isset($_POST['aadhaar_pan_enabled'])) {
             $stmt->execute(['aadhaar_pan_enabled', '0']);
+        }
+        if (!isset($_POST['ration_card_enabled'])) {
+            $stmt->execute(['ration_card_enabled', '0']);
         }
 
         AuditService::log('SETTINGS_UPDATED', 'SETTINGS', 'SYSTEM', ['updated_keys' => $updatedCount]);

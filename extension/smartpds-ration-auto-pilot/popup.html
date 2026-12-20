@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Welcome Bihar Smart PDS Auto-Pilot</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; width: 320px; background: #f8fafc; color: #0f172a; }
+    .hdr { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; padding: 14px 16px; }
+    .hdr h1 { font-size: 14px; font-weight: 800; }
+    .hdr p { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+    .body { padding: 14px 16px; }
+    label { display: block; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 4px; }
+    input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px; font-family: ui-monospace, monospace; }
+    .btn { width: 100%; padding: 9px; border: 0; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .btn-primary { background: #1d4ed8; color: #fff; }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-open { background: #facc15; color: #0f172a; margin-top: 8px; }
+    .status { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; display: none; }
+    .ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>Welcome Bihar · Smart PDS 2.0</h1>
+    <p>Ration Card Auto-Filler Extension</p>
+  </div>
+  <div class="body">
+    <label for="portalUrl">Portal URL</label>
+    <input type="url" id="portalUrl" placeholder="https://bihargo.xyz">
+
+    <label for="workerKey">Worker API Key (X-Worker-Key)</label>
+    <input type="text" id="workerKey" placeholder="wb_pan_...">
+
+    <button id="saveBtn" class="btn btn-primary">Save &amp; Test Connection</button>
+    <button id="openPortalBtn" class="btn btn-open">Open Smart PDS 2.0</button>
+    <div id="statusBox" class="status"></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

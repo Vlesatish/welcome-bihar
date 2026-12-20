@@ -1,0 +1,607 @@
+// Welcome Bihar - Smart PDS 2.0 (Bihar) Auto-Filler Content Script
+(function () {
+  if (window.__WB_SMARTPDS_LOADED__) return;
+  window.__WB_SMARTPDS_LOADED__ = true;
+
+  const ROOT_ID = 'wb-spds-root';
+  let queue = [];
+  let activeApp = null;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function norm(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[*:\u2019'`().,/\-?]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function insideWidget(el) {
+    const root = document.getElementById(ROOT_ID);
+    return !!(root && el && root.contains(el));
+  }
+
+  function isVisible(el) {
+    if (!el || insideWidget(el)) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    return true;
+  }
+
+  // React / Angular / Vanilla safe native value setter
+  function setNativeValue(el, value) {
+    if (!el) return false;
+    const tag = el.tagName;
+    const proto = tag === 'SELECT'
+      ? window.HTMLSelectElement.prototype
+      : tag === 'TEXTAREA'
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && typeof desc.set === 'function') {
+      desc.set.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
+    return true;
+  }
+
+  function matchAnyPattern(text, patterns) {
+    const t = norm(text);
+    if (!t) return false;
+    return patterns.some((p) => {
+      const np = norm(p);
+      return t === np || t.startsWith(np + ' ') || t.includes(np);
+    });
+  }
+
+  function findControlsByLabel(patterns, selector = 'input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea') {
+    const results = [];
+    const seen = new Set();
+
+    // 1. Check explicit <label> elements first
+    const labels = Array.from(document.querySelectorAll('label, .form-label, [class*="label"]'))
+      .filter((l) => !insideWidget(l) && l.textContent && l.textContent.trim().length < 120);
+
+    for (const lbl of labels) {
+      if (!matchAnyPattern(lbl.textContent, patterns)) continue;
+
+      let ctrl = null;
+      if (lbl.htmlFor) {
+        const byId = document.getElementById(lbl.htmlFor);
+        if (byId && !insideWidget(byId) && byId.matches(selector)) ctrl = byId;
+      }
+      if (!ctrl) {
+        ctrl = lbl.querySelector(selector);
+      }
+      if (!ctrl && lbl.parentElement) {
+        ctrl = lbl.parentElement.querySelector(selector);
+      }
+      if (!ctrl && lbl.parentElement && lbl.parentElement.parentElement) {
+        const parent = lbl.parentElement.parentElement;
+        if (parent.querySelectorAll(selector).length <= 2) {
+          ctrl = parent.querySelector(selector);
+        }
+      }
+      if (ctrl && !seen.has(ctrl) && !insideWidget(ctrl) && !ctrl.disabled) {
+        seen.add(ctrl);
+        results.push(ctrl);
+      }
+    }
+
+    // 2. Fallback: match by placeholder, aria-label, or name
+    if (!results.length) {
+      const all = Array.from(document.querySelectorAll(selector)).filter((c) => !insideWidget(c) && !c.disabled);
+      for (const c of all) {
+        const meta = [c.getAttribute('aria-label'), c.getAttribute('placeholder'), c.getAttribute('name'), c.id].join(' ');
+        if (matchAnyPattern(meta, patterns) && !seen.has(c)) {
+          seen.add(c);
+          results.push(c);
+        }
+      }
+    }
+
+    return results;
+  }
+
+  function fillText(patterns, value, index = 0) {
+    if (value === undefined || value === null || String(value).trim() === '') return false;
+    const ctrls = findControlsByLabel(patterns, 'input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea');
+    const el = ctrls[index];
+    if (!el || el.readOnly || el.disabled) return false;
+
+    let v = String(value).trim();
+    // Convert DD/MM/YYYY to YYYY-MM-DD if the portal uses native <input type="date">
+    if (el.type === 'date' && /^\d{2}\/\d{2}\/\d{4}$/.test(v)) {
+      const [dd, mm, yyyy] = v.split('/');
+      v = `${yyyy}-${mm}-${dd}`;
+    }
+    el.focus();
+    setNativeValue(el, v);
+    return true;
+  }
+
+  function selectOption(el, targetValue) {
+    if (!el || el.tagName !== 'SELECT' || !targetValue) return false;
+    const want = norm(targetValue);
+    const opts = Array.from(el.options || []);
+    let matched = opts.find((o) => norm(o.textContent) === want || norm(o.value) === want);
+    if (!matched) {
+      matched = opts.find((o) => norm(o.textContent).includes(want) || want.includes(norm(o.textContent)) && norm(o.textContent).length >= 3);
+    }
+    if (!matched) return false;
+    el.focus();
+    setNativeValue(el, matched.value);
+    return true;
+  }
+
+  function fillSelect(patterns, targetValue, index = 0) {
+    if (!targetValue) return false;
+    const ctrls = findControlsByLabel(patterns, 'select');
+    const el = ctrls[index];
+    if (!el || el.disabled) return false;
+    return selectOption(el, targetValue);
+  }
+
+  async function waitAndFillSelect(patterns, targetValue, index = 0, timeoutMs = 7000) {
+    if (!targetValue) return false;
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const ctrls = findControlsByLabel(patterns, 'select');
+      const el = ctrls[index];
+      if (el && !el.disabled && el.options && el.options.length > 1) {
+        if (selectOption(el, targetValue)) return true;
+      }
+      await sleep(300);
+    }
+    return false;
+  }
+
+  function setRadioByLabel(patterns, yesOrNo) {
+    const want = norm(yesOrNo || 'No');
+    const candidates = Array.from(document.querySelectorAll('label, div, p, span'))
+      .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 130);
+
+    for (const el of candidates) {
+      if (!matchAnyPattern(el.textContent, patterns)) continue;
+      let box = el.parentElement;
+      for (let depth = 0; depth < 3 && box; depth++, box = box.parentElement) {
+        const radios = Array.from(box.querySelectorAll('input[type="radio"]')).filter((r) => !insideWidget(r));
+        if (radios.length >= 2 && radios.length <= 4) {
+          for (const r of radios) {
+            const rLbl = r.closest('label')?.textContent
+              || document.querySelector(`label[for="${CSS.escape(r.id)}"]`)?.textContent
+              || r.parentElement?.textContent
+              || r.value;
+            if (norm(rLbl) === want || norm(rLbl).includes(want)) {
+              if (!r.checked) {
+                r.click();
+                r.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+              return true;
+            }
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  function setCheckboxByLabel(patterns, checked = true) {
+    const boxes = Array.from(document.querySelectorAll('input[type="checkbox"]')).filter((c) => !insideWidget(c) && !c.disabled);
+    for (const cb of boxes) {
+      const lblText = cb.closest('label')?.textContent
+        || (cb.id ? document.querySelector(`label[for="${CSS.escape(cb.id)}"]`)?.textContent : '')
+        || cb.parentElement?.textContent
+        || '';
+      if (matchAnyPattern(lblText, patterns)) {
+        if (cb.checked !== checked) {
+          cb.click();
+          cb.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function attachFileByLabel(patterns, url) {
+    if (!url) return false;
+    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((f) => !insideWidget(f) && !f.disabled);
+    let targetInput = null;
+
+    for (const inp of fileInputs) {
+      let node = inp.parentElement;
+      for (let d = 0; d < 4 && node; d++, node = node.parentElement) {
+        if (node.querySelectorAll('input[type="file"]').length > 1) break;
+        if (matchAnyPattern(node.textContent || '', patterns)) {
+          targetInput = inp;
+          break;
+        }
+      }
+      if (targetInput) break;
+    }
+
+    if (!targetInput) return false;
+
+    const resp = await new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type: 'FETCH_FILE', url }, resolve);
+    });
+    if (!resp || !resp.success || !resp.base64) return false;
+
+    const bin = atob(resp.base64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const file = new File([arr], resp.filename || 'document.jpg', { type: resp.mime || 'image/jpeg' });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    targetInput.files = dt.files;
+    targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+    targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  }
+
+  // ==================== STEP AUTO-FILLERS ====================
+
+  async function fillStep1Hof(app) {
+    const h = app.hof || {};
+    const d = app.documents || {};
+    let filled = 0;
+
+    if (fillText(['Head of Family Name'], h.full_name)) filled++;
+    if (fillText(["Father's Name", 'Father Name'], h.father_name)) filled++;
+    if (fillText(["Mother's Name", 'Mother Name'], h.mother_name)) filled++;
+    if (fillSelect(['Gender'], h.gender)) filled++;
+    if (fillText(['DOB', 'Date of Birth'], h.dob)) filled++;
+    if (fillSelect(['Marital Status'], h.marital_status)) filled++;
+    if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
+    if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
+    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+    if (h.email) fillText(['Email ID'], h.email);
+    fillSelect(['Nationality'], h.nationality || 'Indian');
+    if (fillText(['Phone Number'], h.phone_no)) filled++;
+
+    if (fillSelect(['Occupation status', 'Occupation'], h.occupation)) filled++;
+    if (fillSelect(['Qualification'], h.qualification)) filled++;
+    if (fillText(['Annual income in Rs', 'Annual income'], h.annual_income)) filled++;
+    if (fillText(['Income Certificate ID'], h.income_cert_id)) filled++;
+    setRadioByLabel(['Is PAN Number Available'], h.pan_available || 'No');
+    if (h.pan_available === 'Yes' && h.pan_no) {
+      await sleep(250);
+      fillText(['PAN Number'], h.pan_no);
+    }
+
+    setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
+    if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
+    if (fillSelect(['Caste Category Type'], h.caste_category)) filled++;
+    if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
+
+    setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
+    setRadioByLabel(['Disability'], h.disability || 'No');
+    if (fillSelect(['Select Category'], h.single_member_type || 'Non-single Member Family')) filled++;
+
+    let filesOk = 0;
+    if (d.hof_photo && await attachFileByLabel(['Upload photograph', 'Upload Photo'], d.hof_photo)) filesOk++;
+    if (d.hof_caste_doc && await attachFileByLabel(['Caste Category Document'], d.hof_caste_doc)) filesOk++;
+
+    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files). Verify & click Next.`);
+  }
+
+  async function fillStep2Address(app) {
+    const a = app.address || {};
+    let filled = 0;
+
+    if (fillSelect(['Choose address type'], a.address_type || 'Rural', 0)) filled++;
+    if (fillText(['House No'], a.house_no || '0', 0)) filled++;
+    if (fillText(['Street/Road/Lane', 'Street'], a.street || a.village, 0)) filled++;
+    if (a.landmark) fillText(['Landmark'], a.landmark, 0);
+    if (a.ward_no) fillText(['Ward No'], a.ward_no, 0);
+    if (fillText(['Area/Locality/Sector', 'Area'], a.area || a.sub_district, 0)) filled++;
+    if (fillText(['Post Office'], a.post_office, 0)) filled++;
+    if (fillText(['PIN Code'], a.pincode, 0)) filled++;
+    fillSelect(['State'], a.state || 'Bihar', 0);
+
+    setStatus('Selecting District -> Sub-district -> Village...');
+    if (await waitAndFillSelect(['District'], a.district, 0, 4000)) {
+      filled++;
+      await sleep(500);
+      if (await waitAndFillSelect(['Sub-district/Tehsil', 'Sub-district'], a.sub_district, 0, 7000)) {
+        filled++;
+        await sleep(600);
+        if (await waitAndFillSelect(['Village/Town/City', 'Village'], a.village, 0, 7000)) {
+          filled++;
+        }
+      }
+    }
+
+    if (a.gram_panchayat) fillText(['Gram Panchayat'], a.gram_panchayat, 0);
+    if (a.same_as_present !== false) {
+      await sleep(300);
+      setCheckboxByLabel(['Present Residence Address'], true);
+    }
+
+    setStatus(`Step 2 Address filled (${filled} fields). Verify Village/Block & click Next.`);
+  }
+
+  async function fillMember(app, idx) {
+    const list = Array.isArray(app.members) ? app.members : [];
+    const m = list[idx];
+    if (!m) {
+      setStatus('Member not found.');
+      return;
+    }
+
+    let filled = 0;
+    if (fillText(['Full Name'], m.full_name)) filled++;
+    if (fillText(["Father's Name", 'Father Name'], m.father_name)) filled++;
+    if (fillText(["Mother's Name", 'Mother Name'], m.mother_name || 'Na')) filled++;
+    if (fillSelect(['Gender'], m.gender)) filled++;
+    if (fillSelect(['Relationship'], m.relationship)) filled++;
+    if (fillText(['DOB', 'Date of Birth'], m.dob)) filled++;
+    await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
+    if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
+    if (m.spouse_name) fillText(['Spouse Name'], m.spouse_name);
+    if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
+    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+    fillSelect(['Nationality'], m.nationality || 'Indian');
+    if (fillText(['Phone Number'], m.phone_no || app.hof_mobile)) filled++;
+
+    // Adult occupation fields (silently skipped if minor form hides them)
+    fillSelect(['Occupation status', 'Occupation'], m.occupation || 'LABOUR');
+    fillSelect(['Qualification'], m.qualification || '8th Pass');
+    if (m.annual_income) fillText(['Annual income'], m.annual_income);
+    setRadioByLabel(['Is PAN Number Available'], m.pan_available || 'No');
+
+    setRadioByLabel(['MGNREGA Status'], m.mgnrega || 'No');
+    setRadioByLabel(['Critical Illness'], m.critical_illness || 'No');
+    setRadioByLabel(['Disability'], m.disability || 'No');
+
+    let filesOk = 0;
+    if (m.photo_url && await attachFileByLabel(['Upload photograph', 'Upload Photo'], m.photo_url)) filesOk++;
+    if (m.aadhaar_doc_url && await attachFileByLabel(['Aadhaar Card Document'], m.aadhaar_doc_url)) filesOk++;
+    if (m.birth_cert_doc_url && await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url)) filesOk++;
+
+    setStatus(`Member #${idx + 1} (${m.full_name}) filled (${filled} fields, ${filesOk} files).`);
+  }
+
+  async function fillStep4Common(app) {
+    const c = app.common || {};
+    const d = app.documents || {};
+    let filled = 0;
+
+    if (fillSelect(['Gas Connection Status'], c.gas_status || 'No')) filled++;
+    if (fillSelect(['Do you want to add a Bank Details'], c.bank_add || 'No')) filled++;
+    if (c.bank_add === 'Yes') {
+      await sleep(300);
+      if (c.bank_name) fillSelect(['Bank Name'], c.bank_name);
+      if (c.branch_name) fillSelect(['Branch Name'], c.branch_name);
+      if (c.account_no) fillText(['Bank Account Number'], c.account_no);
+      if (c.ifsc) fillSelect(['IFSC Code'], c.ifsc) || fillText(['IFSC Code'], c.ifsc);
+    }
+    if (fillSelect(['Do you want to add a Nominee'], c.nominee_add || 'No')) filled++;
+
+    // FPS Mapping: match preferred or pick 1st recommended option
+    const fpsSelects = findControlsByLabel(['FPS Mapping (Recommended)-1', 'FPS Mapping'], 'select');
+    if (fpsSelects[0] && fpsSelects[0].options.length > 1) {
+      if (c.fps_1 && selectOption(fpsSelects[0], c.fps_1)) {
+        filled++;
+      } else if (!fpsSelects[0].value || fpsSelects[0].selectedIndex === 0) {
+        setNativeValue(fpsSelects[0], fpsSelects[0].options[1].value);
+        filled++;
+      }
+    }
+
+    setRadioByLabel(['Does Family Own Four Wheeler'], c.nfsa_four_wheeler || 'No');
+    setRadioByLabel(['Does Family Own AC/TV'], c.nfsa_ac_tv || 'No');
+    setRadioByLabel(['Does Family Own a Plot'], c.nfsa_plot_100 || 'No');
+    setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
+
+    let filesOk = 0;
+    if (d.address_proof && await attachFileByLabel(['Address Proof'], d.address_proof)) filesOk++;
+    if (d.family_photo && await attachFileByLabel(['Family photograph'], d.family_photo)) filesOk++;
+
+    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files). Review & Save/Next.`);
+  }
+
+  function detectSmartPdsAppNo() {
+    const text = document.body ? document.body.innerText : '';
+    const m = text.match(/\bRC20\d{10,20}\b/i);
+    return m ? m[0].toUpperCase() : '';
+  }
+
+  // ==================== FLOATING DRAWER UI ====================
+
+  let statusEl = null;
+  let bodyEl = null;
+
+  function setStatus(msg) {
+    if (statusEl) statusEl.textContent = msg;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
+  }
+
+  function renderBody() {
+    if (!bodyEl) return;
+
+    if (!activeApp) {
+      if (!queue.length) {
+        bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:#64748b;font-size:12px;">No pending Ration Card applications.<br>Click <b>Refresh</b> or set Worker Key in extension popup.</div>`;
+        return;
+      }
+      bodyEl.innerHTML = queue.map((item) => `
+        <div class="wb-item" data-id="${item.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="font-size:12.5px;color:#0f172a;">${esc(item.hof_name)}</strong>
+            <span class="wb-tag">${esc(item.status)}</span>
+          </div>
+          <div style="font-size:11px;color:#475569;margin-top:2px;font-family:monospace;">${esc(item.hof_aadhaar)} · ${esc(item.app_ref)}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(item.district)} / ${esc(item.sub_district)} · ${(item.members?.length || 0) + 1} members</div>
+        </div>
+      `).join('');
+
+      bodyEl.querySelectorAll('.wb-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = parseInt(el.getAttribute('data-id'), 10);
+          activeApp = queue.find((x) => x.id === id) || null;
+          if (activeApp) {
+            chrome.runtime.sendMessage({ type: 'START_APP', id: activeApp.id });
+            setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
+            renderBody();
+          }
+        });
+      });
+      return;
+    }
+
+    const detectedRc = detectSmartPdsAppNo();
+    const members = Array.isArray(activeApp.members) ? activeApp.members : [];
+    const memberBtns = members.map((m, idx) =>
+      `<button class="wb-btn wb-btn-sub" data-fill-member="${idx}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})</button>`
+    ).join('');
+
+    bodyEl.innerHTML = `
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;color:#1e3a8a;">${esc(activeApp.hof_name)}</strong>
+          <button id="wbBackQueue" style="border:0;background:transparent;color:#2563eb;font-size:11px;font-weight:700;cursor:pointer;">&larr; Queue</button>
+        </div>
+        <div style="font-size:11px;color:#334155;font-family:monospace;margin-top:2px;">${esc(activeApp.hof_aadhaar)} · ${esc(activeApp.hof_mobile)}</div>
+        <div style="font-size:11px;color:#475569;">${esc(activeApp.district)} · ${esc(activeApp.sub_district)} · ${esc(activeApp.village)}</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="wb-btn wb-btn-primary" id="wbFillStep1">1. Fill HOF Details + Docs</button>
+        <button class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details</button>
+        ${memberBtns || '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px;">No extra family members</div>'}
+        <button class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details + Docs</button>
+      </div>
+
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
+        <label style="display:block;font-size:10.5px;font-weight:700;color:#475569;margin-bottom:4px;">SMARTPDS APPLICATION NO</label>
+        <input id="wbRcNoInp" type="text" value="${esc(detectedRc || activeApp.smartpds_app_no || '')}" placeholder="RC2026..." style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-family:monospace;font-size:12px;margin-bottom:7px;">
+        <div style="display:flex;gap:6px;">
+          <button class="wb-btn wb-btn-green" id="wbMarkDone" style="flex:1;">Mark Completed</button>
+          <button class="wb-btn wb-btn-red" id="wbMarkReject">Reject</button>
+        </div>
+      </div>
+    `;
+
+    bodyEl.querySelector('#wbBackQueue')?.addEventListener('click', () => {
+      activeApp = null;
+      renderBody();
+    });
+    bodyEl.querySelector('#wbFillStep1')?.addEventListener('click', () => fillStep1Hof(activeApp));
+    bodyEl.querySelector('#wbFillStep2')?.addEventListener('click', () => fillStep2Address(activeApp));
+    bodyEl.querySelector('#wbFillStep4')?.addEventListener('click', () => fillStep4Common(activeApp));
+    bodyEl.querySelectorAll('[data-fill-member]').forEach((b) => {
+      b.addEventListener('click', () => fillMember(activeApp, parseInt(b.getAttribute('data-fill-member'), 10)));
+    });
+
+    bodyEl.querySelector('#wbMarkDone')?.addEventListener('click', () => {
+      const rcNo = (bodyEl.querySelector('#wbRcNoInp')?.value || '').trim() || detectSmartPdsAppNo();
+      setStatus('Marking completed...');
+      chrome.runtime.sendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
+        if (res && res.success) {
+          setStatus(`Completed! ${rcNo}`);
+          activeApp = null;
+          loadQueue();
+        } else {
+          setStatus((res && res.message) || 'Failed to mark completed');
+        }
+      });
+    });
+
+    bodyEl.querySelector('#wbMarkReject')?.addEventListener('click', () => {
+      const reason = prompt('Enter rejection reason:', 'Document mismatch / invalid details');
+      if (!reason) return;
+      setStatus('Rejecting...');
+      chrome.runtime.sendMessage({ type: 'REJECT_APP', id: activeApp.id, reason }, (res) => {
+        if (res && res.success) {
+          setStatus('Rejected & refunded.');
+          activeApp = null;
+          loadQueue();
+        } else {
+          setStatus((res && res.message) || 'Reject failed');
+        }
+      });
+    });
+  }
+
+  function loadQueue() {
+    setStatus('Loading queue...');
+    chrome.runtime.sendMessage({ type: 'FETCH_QUEUE' }, (res) => {
+      if (res && res.success) {
+        queue = Array.isArray(res.queue) ? res.queue : [];
+        setStatus(`Queue ready: ${queue.length} pending`);
+      } else {
+        queue = [];
+        setStatus((res && res.message) ? res.message : 'Configure Worker Key in extension popup');
+      }
+      renderBody();
+    });
+  }
+
+  function mountWidget() {
+    if (document.getElementById(ROOT_ID)) return;
+    const root = document.createElement('div');
+    root.id = ROOT_ID;
+    root.innerHTML = `
+      <style>
+        #${ROOT_ID} { position: fixed; right: 16px; bottom: 16px; z-index: 2147483640; font-family: system-ui, -apple-system, sans-serif; }
+        #${ROOT_ID} .wb-fab { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; border: 2px solid #facc15; border-radius: 999px; padding: 9px 15px; font-weight: 800; font-size: 12.5px; cursor: pointer; box-shadow: 0 8px 24px rgba(15,23,42,0.35); display: flex; align-items: center; gap: 6px; }
+        #${ROOT_ID} .wb-drawer { width: 330px; max-height: 82vh; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; box-shadow: 0 18px 40px rgba(15,23,42,0.28); overflow: hidden; display: none; flex-direction: column; }
+        #${ROOT_ID} .wb-drawer.open { display: flex; }
+        #${ROOT_ID} .wb-dhdr { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; }
+        #${ROOT_ID} .wb-dbody { padding: 10px 12px; overflow-y: auto; max-height: 62vh; }
+        #${ROOT_ID} .wb-dfoot { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 7px 12px; font-size: 11px; color: #334155; font-weight: 600; }
+        #${ROOT_ID} .wb-item { border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 10px; margin-bottom: 7px; cursor: pointer; transition: all 0.15s; background: #fff; }
+        #${ROOT_ID} .wb-item:hover { border-color: #3b82f6; background: #f8fafc; }
+        #${ROOT_ID} .wb-tag { background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+        #${ROOT_ID} .wb-btn { border: 0; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; }
+        #${ROOT_ID} .wb-btn-primary { background: #1d4ed8; color: #fff; }
+        #${ROOT_ID} .wb-btn-primary:hover { background: #1e40af; }
+        #${ROOT_ID} .wb-btn-sub { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+        #${ROOT_ID} .wb-btn-sub:hover { background: #e2e8f0; }
+        #${ROOT_ID} .wb-btn-green { background: #059669; color: #fff; text-align: center; }
+        #${ROOT_ID} .wb-btn-red { background: #fee2e2; color: #b91c1c; text-align: center; }
+      </style>
+      <button class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span></button>
+      <div class="wb-drawer" id="wbDrawer">
+        <div class="wb-dhdr">
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS</strong>
+          <div style="display:flex;gap:6px;">
+            <button id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
+            <button id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
+          </div>
+        </div>
+        <div class="wb-dbody" id="wbDrawerBody"></div>
+        <div class="wb-dfoot" id="wbStatusLine">Ready</div>
+      </div>
+    `;
+    document.body.appendChild(root);
+
+    const fab = root.querySelector('#wbFabBtn');
+    const drawer = root.querySelector('#wbDrawer');
+    bodyEl = root.querySelector('#wbDrawerBody');
+    statusEl = root.querySelector('#wbStatusLine');
+
+    fab.addEventListener('click', () => {
+      drawer.classList.add('open');
+      fab.style.display = 'none';
+      loadQueue();
+    });
+    root.querySelector('#wbCloseBtn').addEventListener('click', () => {
+      drawer.classList.remove('open');
+      fab.style.display = 'flex';
+    });
+    root.querySelector('#wbRefreshBtn').addEventListener('click', loadQueue);
+  }
+
+  mountWidget();
+})();
