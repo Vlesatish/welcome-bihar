@@ -10,6 +10,9 @@
   let isStepRunning = false;
   let autoFilledAddressKey = '';
   let autoAddrTimer = null;
+  let autoMemberTimer = null;
+  let autoAttemptedMembers = new Set();
+  let autoMemberNextKey = '';
 
   try {
     const saved = sessionStorage.getItem(SESSION_APP_KEY);
@@ -19,6 +22,8 @@
   function setActiveApp(app) {
     activeApp = app || null;
     autoFilledAddressKey = '';
+    autoAttemptedMembers = new Set();
+    autoMemberNextKey = '';
     try {
       if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
       else sessionStorage.removeItem(SESSION_APP_KEY);
@@ -331,7 +336,131 @@
     }, 800);
   }
 
-  // Watch for "Consent for Authentication" modal, RC20... app no, & Address Details auto-fill
+  function isMemberListPage() {
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Member List')
+      && text.includes('Add Additional Member')
+      && !text.includes('Add New Member');
+  }
+
+  function isAddMemberFormPage() {
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Add New Member') && text.includes('Relationship');
+  }
+
+  function findAddAdditionalMemberEl() {
+    const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], div, span, p'))
+      .filter((el) => !insideWidget(el) && isVisible(el) && el.textContent && norm(el.textContent) === 'add additional member');
+    if (candidates.length) {
+      const exactBtn = candidates.find((el) => el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button');
+      if (exactBtn) return exactBtn;
+      const leaf = candidates[candidates.length - 1];
+      return leaf.closest('button, a, [role="button"]') || leaf.parentElement || leaf;
+    }
+    return Array.from(document.querySelectorAll('button, a, [role="button"], div, span'))
+      .filter((el) => !insideWidget(el) && isVisible(el) && el.children.length <= 3)
+      .find((el) => norm(el.textContent).includes('add additional member')) || null;
+  }
+
+  function getMemberTableText() {
+    const tables = Array.from(document.querySelectorAll('table, [role="table"]')).filter((t) => !insideWidget(t));
+    if (tables.length) return norm(tables.map((t) => t.innerText || '').join(' '));
+    // Fallback: body text excluding widget
+    const cloneText = Array.from(document.body ? document.body.children : [])
+      .filter((ch) => ch.id !== ROOT_ID)
+      .map((ch) => ch.innerText || '')
+      .join(' ');
+    return norm(cloneText);
+  }
+
+  function getNextPendingMemberIndex(app) {
+    const list = Array.isArray(app.members) ? app.members : [];
+    if (!list.length) return -1;
+    const rcKey = detectSmartPdsAppNo() || 'new';
+    const tableText = getMemberTableText();
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      const attemptKey = `${app.id}:${rcKey}:${i}`;
+      if (autoAttemptedMembers.has(attemptKey)) continue;
+      const mName = norm(m && m.full_name);
+      if (mName && tableText.includes(mName)) continue;
+      return i;
+    }
+    return -1;
+  }
+
+  function areAllMembersListed(app) {
+    const list = Array.isArray(app.members) ? app.members : [];
+    if (!list.length) return true;
+    const tableText = getMemberTableText();
+    return list.every((m) => {
+      const mName = norm(m && m.full_name);
+      return !mName || tableText.includes(mName);
+    });
+  }
+
+  async function handleMemberListAuto(app) {
+    if (!app || isStepRunning || !isMemberListPage()) return;
+    const rcKey = `${app.id}:${detectSmartPdsAppNo() || 'new'}`;
+    const nextIdx = getNextPendingMemberIndex(app);
+
+    if (nextIdx >= 0) {
+      const attemptKey = `${rcKey}:${nextIdx}`;
+      autoAttemptedMembers.add(attemptKey);
+      const addEl = findAddAdditionalMemberEl();
+      if (!addEl) return;
+
+      setStatus(`Clicking + Add Additional Member (#${nextIdx + 1})...`);
+      addEl.scrollIntoView({ block: 'center' });
+      addEl.click();
+
+      let opened = await waitForCondition(() => isAddMemberFormPage(), 2200, 150);
+      if (!opened) {
+        // Fallback: click text leaf inside Add Additional Member wrapper
+        const leaf = Array.from(document.querySelectorAll('span, p, div, button'))
+          .filter((el) => !insideWidget(el) && isVisible(el) && norm(el.textContent) === 'add additional member')
+          .pop();
+        if (leaf) {
+          leaf.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+          leaf.click();
+          opened = await waitForCondition(() => isAddMemberFormPage(), 4000, 200);
+        }
+      }
+
+      if (opened) {
+        await sleep(700);
+        await fillMember(app, nextIdx);
+      }
+      return;
+    }
+
+    // All members added -> auto click Next to move to Common Details
+    if (areAllMembersListed(app) && autoMemberNextKey !== rcKey) {
+      autoMemberNextKey = rcKey;
+      setStatus('All members added! Clicking Next...');
+      await sleep(1200);
+      const nextBtn = findPageButton('next');
+      if (nextBtn) nextBtn.click();
+    }
+  }
+
+  function scheduleAutoHandleMemberList() {
+    if (!activeApp || isStepRunning) return;
+    if (!isMemberListPage()) return;
+
+    const rcKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
+    const nextIdx = getNextPendingMemberIndex(activeApp);
+    const readyForNext = nextIdx === -1 && areAllMembersListed(activeApp) && autoMemberNextKey !== rcKey;
+    if (nextIdx === -1 && !readyForNext) return;
+
+    if (autoMemberTimer) clearTimeout(autoMemberTimer);
+    autoMemberTimer = setTimeout(async () => {
+      autoMemberTimer = null;
+      await handleMemberListAuto(activeApp);
+    }, 900);
+  }
+
+  // Watch for "Consent for Authentication" modal, RC20... app no, Address Details & Member List auto-pilot
   const consentObserver = new MutationObserver(() => {
     if (!activeApp) return;
     clickConsentCheckAndSave();
@@ -341,10 +470,14 @@
       if (foundRc) rcInp.value = foundRc;
     }
     scheduleAutoFillAddress();
+    scheduleAutoHandleMemberList();
   });
   if (document.body) {
     consentObserver.observe(document.body, { childList: true, subtree: true });
-    setTimeout(scheduleAutoFillAddress, 900);
+    setTimeout(() => {
+      scheduleAutoFillAddress();
+      scheduleAutoHandleMemberList();
+    }, 900);
   }
 
   function isPhotoUploaded() {
@@ -669,6 +802,8 @@
     if (isStepRunning) return;
     isStepRunning = true;
     autoFilledAddressKey = '';
+    autoAttemptedMembers = new Set();
+    autoMemberNextKey = '';
     try {
       const h = app.hof || {};
       const d = app.documents || {};
@@ -813,13 +948,24 @@
       }
 
       setStatus(`Step 2 Address filled (${filled} fields).`);
-      await clickSaveThenNext(false, 2000);
+      const movedNext = await clickSaveThenNext(false, 2000);
+      if (movedNext) {
+        setStatus('Waiting for Member List page...');
+        const arrived = await waitForCondition(() => isMemberListPage(), 8000, 250);
+        if (arrived) {
+          await sleep(700);
+          isStepRunning = false;
+          await handleMemberListAuto(app);
+          return;
+        }
+      }
     } finally {
       isStepRunning = false;
     }
   }
 
   async function fillMember(app, idx) {
+    if (isStepRunning) return;
     const list = Array.isArray(app.members) ? app.members : [];
     const m = list[idx];
     if (!m) {
@@ -827,92 +973,98 @@
       return;
     }
 
-    let filled = 0;
-    if (fillText(['Full Name'], m.full_name)) filled++;
-    if (fillText(["Father's Name", 'Father Name'], m.father_name)) filled++;
-    if (fillText(["Mother's Name", 'Mother Name'], m.mother_name || 'Na')) filled++;
-    if (fillSelect(['Gender'], m.gender)) filled++;
-    if (fillSelect(['Relationship'], m.relationship)) filled++;
-    if (fillText(['DOB', 'Date of Birth'], m.dob)) {
-      filled++;
-      await sleep(150);
+    isStepRunning = true;
+    try {
+      let filled = 0;
+      if (fillText(['Full Name'], m.full_name)) filled++;
+      if (fillText(["Father's Name", 'Father Name'], m.father_name)) filled++;
+      if (fillText(["Mother's Name", 'Mother Name'], m.mother_name || 'Na')) filled++;
+      if (fillSelect(['Gender'], m.gender)) filled++;
+      if (fillSelect(['Relationship'], m.relationship)) filled++;
+      if (fillText(['DOB', 'Date of Birth'], m.dob)) {
+        filled++;
+        await sleep(150);
+        closeDatepicker();
+      }
+      await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
+      if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
+      await sleep(250);
+      let spouseName = String(m.spouse_name || '').trim();
+      if (!spouseName && norm(m.marital_status) === 'married' && (norm(m.relationship) === 'husband' || norm(m.relationship) === 'wife')) {
+        spouseName = String(app.hof_name || (app.hof && app.hof.full_name) || '').trim();
+      }
+      if (spouseName) fillText(['Spouse Name'], spouseName);
+      if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
+      setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+      fillSelect(['Nationality'], m.nationality || 'Indian');
+      if (fillText(['Phone Number'], m.phone_no || app.hof_mobile)) filled++;
+
+      // Adult occupation fields (silently skipped if minor form hides them)
+      fillSelect(['Occupation status', 'Occupation'], m.occupation || 'LABOUR');
+      fillSelect(['Qualification'], m.qualification || '8th Pass');
+      if (m.annual_income) fillText(['Annual income'], m.annual_income);
+      setRadioByLabel(['Is PAN Number Available'], m.pan_available || 'No');
+
+      setRadioByLabel(['MGNREGA Status'], m.mgnrega || 'No');
+      setRadioByLabel(['Critical Illness'], m.critical_illness || 'No');
+      setRadioByLabel(['Disability'], m.disability || 'No');
+
+      let filesOk = 0;
+      const notes = [];
+      const usedInputs = new Set();
+      if (m.photo_url) {
+        setStatus(`Uploading Member #${idx + 1} photo...`);
+        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+          kind: 'photo',
+          fallbackIndex: 0,
+          usedInputs
+        });
+        if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+        await sleep(600);
+      }
+      if (m.aadhaar_doc_url) {
+        setStatus(`Uploading Member #${idx + 1} Aadhaar...`);
+        const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, {
+          kind: 'doc',
+          fallbackIndex: 1,
+          usedInputs
+        });
+        if (r2.ok) filesOk++; else notes.push('Aadhaar:' + r2.reason);
+        await sleep(600);
+      }
+      if (m.birth_cert_doc_url) {
+        setStatus(`Uploading Member #${idx + 1} Birth Cert...`);
+        const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, {
+          kind: 'doc',
+          fallbackIndex: 2,
+          usedInputs
+        });
+        if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
+        await sleep(500);
+      }
+
       closeDatepicker();
-    }
-    await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
-    if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
-    await sleep(250);
-    let spouseName = String(m.spouse_name || '').trim();
-    if (!spouseName && norm(m.marital_status) === 'married' && (norm(m.relationship) === 'husband' || norm(m.relationship) === 'wife')) {
-      spouseName = String(app.hof_name || (app.hof && app.hof.full_name) || '').trim();
-    }
-    if (spouseName) fillText(['Spouse Name'], spouseName);
-    if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
-    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
-    fillSelect(['Nationality'], m.nationality || 'Indian');
-    if (fillText(['Phone Number'], m.phone_no || app.hof_mobile)) filled++;
+      setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+      if (m.photo_url && !isPhotoUploaded()) {
+        await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+          kind: 'photo',
+          fallbackIndex: 0
+        });
+      }
+      setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Waiting 2.5s before Save...`);
+      await sleep(2500);
 
-    // Adult occupation fields (silently skipped if minor form hides them)
-    fillSelect(['Occupation status', 'Occupation'], m.occupation || 'LABOUR');
-    fillSelect(['Qualification'], m.qualification || '8th Pass');
-    if (m.annual_income) fillText(['Annual income'], m.annual_income);
-    setRadioByLabel(['Is PAN Number Available'], m.pan_available || 'No');
+      const saveBtn = findPageButton('save');
+      if (saveBtn) {
+        saveBtn.click();
+        await waitAndClickConsent(4000);
+      }
 
-    setRadioByLabel(['MGNREGA Status'], m.mgnrega || 'No');
-    setRadioByLabel(['Critical Illness'], m.critical_illness || 'No');
-    setRadioByLabel(['Disability'], m.disability || 'No');
-
-    let filesOk = 0;
-    const notes = [];
-    const usedInputs = new Set();
-    if (m.photo_url) {
-      setStatus(`Uploading Member #${idx + 1} photo...`);
-      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
-        kind: 'photo',
-        fallbackIndex: 0,
-        usedInputs
-      });
-      if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
-      await sleep(600);
+      setStatus(`Member #${idx + 1} (${m.full_name}) saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    } finally {
+      isStepRunning = false;
+      setTimeout(scheduleAutoHandleMemberList, 1200);
     }
-    if (m.aadhaar_doc_url) {
-      setStatus(`Uploading Member #${idx + 1} Aadhaar...`);
-      const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, {
-        kind: 'doc',
-        fallbackIndex: 1,
-        usedInputs
-      });
-      if (r2.ok) filesOk++; else notes.push('Aadhaar:' + r2.reason);
-      await sleep(600);
-    }
-    if (m.birth_cert_doc_url) {
-      setStatus(`Uploading Member #${idx + 1} Birth Cert...`);
-      const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, {
-        kind: 'doc',
-        fallbackIndex: 2,
-        usedInputs
-      });
-      if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
-      await sleep(500);
-    }
-
-    closeDatepicker();
-    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
-    if (m.photo_url && !isPhotoUploaded()) {
-      await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
-        kind: 'photo',
-        fallbackIndex: 0
-      });
-    }
-    setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Waiting 2.5s before Save...`);
-    await sleep(2500);
-
-    const saveBtn = findPageButton('save');
-    if (saveBtn) {
-      saveBtn.click();
-      await waitAndClickConsent(4000);
-    }
-
-    setStatus(`Member #${idx + 1} (${m.full_name}) saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   async function selectFpsDealer(labelPatterns, dealerQuery) {
@@ -1109,6 +1261,7 @@
             setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
             renderBody();
             scheduleAutoFillAddress();
+            scheduleAutoHandleMemberList();
           }
         });
       });
