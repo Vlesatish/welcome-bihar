@@ -350,7 +350,10 @@ class RationCardController
             $hofMgnregaId = trim((string)($_POST['hof_mgnrega_id'] ?? ''));
             $hofEpic = strtoupper(trim((string)($_POST['hof_epic_no'] ?? '')));
             $hofCasteCategory = trim((string)($_POST['hof_caste_category'] ?? ''));
-            $hofCasteCert = trim((string)($_POST['hof_caste_cert_no'] ?? ''));
+            $isGeneralCaste = str_starts_with($hofCasteCategory, '6-')
+                || str_contains($hofCasteCategory, 'सामान्य')
+                || stripos($hofCasteCategory, 'general') !== false;
+            $hofCasteCert = $isGeneralCaste ? '' : trim((string)($_POST['hof_caste_cert_no'] ?? ''));
 
             $hofIllness = (($_POST['hof_critical_illness'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
             $hofDisability = (($_POST['hof_disability'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
@@ -370,6 +373,9 @@ class RationCardController
             }
             if ($hofCasteCategory === '') {
                 throw new Exception('Caste Category Type is required.');
+            }
+            if (!$isGeneralCaste && $hofCasteCert === '') {
+                throw new Exception('Caste Certificate Number is required for non-General categories.');
             }
 
             // 2. Step 2: Address Details
@@ -416,16 +422,18 @@ class RationCardController
                 'nfsa_kutcha_room'  => (($_POST['nfsa_kutcha_room'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
             ];
 
-            // 4. Process Main Uploads
+            // 4. Process Main Uploads (Single Group Photo automatically powers HOF, Members & Family Photo)
+            $uploadedHofPhoto = $this->saveSingleUpload($_FILES['hof_photo'] ?? [], 'hof_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
+            $uploadedFamilyPhoto = $this->saveSingleUpload($_FILES['family_photo_doc'] ?? [], 'family_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
             $docs = [
-                'hof_photo'        => $this->saveSingleUpload($_FILES['hof_photo'] ?? [], 'hof_photo', ['jpg', 'jpeg', 'png'], 2, $trackedFiles),
-                'hof_caste_doc'    => $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
+                'hof_photo'        => $uploadedHofPhoto ?: $uploadedFamilyPhoto,
+                'hof_caste_doc'    => $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
                 'address_proof'    => $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
-                'family_photo'     => $this->saveSingleUpload($_FILES['family_photo_doc'] ?? [], 'family_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles),
+                'family_photo'     => $uploadedFamilyPhoto ?: $uploadedHofPhoto,
                 'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
             ];
 
-            // 5. Process Family Members
+            // 5. Process Family Members (always reuse HOF mobile number if member mobile omitted)
             $members = [];
             $mNames = $_POST['member_name'] ?? [];
             if (is_array($mNames)) {
@@ -443,7 +451,7 @@ class RationCardController
                         $mMobile = $hofMobile;
                     }
 
-                    $mPhoto = $this->saveSingleUpload($this->extractNestedUpload('member_photo', (int)$idx), 'm' . ($idx + 1) . '_photo', ['jpg', 'jpeg', 'png'], 2, $trackedFiles);
+                    $mPhoto = $this->saveSingleUpload($this->extractNestedUpload('member_photo', (int)$idx), 'm' . ($idx + 1) . '_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
                     $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles);
                     $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles);
 
