@@ -710,6 +710,18 @@ class RationCardController
             } elseif ($action === 'REJECTED') {
                 $this->rejectRecord($id, $remarks !== '' ? $remarks : 'Rejected by Admin', AuthService::id());
                 $_SESSION['flash_success'] = 'Ration Card application rejected (fee refunded if applicable).';
+            } elseif ($action === 'PENDING') {
+                $upd = $this->db->prepare("
+                    UPDATE ration_card_applications
+                    SET status = 'PENDING',
+                        smartpds_app_no = NULL,
+                        completed_at = NULL,
+                        remarks = NULL,
+                        updated_at = NOW()
+                    WHERE id = ? AND status IN ('COMPLETED', 'IN_PROCESS')
+                ");
+                $upd->execute([$id]);
+                $_SESSION['flash_success'] = 'Ration Card application moved back to Pending queue.';
             } else {
                 throw new Exception('Invalid status action.');
             }

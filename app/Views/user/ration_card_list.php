@@ -165,6 +165,16 @@ $search = (string)($search ?? '');
                                             Reject
                                         </button>
                                     <?php endif; ?>
+                                    <?php if ($isAdmin && in_array($st, ['COMPLETED', 'IN_PROCESS'], true)): ?>
+                                        <form method="POST" action="/services/ration-card/status" class="d-inline" onsubmit="return confirm('Move this application back to PENDING queue?');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                                            <input type="hidden" name="action" value="PENDING">
+                                            <button type="submit" class="btn btn-sm btn-outline-warning py-0.5 px-2 fw-semibold" title="Move back to Pending">
+                                                <i class="bi bi-arrow-counterclockwise"></i> Pending
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
