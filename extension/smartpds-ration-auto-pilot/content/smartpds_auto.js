@@ -256,14 +256,15 @@
 
   function clickConsentCheckAndSave() {
     if (Date.now() - lastConsentClickAt < 1200) return false;
+    const hasConsentHeading = /Consent for Authentication/i.test(document.body ? document.body.innerText : '');
     const btns = Array.from(document.querySelectorAll('button, [role="button"]'))
       .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled);
     for (const b of btns) {
       const t = norm(b.textContent);
-      if (t === 'check and save' || t.includes('check and save')) {
+      if (t === 'check and save' || t.includes('check and save') || (hasConsentHeading && t === 'check')) {
         lastConsentClickAt = Date.now();
         b.click();
-        setStatus('Auto-clicked "Check and Save" on Consent modal.');
+        setStatus(`Auto-clicked "${b.textContent.trim()}" on Consent modal.`);
         return true;
       }
     }
@@ -279,10 +280,15 @@
     return false;
   }
 
-  // Watch for "Consent for Authentication" modal anytime an application is active
+  // Watch for "Consent for Authentication" modal & auto-capture RC20... application number
   const consentObserver = new MutationObserver(() => {
     if (!activeApp) return;
     clickConsentCheckAndSave();
+    const rcInp = document.getElementById('wbRcNoInp');
+    if (rcInp && !rcInp.value) {
+      const foundRc = detectSmartPdsAppNo();
+      if (foundRc) rcInp.value = foundRc;
+    }
   });
   if (document.body) {
     consentObserver.observe(document.body, { childList: true, subtree: true });
