@@ -11,7 +11,10 @@
 
   function norm(s) {
     return String(s || '')
+      .normalize('NFC')
       .toLowerCase()
+      .replace(/न्त/g, 'ंत')
+      .replace(/ती/g, 'ति')
       .replace(/[*:\u2019'`().,/\-?]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -127,26 +130,56 @@
 
   function selectOption(el, targetValue) {
     if (!el || el.tagName !== 'SELECT' || !targetValue) return false;
-    const rawTarget = String(targetValue).trim();
+    const rawTarget = String(targetValue).normalize('NFC').trim();
     const want = norm(rawTarget);
     const opts = Array.from(el.options || []);
     let matched = opts.find((o) => norm(o.textContent) === want || norm(o.value) === want);
     if (!matched) {
       matched = opts.find((o) => norm(o.textContent).includes(want) || (want.includes(norm(o.textContent)) && norm(o.textContent).length >= 3));
     }
-    // Fallback for numbered options like "3-अत्यंत पिछड़ा वर्ग" vs "3-अत्यन्त पिछड़ा वर्ग"
+    // Fallback for numbered options like "5-पिछड़ा वर्ग" or "3-अत्यंत पिछड़ा वर्ग"
     if (!matched) {
       const numPrefix = rawTarget.match(/^(\d+)\s*-/);
       if (numPrefix) {
-        const p = numPrefix[1] + '-';
-        matched = opts.find((o) => String(o.textContent || '').trim().startsWith(p));
+        const digit = numPrefix[1];
+        matched = opts.find((o) => {
+          const txt = String(o.textContent || '').trim();
+          return txt.startsWith(digit + '-') || txt.startsWith(digit + ' ') || String(o.value || '').trim() === digit;
+        });
       }
     }
     if (!matched) return false;
     el.focus();
+    el.selectedIndex = opts.indexOf(matched);
     setNativeValue(el, matched.value);
     el.blur();
     return true;
+  }
+
+  function findCasteSelect() {
+    const byLabel = findControlsByLabel(['Caste Category Type', 'Caste Category'], 'select');
+    if (byLabel[0]) return byLabel[0];
+    // Direct fallback: find any <select> containing Hindi caste options
+    const allSelects = Array.from(document.querySelectorAll('select')).filter((s) => !insideWidget(s) && !s.disabled);
+    return allSelects.find((s) => {
+      const txt = norm(Array.from(s.options || []).map((o) => o.textContent).join(' '));
+      return txt.includes('अनुसूचित') || txt.includes('पिछड़ा') || txt.includes('सामान्य');
+    }) || null;
+  }
+
+  async function fillCasteCategory(casteValue) {
+    if (!casteValue) return false;
+    const start = Date.now();
+    while (Date.now() - start < 5000) {
+      const sel = findCasteSelect();
+      if (sel && sel.options && sel.options.length > 1) {
+        if (selectOption(sel, casteValue) && sel.selectedIndex > 0) {
+          return true;
+        }
+      }
+      await sleep(250);
+    }
+    return false;
   }
 
   function fillSelect(patterns, targetValue, index = 0) {
@@ -364,6 +397,12 @@
       .find((b) => norm(b.textContent) === want);
   }
 
+  function hasPageValidationError() {
+    const bodyText = document.body ? document.body.innerText : '';
+    return /\bField is required\b/i.test(bodyText)
+      || /Please fill all mandatory fields/i.test(bodyText);
+  }
+
   async function clickSaveThenNext(expectConsent = false, preSaveDelayMs = 2500) {
     closeDatepicker();
     if (preSaveDelayMs > 0) {
@@ -376,10 +415,14 @@
       saveBtn.click();
       if (expectConsent) {
         await waitAndClickConsent(4000);
-        await sleep(2000);
+        await sleep(2200);
       } else {
-        await sleep(2000);
+        await sleep(2200);
       }
+    }
+    if (hasPageValidationError()) {
+      setStatus('Save blocked: check highlighted required field.');
+      return false;
     }
     // Wait up to 3.5s for Next button to become enabled, then click Next
     const start = Date.now();
@@ -432,8 +475,8 @@
 
     setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
     if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
-    if (fillSelect(['Caste Category Type'], h.caste_category)) filled++;
-    await sleep(300); // Wait for Caste Category selection to unlock Caste Cert & Doc
+    if (await fillCasteCategory(h.caste_category)) filled++;
+    await sleep(350); // Wait for Caste Category selection to unlock Caste Cert & Doc
     if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
 
     setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
@@ -453,9 +496,13 @@
       if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
     }
 
-    // Re-check consent checkbox in case DOB popup covered it earlier
+    // Re-verify Caste Category + Consent after async uploads in case React re-rendered the dropdown
     closeDatepicker();
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+    const casteSel = findCasteSelect();
+    if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
+      await fillCasteCategory(h.caste_category);
+    }
 
     setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
     await clickSaveThenNext(true, 2800);
