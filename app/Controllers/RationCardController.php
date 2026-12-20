@@ -476,7 +476,7 @@ class RationCardController
                         'disability'      => 'No',
                         'photo'           => $mPhoto ?: ($docs['family_photo'] ?: $docs['hof_photo']),
                         'aadhaar_doc'     => $mAadhaarDoc,
-                        'birth_cert_doc'  => $mBirthDoc,
+                        'birth_cert_doc'  => $mBirthDoc ?: $mAadhaarDoc,
                     ];
                 }
             }

@@ -494,13 +494,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-4">
                 <label class="rc-label">Aadhaar Doc (PDF/JPG)</label>
                 <input type="file" name="member_aadhaar_doc[]" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
-            </div>
-            <div class="col-6 col-md-3">
-                <label class="rc-label">Birth Certificate (Minor &lt;18)</label>
-                <input type="file" name="member_birth_cert[]" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
             </div>
             <input type="hidden" name="member_income[]" value="">
         </div>
