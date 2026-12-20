@@ -14,80 +14,207 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 ?>
 
 <style>
-.rc-card {
+.rc-shell {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding-bottom: 2rem;
+}
+.rc-hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #1d4ed8 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 1rem 1.35rem;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+    margin-bottom: 1.15rem;
+}
+.rc-hero-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: #fde047;
+    flex-shrink: 0;
+}
+.rc-sec-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 14px;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    margin-bottom: 1rem;
     overflow: hidden;
 }
-.rc-sec-title {
-    font-size: 0.78rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #1e3a8a;
-    background: #eff6ff;
-    border-left: 3px solid #2563eb;
-    padding: 0.45rem 0.75rem;
-    border-radius: 6px;
-    margin-bottom: 0.85rem;
+.rc-sec-head {
+    padding: 0.72rem 1.2rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px;
 }
-.rc-sec-badge {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #1d4ed8;
-    color: #fff;
-    font-size: 0.7rem;
+.rc-sec-head-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.rc-sec-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    color: #ffffff;
     flex-shrink: 0;
 }
+.rc-num-blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+.rc-num-indigo { background: linear-gradient(135deg, #4f46e5, #4338ca); }
+.rc-num-emerald { background: linear-gradient(135deg, #059669, #047857); }
+.rc-num-amber { background: linear-gradient(135deg, #d97706, #b45309); }
+
+.rc-sec-heading {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+.rc-sec-body {
+    padding: 1.15rem 1.2rem;
+}
 .rc-label {
-    font-size: 0.74rem;
-    font-weight: 700;
+    font-size: 0.77rem;
+    font-weight: 600;
     color: #334155;
-    margin-bottom: 0.22rem;
+    margin-bottom: 0.32rem;
     display: block;
 }
-.rc-req { color: #dc2626; }
-.rc-member-box {
+.rc-req { color: #ef4444; }
+.rc-shell .form-control,
+.rc-shell .form-select {
+    height: 38px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #0f172a;
+    background-color: #f8fafc;
     border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    padding: 0.42rem 0.75rem;
+    transition: all 0.15s ease;
+}
+.rc-shell .form-control:focus,
+.rc-shell .form-select:focus {
+    background-color: #ffffff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+.rc-shell .form-control.is-invalid,
+.rc-shell .form-select.is-invalid {
+    border-color: #dc2626;
+    background-color: #fef2f2;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+.rc-upload-tile {
+    border: 1.5px dashed #cbd5e1;
     border-radius: 12px;
     background: #f8fafc;
-    padding: 0.9rem;
+    padding: 0.85rem 0.95rem;
+    transition: all 0.18s ease;
+    height: 100%;
+}
+.rc-upload-tile:hover {
+    border-color: #3b82f6;
+    background: #eff6ff;
+}
+.rc-upload-tile.has-file {
+    border-style: solid;
+    border-color: #10b981;
+    background: #ecfdf5;
+}
+.rc-upload-tile input[type="file"] {
+    height: auto;
+    padding: 0.35rem 0.55rem;
+    background: #ffffff;
+    font-size: 0.78rem;
+}
+.rc-member-box {
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #059669;
+    border-radius: 12px;
+    background: #f8fafc;
+    padding: 1rem 1.05rem;
     margin-bottom: 0.85rem;
 }
-.rc-divider {
-    border-top: 1px dashed #cbd5e1;
-    margin: 1.25rem 0 1.1rem;
+.rc-member-box .form-control,
+.rc-member-box .form-select {
+    background-color: #ffffff;
+}
+.rc-submit-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 0.95rem 1.2rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.rc-submit-btn {
+    background: linear-gradient(135deg, #059669, #047857);
+    border: 0;
+    border-radius: 10px;
+    padding: 0.65rem 1.85rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+    transition: all 0.18s ease;
+}
+.rc-submit-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #047857, #065f46);
+    transform: translateY(-1px);
+    color: #ffffff;
+}
+.rc-submit-btn:disabled {
+    opacity: 0.6;
 }
 </style>
 
-<div class="py-2">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-card-heading text-primary"></i>
-            <span>New Ration Card (Smart PDS 2.0)</span>
-            <?php if (!$isAdmin && $serviceFee > 0): ?>
-                <span class="badge bg-warning text-dark font-monospace">₹<?= e($feeLabel) ?></span>
-            <?php endif; ?>
-        </h1>
+<div class="rc-shell py-2">
+    <!-- Top Banner -->
+    <div class="rc-hero d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <span class="rc-hero-icon"><i class="bi bi-card-heading"></i></span>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h1 class="h6 fw-bold mb-0 text-white">New Ration Card Application</h1>
+                    <span class="badge rounded-pill" style="background:rgba(250,204,21,0.2);color:#fde047;border:1px solid rgba(250,204,21,0.4);font-size:0.68rem;">Smart PDS 2.0</span>
+                    <?php if (!$isAdmin && $serviceFee > 0): ?>
+                        <span class="badge bg-warning text-dark font-monospace">₹<?= e($feeLabel) ?></span>
+                    <?php endif; ?>
+                </div>
+                <div style="font-size:0.75rem;color:rgba(255,255,255,0.78);margin-top:2px;">Bihar Food &amp; Consumer Protection Department</div>
+            </div>
+        </div>
         <div class="d-flex align-items-center gap-2">
             <?php if ($isAdmin): ?>
-                <a href="/services/ration-card/extension" class="btn btn-sm btn-warning fw-bold">
-                    <i class="bi bi-puzzle-fill me-1"></i>Chrome Extension
+                <a href="/services/ration-card/extension" class="btn btn-sm btn-warning fw-bold rounded-3 px-3">
+                    <i class="bi bi-puzzle-fill me-1"></i>Extension
                 </a>
-                <a href="/admin/settings#ration-card-settings" class="btn btn-sm btn-outline-secondary" title="Settings">
+                <a href="/admin/settings#ration-card-settings" class="btn btn-sm btn-outline-light rounded-3" title="Settings">
                     <i class="bi bi-gear"></i>
                 </a>
             <?php endif; ?>
-            <a href="/services/ration-card/list" class="btn btn-sm btn-outline-primary fw-semibold">
+            <a href="/services/ration-card/list" class="btn btn-sm btn-light fw-bold text-primary rounded-3 px-3">
                 <i class="bi bi-list-ul me-1"></i>Ration Card List
             </a>
         </div>
@@ -103,269 +230,314 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
         <?php endif; ?>
 
-        <div class="rc-card">
-            <form id="rationCardForm" method="POST" action="/services/ration-card/apply" enctype="multipart/form-data" class="p-3 p-md-4" novalidate>
-                <?= csrf_field() ?>
-                <div id="rcFormError" class="alert alert-danger py-2 px-3 small fw-semibold d-none mb-3"></div>
+        <form id="rationCardForm" method="POST" action="/services/ration-card/apply" enctype="multipart/form-data" novalidate>
+            <?= csrf_field() ?>
+            <div id="rcFormError" class="alert alert-danger py-2 px-3 rounded-3 small fw-semibold d-none mb-3"></div>
 
-                <!-- ==================== 1. HOF DETAILS ==================== -->
-                <div class="rc-sec-title"><span class="rc-sec-badge">1</span><span>Head of Family (HOF) Details</span></div>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-4">
-                        <label class="rc-label">Head of Family Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_name" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="rc-label">Father's Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_father_name" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="rc-label">Mother's Name <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_mother_name" class="form-control form-control-sm" required>
-                    </div>
-
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Gender <span class="rc-req">*</span></label>
-                        <select name="hof_gender" class="form-select form-select-sm" required>
-                            <?php foreach (RationCardController::GENDERS as $k => $lbl): ?>
-                                <option value="<?= e($k) ?>" <?= $k === 'F' ? 'selected' : '' ?>><?= e($lbl) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_dob" class="form-control form-control-sm font-monospace" maxlength="10" required>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
-                        <select name="hof_marital_status" class="form-select form-select-sm" required>
-                            <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
-                                <option value="<?= e($ms) ?>" <?= $ms === 'Married' ? 'selected' : '' ?>><?= e($ms) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Spouse Name <span id="hofSpouseReq" class="rc-req">*</span></label>
-                        <input type="text" name="hof_spouse_name" class="form-control form-control-sm">
-                    </div>
-
-                    <div class="col-6 col-md-4">
-                        <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_aadhaar" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
-                    </div>
-                    <div class="col-6 col-md-4">
-                        <label class="rc-label">Mobile Number (All Members) <span class="rc-req">*</span></label>
-                        <input type="text" id="hof_mobile" name="hof_mobile" class="form-control form-control-sm font-monospace js-digits" data-max="10" maxlength="10" inputmode="numeric" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="rc-label">Single Member Card Type <span class="rc-req">*</span></label>
-                        <select name="single_member_type" class="form-select form-select-sm" required>
-                            <option value="Non-single Member Family" selected>Non-single Member Family</option>
-                            <option value="Single member Family">Single member Family</option>
-                        </select>
-                    </div>
-
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Occupation Status <span class="rc-req">*</span></label>
-                        <select name="hof_occupation" class="form-select form-select-sm" required>
-                            <?php foreach (RationCardController::OCCUPATIONS as $occ): ?>
-                                <option value="<?= e($occ) ?>" <?= $occ === 'HOUSE WIFE' ? 'selected' : '' ?>><?= e($occ) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Qualification <span class="rc-req">*</span></label>
-                        <select name="hof_qualification" class="form-select form-select-sm" required>
-                            <?php foreach (RationCardController::QUALIFICATIONS as $q): ?>
-                                <option value="<?= e($q) ?>" <?= $q === '8th Pass' ? 'selected' : '' ?>><?= e($q) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Annual Income (₹) <span class="rc-req">*</span></label>
-                        <input type="number" name="hof_annual_income" class="form-control form-control-sm font-monospace" value="90000" required>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Income Certificate ID <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_income_cert_id" class="form-control form-control-sm font-monospace" required>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label class="rc-label">Caste Category Type <span class="rc-req">*</span></label>
-                        <select name="hof_caste_category" id="rcCasteCategory" class="form-select form-select-sm" required>
-                            <option value="">Select</option>
-                            <?php foreach (RationCardController::CASTE_CATEGORIES as $cc): ?>
-                                <option value="<?= e($cc) ?>"><?= e($cc) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-6" id="rcCasteCertWrap">
-                        <label class="rc-label">Caste Certificate Number <span class="rc-req">*</span></label>
-                        <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control form-control-sm font-monospace" required>
+            <!-- ==================== 1. HOF DETAILS ==================== -->
+            <div class="rc-sec-card">
+                <div class="rc-sec-head">
+                    <div class="rc-sec-head-left">
+                        <span class="rc-sec-num rc-num-blue">1</span>
+                        <h2 class="rc-sec-heading">Head of Family (HOF) Details</h2>
                     </div>
                 </div>
+                <div class="rc-sec-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="rc-label">Head of Family Name <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_name" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="rc-label">Father's Name <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_father_name" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="rc-label">Mother's Name <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_mother_name" class="form-control" required>
+                        </div>
 
-                <input type="hidden" name="hof_email" value="">
-                <input type="hidden" name="hof_pan_available" value="No">
-                <input type="hidden" name="hof_pan_no" value="">
-                <input type="hidden" name="hof_epic_no" value="">
-                <input type="hidden" name="hof_nationality" value="Indian">
-                <input type="hidden" name="hof_mgnrega" value="No">
-                <input type="hidden" name="hof_critical_illness" value="No">
-                <input type="hidden" name="hof_disability" value="No">
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Gender <span class="rc-req">*</span></label>
+                            <select name="hof_gender" class="form-select" required>
+                                <?php foreach (RationCardController::GENDERS as $k => $lbl): ?>
+                                    <option value="<?= e($k) ?>" <?= $k === 'F' ? 'selected' : '' ?>><?= e($lbl) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_dob" class="form-control font-monospace" maxlength="10" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
+                            <select name="hof_marital_status" class="form-select" required>
+                                <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
+                                    <option value="<?= e($ms) ?>" <?= $ms === 'Married' ? 'selected' : '' ?>><?= e($ms) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Spouse Name <span id="hofSpouseReq" class="rc-req">*</span></label>
+                            <input type="text" name="hof_spouse_name" class="form-control">
+                        </div>
 
-                <div class="rc-divider"></div>
+                        <div class="col-6 col-md-4">
+                            <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_aadhaar" class="form-control font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="rc-label">Mobile Number (All Members) <span class="rc-req">*</span></label>
+                            <input type="text" id="hof_mobile" name="hof_mobile" class="form-control font-monospace js-digits" data-max="10" maxlength="10" inputmode="numeric" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="rc-label">Family Type <span class="rc-req">*</span></label>
+                            <select name="single_member_type" class="form-select" required>
+                                <option value="Non-single Member Family" selected>Non-single Member Family</option>
+                                <option value="Single member Family">Single member Family</option>
+                            </select>
+                        </div>
 
-                <!-- ==================== 2. ADDRESS DETAILS ==================== -->
-                <div class="rc-sec-title"><span class="rc-sec-badge">2</span><span>Address Details (Present &amp; Permanent)</span></div>
-                <div class="row g-3 mb-3">
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Address Type <span class="rc-req">*</span></label>
-                        <select name="address_type" class="form-select form-select-sm" required>
-                            <option value="Rural" selected>Rural</option>
-                            <option value="Urban">Urban</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">House No. / Bldg. <span class="rc-req">*</span></label>
-                        <input type="text" name="house_no" class="form-control form-control-sm" value="0" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Street / Road / Lane <span class="rc-req">*</span></label>
-                        <input type="text" name="street" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Area / Locality / Sector <span class="rc-req">*</span></label>
-                        <input type="text" name="area" class="form-control form-control-sm" required>
-                    </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Occupation <span class="rc-req">*</span></label>
+                            <select name="hof_occupation" class="form-select" required>
+                                <?php foreach (RationCardController::OCCUPATIONS as $occ): ?>
+                                    <option value="<?= e($occ) ?>" <?= $occ === 'HOUSE WIFE' ? 'selected' : '' ?>><?= e($occ) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Qualification <span class="rc-req">*</span></label>
+                            <select name="hof_qualification" class="form-select" required>
+                                <?php foreach (RationCardController::QUALIFICATIONS as $q): ?>
+                                    <option value="<?= e($q) ?>" <?= $q === '8th Pass' ? 'selected' : '' ?>><?= e($q) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Annual Income (₹) <span class="rc-req">*</span></label>
+                            <input type="number" name="hof_annual_income" class="form-control font-monospace" value="90000" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Income Certificate ID <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_income_cert_id" class="form-control font-monospace" required>
+                        </div>
 
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Landmark</label>
-                        <input type="text" name="landmark" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Ward No.</label>
-                        <input type="text" name="ward_no" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Post Office <span class="rc-req">*</span></label>
-                        <input type="text" name="post_office" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">PIN Code <span class="rc-req">*</span></label>
-                        <input type="text" name="pincode" class="form-control form-control-sm font-monospace js-digits" data-max="6" maxlength="6" inputmode="numeric" required>
-                    </div>
-
-                    <div class="col-md-3">
-                        <label class="rc-label">District <span class="rc-req">*</span></label>
-                        <select name="district" class="form-select form-select-sm" required>
-                            <option value="">Select District</option>
-                            <?php foreach (RationCardController::BIHAR_DISTRICTS as $d): ?>
-                                <option value="<?= e($d) ?>"><?= e($d) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Sub-district / Tehsil (Block) <span class="rc-req">*</span></label>
-                        <input type="text" name="sub_district" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Village / Town / City <span class="rc-req">*</span></label>
-                        <input type="text" name="village" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Gram Panchayat</label>
-                        <input type="text" name="gram_panchayat" class="form-control form-control-sm">
-                    </div>
-
-                    <div class="col-12">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="same_as_present" id="same_as_present" value="1" checked>
-                            <label class="form-check-label small fw-semibold text-dark" for="same_as_present">
-                                Permanent Address same as Present Residence Address
-                            </label>
+                        <div class="col-md-6">
+                            <label class="rc-label">Caste Category Type <span class="rc-req">*</span></label>
+                            <select name="hof_caste_category" id="rcCasteCategory" class="form-select" required>
+                                <option value="">Select</option>
+                                <?php foreach (RationCardController::CASTE_CATEGORIES as $cc): ?>
+                                    <option value="<?= e($cc) ?>"><?= e($cc) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-6" id="rcCasteCertWrap">
+                            <label class="rc-label">Caste Certificate Number <span class="rc-req">*</span></label>
+                            <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control font-monospace" required>
                         </div>
                     </div>
                 </div>
-                <input type="hidden" name="state" value="Bihar">
+            </div>
 
-                <div class="rc-divider"></div>
+            <input type="hidden" name="hof_email" value="">
+            <input type="hidden" name="hof_pan_available" value="No">
+            <input type="hidden" name="hof_pan_no" value="">
+            <input type="hidden" name="hof_epic_no" value="">
+            <input type="hidden" name="hof_nationality" value="Indian">
+            <input type="hidden" name="hof_mgnrega" value="No">
+            <input type="hidden" name="hof_critical_illness" value="No">
+            <input type="hidden" name="hof_disability" value="No">
 
-                <!-- ==================== 3. FAMILY MEMBERS ==================== -->
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                    <div class="rc-sec-title mb-0 flex-grow-1"><span class="rc-sec-badge">3</span><span>Family Members (Other than HOF)</span></div>
-                    <button type="button" id="btnAddRcMember" class="btn btn-sm btn-primary fw-bold px-3">
+            <!-- ==================== 2. ADDRESS DETAILS ==================== -->
+            <div class="rc-sec-card">
+                <div class="rc-sec-head">
+                    <div class="rc-sec-head-left">
+                        <span class="rc-sec-num rc-num-indigo">2</span>
+                        <h2 class="rc-sec-heading">Address Details</h2>
+                    </div>
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="same_as_present" id="same_as_present" value="1" checked>
+                        <label class="form-check-label small fw-semibold text-secondary" for="same_as_present">
+                            Same Permanent Address
+                        </label>
+                    </div>
+                </div>
+                <div class="rc-sec-body">
+                    <div class="row g-3">
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Address Type <span class="rc-req">*</span></label>
+                            <select name="address_type" class="form-select" required>
+                                <option value="Rural" selected>Rural</option>
+                                <option value="Urban">Urban</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">House No. / Bldg. <span class="rc-req">*</span></label>
+                            <input type="text" name="house_no" class="form-control" value="0" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Street / Road / Lane <span class="rc-req">*</span></label>
+                            <input type="text" name="street" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Area / Locality / Sector <span class="rc-req">*</span></label>
+                            <input type="text" name="area" class="form-control" required>
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Landmark</label>
+                            <input type="text" name="landmark" class="form-control">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Ward No.</label>
+                            <input type="text" name="ward_no" class="form-control">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Post Office <span class="rc-req">*</span></label>
+                            <input type="text" name="post_office" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">PIN Code <span class="rc-req">*</span></label>
+                            <input type="text" name="pincode" class="form-control font-monospace js-digits" data-max="6" maxlength="6" inputmode="numeric" required>
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">District <span class="rc-req">*</span></label>
+                            <select name="district" class="form-select" required>
+                                <option value="">Select</option>
+                                <?php foreach (RationCardController::BIHAR_DISTRICTS as $d): ?>
+                                    <option value="<?= e($d) ?>"><?= e($d) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Block / Sub-district <span class="rc-req">*</span></label>
+                            <input type="text" name="sub_district" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Village / Town / City <span class="rc-req">*</span></label>
+                            <input type="text" name="village" class="form-control" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="rc-label">Gram Panchayat</label>
+                            <input type="text" name="gram_panchayat" class="form-control">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <input type="hidden" name="state" value="Bihar">
+
+            <!-- ==================== 3. FAMILY MEMBERS ==================== -->
+            <div class="rc-sec-card">
+                <div class="rc-sec-head">
+                    <div class="rc-sec-head-left">
+                        <span class="rc-sec-num rc-num-emerald">3</span>
+                        <h2 class="rc-sec-heading">Family Members <span class="text-muted fw-normal small">(Other than HOF)</span></h2>
+                    </div>
+                    <button type="button" id="btnAddRcMember" class="btn btn-sm btn-primary fw-bold rounded-3 px-3">
                         <i class="bi bi-person-plus-fill me-1"></i>Add Member
                     </button>
                 </div>
-
-                <div id="rcMembersContainer"></div>
-                <div id="rcNoMembersHint" class="text-center py-3 border rounded-3 bg-light text-muted small mb-3">
-                    No extra members added. Click <strong>Add Member</strong> to add Husband / Wife / Children. (HOF mobile &amp; Group Photo apply automatically.)
-                </div>
-
-                <div class="rc-divider"></div>
-
-                <!-- ==================== 4. DOCUMENTS & GROUP PHOTO ==================== -->
-                <div class="rc-sec-title"><span class="rc-sec-badge">4</span><span>Group Photo &amp; Documents</span></div>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-4">
-                        <label class="rc-label">Group Photo (JPG/PNG) <span class="rc-req">*</span></label>
-                        <input type="file" name="family_photo_doc" class="form-control form-control-sm" accept=".jpg,.jpeg,.png" required>
-                        <div class="form-text" style="font-size: 0.7rem;">HOF, all Members &amp; Family Photo me yahi Group Photo lagega.</div>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="rc-label">Address Proof (PDF/JPG/PNG) <span class="rc-req">*</span></label>
-                        <input type="file" name="address_proof_doc" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
-                    </div>
-                    <div class="col-md-4" id="rcCasteDocWrap">
-                        <label class="rc-label">Caste Category Document (PDF/JPG/PNG)</label>
-                        <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
+                <div class="rc-sec-body">
+                    <div id="rcMembersContainer"></div>
+                    <div id="rcNoMembersHint" class="text-center py-3 border border-dashed rounded-3 bg-light text-secondary small">
+                        <i class="bi bi-people me-1 text-primary"></i>Click <strong>Add Member</strong> to add family members
                     </div>
                 </div>
+            </div>
 
-                <input type="hidden" name="fps_1" value="">
-                <input type="hidden" name="gas_status" value="No">
-                <input type="hidden" name="bank_add" value="No">
-                <input type="hidden" name="nominee_add" value="No">
-                <input type="hidden" name="nfsa_four_wheeler" value="No">
-                <input type="hidden" name="nfsa_ac_tv" value="No">
-                <input type="hidden" name="nfsa_plot_100" value="No">
-                <input type="hidden" name="nfsa_kutcha_room" value="No">
-
-                <div class="d-flex justify-content-end align-items-center pt-3 border-top">
-                    <button type="submit" id="rcSubmitBtn" class="btn btn-success fw-bold px-5 py-2 shadow-sm" <?= !$hasEnoughBalance ? 'disabled' : '' ?>>
-                        <i class="bi bi-check-circle-fill me-1"></i>
-                        Submit Application<?php if (!$isAdmin && $serviceFee > 0): ?> · ₹<?= e($feeLabel) ?><?php endif; ?>
-                    </button>
+            <!-- ==================== 4. DOCUMENTS & GROUP PHOTO ==================== -->
+            <div class="rc-sec-card">
+                <div class="rc-sec-head">
+                    <div class="rc-sec-head-left">
+                        <span class="rc-sec-num rc-num-amber">4</span>
+                        <h2 class="rc-sec-heading">Group Photo &amp; Documents</h2>
+                    </div>
                 </div>
-            </form>
-        </div>
+                <div class="rc-sec-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="rc-upload-tile">
+                                <label class="rc-label d-flex align-items-center gap-1">
+                                    <i class="bi bi-image text-primary"></i>
+                                    <span>Group Photo (JPG/PNG) <span class="rc-req">*</span></span>
+                                </label>
+                                <input type="file" name="family_photo_doc" class="form-control js-rc-file" accept=".jpg,.jpeg,.png" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="rc-upload-tile">
+                                <label class="rc-label d-flex align-items-center gap-1">
+                                    <i class="bi bi-file-earmark-text text-indigo"></i>
+                                    <span>Address Proof (PDF/JPG/PNG) <span class="rc-req">*</span></span>
+                                </label>
+                                <input type="file" name="address_proof_doc" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4" id="rcCasteDocWrap">
+                            <div class="rc-upload-tile">
+                                <label class="rc-label d-flex align-items-center gap-1">
+                                    <i class="bi bi-file-earmark-check text-success"></i>
+                                    <span>Caste Document (PDF/JPG/PNG)</span>
+                                </label>
+                                <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <input type="hidden" name="fps_1" value="">
+            <input type="hidden" name="gas_status" value="No">
+            <input type="hidden" name="bank_add" value="No">
+            <input type="hidden" name="nominee_add" value="No">
+            <input type="hidden" name="nfsa_four_wheeler" value="No">
+            <input type="hidden" name="nfsa_ac_tv" value="No">
+            <input type="hidden" name="nfsa_plot_100" value="No">
+            <input type="hidden" name="nfsa_kutcha_room" value="No">
+
+            <!-- Submit Footer -->
+            <div class="rc-submit-bar">
+                <div class="small text-secondary d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-check text-success fs-5"></i>
+                    <span>All mandatory (<span class="rc-req fw-bold">*</span>) fields checked before submission</span>
+                </div>
+                <button type="submit" id="rcSubmitBtn" class="rc-submit-btn" <?= !$hasEnoughBalance ? 'disabled' : '' ?>>
+                    <i class="bi bi-check-circle-fill me-1"></i>
+                    Submit Application<?php if (!$isAdmin && $serviceFee > 0): ?> · ₹<?= e($feeLabel) ?><?php endif; ?>
+                </button>
+            </div>
+        </form>
     <?php endif; ?>
 </div>
 
 <template id="rcMemberTemplate">
     <div class="rc-member-box">
-        <div class="d-flex align-items-center justify-content-between mb-2 pb-1.5 border-bottom">
-            <strong class="small text-primary">Member #<span class="m-idx">1</span></strong>
-            <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 js-remove-member"><i class="bi bi-trash"></i> Remove</button>
+        <div class="d-flex align-items-center justify-content-between mb-2.5 pb-2 border-bottom">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 fw-bold">
+                <i class="bi bi-person-fill me-1"></i>Member #<span class="m-idx">1</span>
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 rounded-3 js-remove-member">
+                <i class="bi bi-trash me-1"></i>Remove
+            </button>
         </div>
-        <div class="row g-2.5">
+        <div class="row g-3">
             <div class="col-md-3">
                 <label class="rc-label">Full Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_name[]" class="form-control form-control-sm" required>
+                <input type="text" name="member_name[]" class="form-control" required>
             </div>
             <div class="col-md-3">
                 <label class="rc-label">Father's Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_father[]" class="form-control form-control-sm" required>
+                <input type="text" name="member_father[]" class="form-control" required>
             </div>
             <div class="col-md-3">
                 <label class="rc-label">Mother's Name</label>
-                <input type="text" name="member_mother[]" class="form-control form-control-sm" value="Na">
+                <input type="text" name="member_mother[]" class="form-control" value="Na">
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Relationship <span class="rc-req">*</span></label>
-                <select name="member_relationship[]" class="form-select form-select-sm" required>
+                <select name="member_relationship[]" class="form-select" required>
                     <?php foreach (RationCardController::RELATIONSHIPS as $rel): ?>
                         <option value="<?= e($rel) ?>"><?= e($rel) ?></option>
                     <?php endforeach; ?>
@@ -374,7 +546,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 
             <div class="col-6 col-md-2">
                 <label class="rc-label">Gender <span class="rc-req">*</span></label>
-                <select name="member_gender[]" class="form-select form-select-sm" required>
+                <select name="member_gender[]" class="form-select" required>
                     <?php foreach (RationCardController::GENDERS as $k => $lbl): ?>
                         <option value="<?= e($k) ?>" <?= $k === 'M' ? 'selected' : '' ?>><?= e($k) ?></option>
                     <?php endforeach; ?>
@@ -382,11 +554,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                <input type="text" name="member_dob[]" class="form-control form-control-sm font-monospace" maxlength="10" required>
+                <input type="text" name="member_dob[]" class="form-control font-monospace" maxlength="10" required>
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">Marital Status</label>
-                <select name="member_marital[]" class="form-select form-select-sm js-m-marital">
+                <select name="member_marital[]" class="form-select js-m-marital">
                     <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
                         <option value="<?= e($ms) ?>" <?= $ms === 'Unmarried' ? 'selected' : '' ?>><?= e($ms) ?></option>
                     <?php endforeach; ?>
@@ -394,32 +566,32 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-3 m-spouse-wrap d-none">
                 <label class="rc-label">Spouse Name <span class="rc-req">*</span></label>
-                <input type="text" name="member_spouse[]" class="form-control form-control-sm m-spouse-input">
+                <input type="text" name="member_spouse[]" class="form-control m-spouse-input">
             </div>
             <div class="col-6 col-md-3">
                 <label class="rc-label">Aadhaar Number <span class="rc-req">*</span></label>
-                <input type="text" name="member_aadhaar[]" class="form-control form-control-sm font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
+                <input type="text" name="member_aadhaar[]" class="form-control font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
             </div>
 
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-4">
                 <label class="rc-label">Occupation</label>
-                <select name="member_occupation[]" class="form-select form-select-sm">
+                <select name="member_occupation[]" class="form-select">
                     <?php foreach (RationCardController::OCCUPATIONS as $occ): ?>
                         <option value="<?= e($occ) ?>" <?= $occ === 'LABOUR' ? 'selected' : '' ?>><?= e($occ) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-md-3">
+            <div class="col-6 col-md-4">
                 <label class="rc-label">Qualification</label>
-                <select name="member_qualification[]" class="form-select form-select-sm">
+                <select name="member_qualification[]" class="form-select">
                     <?php foreach (RationCardController::QUALIFICATIONS as $q): ?>
                         <option value="<?= e($q) ?>" <?= $q === '8th Pass' ? 'selected' : '' ?>><?= e($q) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-md-4">
-                <label class="rc-label">Aadhaar Doc (PDF/JPG)</label>
-                <input type="file" name="member_aadhaar_doc[]" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
+            <div class="col-12 col-md-4">
+                <label class="rc-label">Aadhaar Document (PDF/JPG)</label>
+                <input type="file" name="member_aadhaar_doc[]" class="form-control" style="height:auto;padding:0.35rem 0.55rem;" accept=".pdf,.jpg,.jpeg,.png">
             </div>
             <input type="hidden" name="member_income[]" value="">
         </div>
@@ -435,12 +607,13 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         }
     });
 
-    // Bank details toggle
-    const bankSel = document.getElementById('rcBankAdd');
-    const bankBox = document.getElementById('rcBankFields');
-    if (bankSel && bankBox) {
-        bankSel.addEventListener('change', () => bankBox.classList.toggle('d-none', bankSel.value !== 'Yes'));
-    }
+    // Highlight upload tiles green when a file is selected
+    document.addEventListener('change', function (e) {
+        if (e.target.classList && e.target.classList.contains('js-rc-file')) {
+            const tile = e.target.closest('.rc-upload-tile');
+            if (tile) tile.classList.toggle('has-file', !!(e.target.files && e.target.files.length > 0));
+        }
+    });
 
     // Caste Category -> Hide & disable Caste Cert No & Caste Doc for General (6-सामान्य)
     const casteSel = document.getElementById('rcCasteCategory');
@@ -466,7 +639,10 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         }
         if (casteDocInput) {
             casteDocInput.disabled = isGen;
-            if (isGen) casteDocInput.value = '';
+            if (isGen) {
+                casteDocInput.value = '';
+                casteDocInput.closest('.rc-upload-tile')?.classList.remove('has-file');
+            }
         }
     }
     if (casteSel) {
@@ -557,7 +733,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         syncHofSpouse();
     }
 
-    // One-page clean submit validation
+    // Clean submit validation
     const form = document.getElementById('rationCardForm');
     const errBox = document.getElementById('rcFormError');
     if (form) {
