@@ -13,6 +13,8 @@
   let autoMemberTimer = null;
   let autoAttemptedMembers = new Set();
   let autoMemberNextKey = '';
+  let autoFilledCommonKey = '';
+  let autoCommonTimer = null;
 
   try {
     const saved = sessionStorage.getItem(SESSION_APP_KEY);
@@ -24,6 +26,7 @@
     autoFilledAddressKey = '';
     autoAttemptedMembers = new Set();
     autoMemberNextKey = '';
+    autoFilledCommonKey = '';
     try {
       if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
       else sessionStorage.removeItem(SESSION_APP_KEY);
@@ -460,7 +463,33 @@
     }, 900);
   }
 
-  // Watch for "Consent for Authentication" modal, RC20... app no, Address Details & Member List auto-pilot
+  function isCommonDetailsPage() {
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Gas Connection Status')
+      && text.includes('FPS Mapping')
+      && text.includes('Enclosures');
+  }
+
+  function scheduleAutoFillCommon() {
+    if (!activeApp || isStepRunning) return;
+    if (!isCommonDetailsPage()) return;
+    const commonKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
+    if (autoFilledCommonKey === commonKey) return;
+
+    if (autoCommonTimer) clearTimeout(autoCommonTimer);
+    autoCommonTimer = setTimeout(async () => {
+      autoCommonTimer = null;
+      if (!activeApp || isStepRunning) return;
+      if (!isCommonDetailsPage()) return;
+      const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
+      if (autoFilledCommonKey === keyNow) return;
+      autoFilledCommonKey = keyNow;
+      setStatus('Common Details detected! Auto-filling...');
+      await fillStep4Common(activeApp);
+    }, 900);
+  }
+
+  // Watch for "Consent for Authentication" modal, RC20... app no, Address Details, Member List & Common Details auto-pilot
   const consentObserver = new MutationObserver(() => {
     if (!activeApp) return;
     clickConsentCheckAndSave();
@@ -471,12 +500,14 @@
     }
     scheduleAutoFillAddress();
     scheduleAutoHandleMemberList();
+    scheduleAutoFillCommon();
   });
   if (document.body) {
     consentObserver.observe(document.body, { childList: true, subtree: true });
     setTimeout(() => {
       scheduleAutoFillAddress();
       scheduleAutoHandleMemberList();
+      scheduleAutoFillCommon();
     }, 900);
   }
 
@@ -804,6 +835,7 @@
     autoFilledAddressKey = '';
     autoAttemptedMembers = new Set();
     autoMemberNextKey = '';
+    autoFilledCommonKey = '';
     try {
       const h = app.hof || {};
       const d = app.documents || {};
@@ -1060,7 +1092,7 @@
     }
   }
 
-  async function selectFpsDealer(labelPatterns, dealerQuery) {
+  async function selectFpsDealer(labelPatterns, dealerQuery, timeoutMs = 5000) {
     const query = norm(dealerQuery || '');
     const tokens = query ? query.split(' ').filter((w) => w.length >= 2) : [];
     const matchesDealer = (text) => {
@@ -1070,140 +1102,172 @@
       return t.includes(query) || tokens.every((w) => t.includes(w));
     };
 
-    // 1. Try native <select> first
-    const nativeSelects = findControlsByLabel(labelPatterns, 'select');
-    if (nativeSelects[0] && nativeSelects[0].options && nativeSelects[0].options.length > 1) {
-      const sel = nativeSelects[0];
-      const opts = Array.from(sel.options);
-      if (query) {
-        const hit = opts.find((o) => matchesDealer(o.textContent));
-        if (hit) {
-          sel.focus();
-          setNativeValue(sel, hit.value);
-          sel.blur();
-          return { ok: true, mode: 'select', chosen: hit.textContent.trim().slice(0, 35) };
+    const start = Date.now();
+    let lastReason = 'fps_control_not_found';
+
+    while (Date.now() - start < timeoutMs) {
+      // 1. Try native <select> first
+      const nativeSelects = findControlsByLabel(labelPatterns, 'select');
+      if (nativeSelects[0]) {
+        const sel = nativeSelects[0];
+        const opts = Array.from(sel.options || []);
+        if (opts.length > 1) {
+          if (query) {
+            const hit = opts.find((o) => matchesDealer(o.textContent));
+            if (hit) {
+              sel.focus();
+              sel.selectedIndex = opts.indexOf(hit);
+              setNativeValue(sel, hit.value);
+              sel.blur();
+              return { ok: true, mode: 'select', chosen: hit.textContent.trim().slice(0, 35) };
+            }
+            return { ok: false, reason: `dealer "${dealerQuery}" not in select` };
+          }
+          if (!sel.value || sel.selectedIndex <= 0) {
+            sel.focus();
+            sel.selectedIndex = 1;
+            setNativeValue(sel, opts[1].value);
+            sel.blur();
+            return { ok: true, mode: 'select-first' };
+          }
+          return { ok: true, mode: 'already-set' };
         }
-        return { ok: false, reason: `dealer "${dealerQuery}" not in select` };
+        lastReason = 'waiting_select_options';
+        await sleep(350);
+        continue;
       }
-      if (!sel.value || sel.selectedIndex === 0) {
-        setNativeValue(sel, opts[1].value);
-        return { ok: true, mode: 'select-first' };
-      }
-      return { ok: true, mode: 'already-set' };
-    }
 
-    // 2. Custom React / MUI / Ant dropdown (multi-line box with down chevron)
-    const labels = Array.from(document.querySelectorAll('label, p, div, span'))
-      .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 80);
+      // 2. Custom React / MUI / Ant dropdown (multi-line box with down chevron)
+      const labels = Array.from(document.querySelectorAll('label, p, div, span'))
+        .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 80);
 
-    let trigger = null;
-    for (const lbl of labels) {
-      if (!matchAnyPattern(lbl.textContent, labelPatterns)) continue;
-      let box = lbl.parentElement;
-      for (let d = 0; d < 3 && box; d++, box = box.parentElement) {
-        const cand = box.querySelector('[role="combobox"], [role="button"], button, [aria-haspopup="listbox"], [tabindex="0"]');
-        if (cand && !insideWidget(cand) && isVisible(cand)) {
-          trigger = cand;
-          break;
+      let trigger = null;
+      for (const lbl of labels) {
+        if (!matchAnyPattern(lbl.textContent, labelPatterns)) continue;
+        let box = lbl.parentElement;
+        for (let d = 0; d < 3 && box; d++, box = box.parentElement) {
+          const cand = box.querySelector('[role="combobox"], [role="button"], button, [aria-haspopup="listbox"], [tabindex="0"]');
+          if (cand && !insideWidget(cand) && isVisible(cand)) {
+            trigger = cand;
+            break;
+          }
+          const selectBox = Array.from(box.querySelectorAll('div, span'))
+            .filter((el) => !insideWidget(el) && isVisible(el) && el !== lbl && norm(el.textContent) === 'select')
+            .pop();
+          if (selectBox) {
+            trigger = selectBox.parentElement && selectBox.parentElement !== box ? selectBox.parentElement : selectBox;
+            break;
+          }
         }
+        if (trigger) break;
       }
-      if (trigger) break;
+
+      if (!trigger) {
+        lastReason = 'fps_control_not_found';
+        await sleep(350);
+        continue;
+      }
+
+      // If no specific dealer requested and trigger already has a selected dealer name, keep it
+      if (!query && norm(trigger.textContent) && norm(trigger.textContent) !== 'select') {
+        return { ok: true, mode: 'already-set' };
+      }
+
+      // Open dropdown menu
+      trigger.focus();
+      trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      trigger.click();
+      await sleep(450);
+
+      const optNodes = Array.from(document.querySelectorAll('[role="option"], [role="listbox"] li, ul[role="listbox"] > *, [class*="MenuItem"], [class*="option"]'))
+        .filter((el) => !insideWidget(el) && isVisible(el) && el.textContent && el.textContent.trim().length > 2);
+
+      const hit = query
+        ? optNodes.find((el) => matchesDealer(el.textContent))
+        : optNodes.find((el) => norm(el.textContent) !== 'select');
+
+      if (hit) {
+        hit.scrollIntoView({ block: 'nearest' });
+        hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        hit.click();
+        await sleep(250);
+        return { ok: true, mode: 'custom', chosen: hit.textContent.trim().slice(0, 35) };
+      }
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      lastReason = query ? `dealer "${dealerQuery}" not found` : 'no_options';
+      await sleep(400);
     }
 
-    if (!trigger) {
-      return { ok: false, reason: 'fps_control_not_found' };
-    }
-
-    // If no specific dealer requested and trigger already has a selected dealer name, keep it
-    if (!query && norm(trigger.textContent) && norm(trigger.textContent) !== 'select') {
-      return { ok: true, mode: 'already-set' };
-    }
-
-    // Open dropdown menu
-    trigger.focus();
-    trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    trigger.click();
-    await sleep(450);
-
-    const optNodes = Array.from(document.querySelectorAll('[role="option"], [role="listbox"] li, ul[role="listbox"] > *, [class*="MenuItem"], [class*="option"]'))
-      .filter((el) => !insideWidget(el) && isVisible(el) && el.textContent && el.textContent.trim().length > 2);
-
-    const hit = query
-      ? optNodes.find((el) => matchesDealer(el.textContent))
-      : optNodes.find((el) => norm(el.textContent) !== 'select');
-
-    if (hit) {
-      hit.scrollIntoView({ block: 'nearest' });
-      hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-      hit.click();
-      await sleep(250);
-      return { ok: true, mode: 'custom', chosen: hit.textContent.trim().slice(0, 35) };
-    }
-
-    // Close menu if no match found
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
-    return { ok: false, reason: query ? `dealer "${dealerQuery}" not found` : 'no_options' };
+    return { ok: false, reason: lastReason };
   }
 
   async function fillStep4Common(app) {
-    const c = app.common || {};
-    const d = app.documents || {};
-    let filled = 0;
-    const notes = [];
+    if (isStepRunning) return;
+    isStepRunning = true;
+    try {
+      const c = app.common || {};
+      const d = app.documents || {};
+      let filled = 0;
+      const notes = [];
 
-    if (fillSelect(['Gas Connection Status'], c.gas_status || 'No')) filled++;
-    if (fillSelect(['Do you want to add a Bank Details'], c.bank_add || 'No')) filled++;
-    if (c.bank_add === 'Yes') {
-      await sleep(300);
-      if (c.bank_name) fillSelect(['Bank Name'], c.bank_name);
-      if (c.branch_name) fillSelect(['Branch Name'], c.branch_name);
-      if (c.account_no) fillText(['Bank Account Number'], c.account_no);
-      if (c.ifsc) fillSelect(['IFSC Code'], c.ifsc) || fillText(['IFSC Code'], c.ifsc);
-    }
-    if (fillSelect(['Do you want to add a Nominee'], c.nominee_add || 'No')) filled++;
+      if (fillSelect(['Gas Connection Status'], c.gas_status || 'No')) filled++;
+      if (fillSelect(['Do you want to add a Bank Details'], c.bank_add || 'No')) filled++;
+      if (c.bank_add === 'Yes') {
+        await sleep(300);
+        if (c.bank_name) fillSelect(['Bank Name'], c.bank_name);
+        if (c.branch_name) fillSelect(['Branch Name'], c.branch_name);
+        if (c.account_no) fillText(['Bank Account Number'], c.account_no);
+        if (c.ifsc) fillSelect(['IFSC Code'], c.ifsc) || fillText(['IFSC Code'], c.ifsc);
+      }
+      if (fillSelect(['Do you want to add a Nominee'], c.nominee_add || 'No')) filled++;
 
-    // FPS Mapping (Dealer) - supports both native <select> and custom React dropdown
-    const fpsRes1 = await selectFpsDealer(['FPS Mapping (Recommended)-1', 'FPS Mapping Recommended 1'], c.fps_1 || '');
-    if (fpsRes1.ok) {
-      filled++;
-    } else if (c.fps_1) {
-      notes.push('FPS1:' + fpsRes1.reason);
-    }
-    if (c.fps_2) {
-      const fpsRes2 = await selectFpsDealer(['FPS Mapping (Recommended)-2', 'FPS Mapping Recommended 2'], c.fps_2);
-      if (fpsRes2.ok) filled++; else notes.push('FPS2:' + fpsRes2.reason);
-    }
+      // FPS Mapping (Dealer) - waits up to 5s for options to load, supports native <select> and custom React dropdown
+      setStatus('Selecting FPS Mapping dealer...');
+      const fpsRes1 = await selectFpsDealer(['FPS Mapping (Recommended)-1', 'FPS Mapping Recommended 1'], c.fps_1 || '', 5000);
+      if (fpsRes1.ok) {
+        filled++;
+      } else {
+        notes.push('FPS1:' + fpsRes1.reason);
+      }
+      if (c.fps_2) {
+        const fpsRes2 = await selectFpsDealer(['FPS Mapping (Recommended)-2', 'FPS Mapping Recommended 2'], c.fps_2, 3500);
+        if (fpsRes2.ok) filled++; else notes.push('FPS2:' + fpsRes2.reason);
+      }
 
-    setRadioByLabel(['Does Family Own Four Wheeler'], c.nfsa_four_wheeler || 'No');
-    setRadioByLabel(['Does Family Own AC/TV'], c.nfsa_ac_tv || 'No');
-    setRadioByLabel(['Does Family Own a Plot'], c.nfsa_plot_100 || 'No');
-    setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
+      setRadioByLabel(['Does Family Own Four Wheeler'], c.nfsa_four_wheeler || 'No');
+      setRadioByLabel(['Does Family Own AC/TV'], c.nfsa_ac_tv || 'No');
+      setRadioByLabel(['Does Family Own a Plot'], c.nfsa_plot_100 || 'No');
+      setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
 
-    let filesOk = 0;
-    const usedInputs = new Set();
-    if (d.address_proof) {
-      setStatus('Uploading Address Proof...');
-      const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, {
-        kind: 'doc',
-        fallbackIndex: 0,
-        usedInputs
-      });
-      if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
-      await sleep(600);
-    }
-    if (d.family_photo) {
-      setStatus('Uploading Family photograph...');
-      const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, {
-        kind: 'doc',
-        fallbackIndex: 1,
-        usedInputs
-      });
-      if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
-      await sleep(600);
-    }
+      let filesOk = 0;
+      const usedInputs = new Set();
+      if (d.address_proof) {
+        setStatus('Uploading Address Proof...');
+        const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, {
+          kind: 'doc',
+          fallbackIndex: 0,
+          usedInputs
+        });
+        if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
+        await sleep(600);
+      }
+      if (d.family_photo) {
+        setStatus('Uploading Family photograph...');
+        const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, {
+          kind: 'doc',
+          fallbackIndex: 1,
+          usedInputs
+        });
+        if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
+        await sleep(600);
+      }
 
-    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
-    await clickSaveThenNext(false, 2500);
+      setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+      await clickSaveThenNext(false, 2500);
+    } finally {
+      isStepRunning = false;
+    }
   }
 
   function detectSmartPdsAppNo() {
@@ -1255,6 +1319,7 @@
             renderBody();
             scheduleAutoFillAddress();
             scheduleAutoHandleMemberList();
+            scheduleAutoFillCommon();
           }
         });
       });
@@ -1281,7 +1346,7 @@
         <button class="wb-btn wb-btn-primary" id="wbFillStep1">1. Fill HOF Details + Docs</button>
         <button class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details (Auto)</button>
         ${memberBtns || '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px;">No extra family members</div>'}
-        <button class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details + Docs</button>
+        <button class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details (Auto)</button>
       </div>
 
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
