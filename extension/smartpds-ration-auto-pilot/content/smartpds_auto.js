@@ -127,15 +127,25 @@
 
   function selectOption(el, targetValue) {
     if (!el || el.tagName !== 'SELECT' || !targetValue) return false;
-    const want = norm(targetValue);
+    const rawTarget = String(targetValue).trim();
+    const want = norm(rawTarget);
     const opts = Array.from(el.options || []);
     let matched = opts.find((o) => norm(o.textContent) === want || norm(o.value) === want);
     if (!matched) {
-      matched = opts.find((o) => norm(o.textContent).includes(want) || want.includes(norm(o.textContent)) && norm(o.textContent).length >= 3);
+      matched = opts.find((o) => norm(o.textContent).includes(want) || (want.includes(norm(o.textContent)) && norm(o.textContent).length >= 3));
+    }
+    // Fallback for numbered options like "3-अत्यंत पिछड़ा वर्ग" vs "3-अत्यन्त पिछड़ा वर्ग"
+    if (!matched) {
+      const numPrefix = rawTarget.match(/^(\d+)\s*-/);
+      if (numPrefix) {
+        const p = numPrefix[1] + '-';
+        matched = opts.find((o) => String(o.textContent || '').trim().startsWith(p));
+      }
     }
     if (!matched) return false;
     el.focus();
     setNativeValue(el, matched.value);
+    el.blur();
     return true;
   }
 
@@ -336,6 +346,17 @@
     return { ok: true, filename: file.name };
   }
 
+  function closeDatepicker() {
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+      const heading = document.querySelector('h1, h2, h3, h4');
+      if (heading && !insideWidget(heading)) heading.click();
+    } catch (_) {}
+  }
+
   function findPageButton(exactText) {
     const want = norm(exactText);
     return Array.from(document.querySelectorAll('button, [role="button"]'))
@@ -343,22 +364,26 @@
       .find((b) => norm(b.textContent) === want);
   }
 
-  async function clickSaveThenNext(expectConsent = false) {
-    await sleep(450);
+  async function clickSaveThenNext(expectConsent = false, preSaveDelayMs = 2500) {
+    closeDatepicker();
+    if (preSaveDelayMs > 0) {
+      setStatus(`Waiting ${(preSaveDelayMs / 1000).toFixed(1)}s before Save...`);
+      await sleep(preSaveDelayMs);
+    }
     const saveBtn = findPageButton('save');
     if (saveBtn) {
       setStatus('Clicking Save...');
       saveBtn.click();
       if (expectConsent) {
-        await waitAndClickConsent(3500);
-        await sleep(1600);
+        await waitAndClickConsent(4000);
+        await sleep(2000);
       } else {
-        await sleep(1500);
+        await sleep(2000);
       }
     }
-    // Wait up to 3s for Next button to become enabled, then click Next
+    // Wait up to 3.5s for Next button to become enabled, then click Next
     const start = Date.now();
-    while (Date.now() - start < 3000) {
+    while (Date.now() - start < 3500) {
       const nextBtn = findPageButton('next');
       if (nextBtn) {
         setStatus('Clicking Next...');
@@ -381,9 +406,13 @@
     if (fillText(["Father's Name", 'Father Name'], h.father_name)) filled++;
     if (fillText(["Mother's Name", 'Mother Name'], h.mother_name)) filled++;
     if (fillSelect(['Gender'], h.gender)) filled++;
-    if (fillText(['DOB', 'Date of Birth'], h.dob)) filled++;
+    if (fillText(['DOB', 'Date of Birth'], h.dob)) {
+      filled++;
+      await sleep(150);
+      closeDatepicker();
+    }
     if (fillSelect(['Marital Status'], h.marital_status)) filled++;
-    await sleep(200); // Let Marital Status unlock Spouse Name if Married
+    await sleep(250); // Let Marital Status unlock Spouse Name if Married
     if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
     if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
@@ -404,14 +433,14 @@
     setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
     if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
     if (fillSelect(['Caste Category Type'], h.caste_category)) filled++;
+    await sleep(300); // Wait for Caste Category selection to unlock Caste Cert & Doc
     if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
 
     setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
     setRadioByLabel(['Disability'], h.disability || 'No');
     if (fillSelect(['Select Category'], h.single_member_type || 'Non-single Member Family')) filled++;
 
-    // Wait briefly in case Caste Category selection unlocks Caste Document upload
-    await sleep(300);
+    await sleep(350);
 
     let filesOk = 0;
     const notes = [];
@@ -424,8 +453,12 @@
       if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
     }
 
-    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}. Saving...`);
-    await clickSaveThenNext(true);
+    // Re-check consent checkbox in case DOB popup covered it earlier
+    closeDatepicker();
+    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+
+    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    await clickSaveThenNext(true, 2800);
   }
 
   async function fillStep2Address(app) {
@@ -461,8 +494,8 @@
       setCheckboxByLabel(['Present Residence Address'], true);
     }
 
-    setStatus(`Step 2 Address filled (${filled} fields). Saving...`);
-    await clickSaveThenNext(false);
+    setStatus(`Step 2 Address filled (${filled} fields).`);
+    await clickSaveThenNext(false, 2000);
   }
 
   async function fillMember(app, idx) {
@@ -479,10 +512,14 @@
     if (fillText(["Mother's Name", 'Mother Name'], m.mother_name || 'Na')) filled++;
     if (fillSelect(['Gender'], m.gender)) filled++;
     if (fillSelect(['Relationship'], m.relationship)) filled++;
-    if (fillText(['DOB', 'Date of Birth'], m.dob)) filled++;
+    if (fillText(['DOB', 'Date of Birth'], m.dob)) {
+      filled++;
+      await sleep(150);
+      closeDatepicker();
+    }
     await sleep(350); // Let SmartPDS evaluate age (adult vs minor fields)
     if (fillSelect(['Marital Status'], m.marital_status || 'Unmarried')) filled++;
-    await sleep(150);
+    await sleep(200);
     if (m.spouse_name) fillText(['Spouse Name'], m.spouse_name);
     if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
     setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
@@ -514,14 +551,18 @@
       if (r3.ok) filesOk++; else notes.push('Birth:' + r3.reason);
     }
 
-    await sleep(400);
+    closeDatepicker();
+    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+    setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Waiting 2.5s before Save...`);
+    await sleep(2500);
+
     const saveBtn = findPageButton('save');
     if (saveBtn) {
       saveBtn.click();
-      await waitAndClickConsent(3500);
+      await waitAndClickConsent(4000);
     }
 
-    setStatus(`Member #${idx + 1} (${m.full_name}) filled & saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    setStatus(`Member #${idx + 1} (${m.full_name}) saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
   async function fillStep4Common(app) {
@@ -567,8 +608,8 @@
       if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
     }
 
-    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}. Saving...`);
-    await clickSaveThenNext(false);
+    setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+    await clickSaveThenNext(false, 2500);
   }
 
   function detectSmartPdsAppNo() {
