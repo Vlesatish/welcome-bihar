@@ -260,8 +260,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Gender <span class="rc-req">*</span></label>
                             <select name="hof_gender" class="form-select" required>
+                                <option value="">Select</option>
                                 <?php foreach (RationCardController::GENDERS as $k => $lbl): ?>
-                                    <option value="<?= e($k) ?>" <?= $k === 'F' ? 'selected' : '' ?>><?= e($lbl) ?></option>
+                                    <option value="<?= e($k) ?>"><?= e($lbl) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -272,8 +273,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
                             <select name="hof_marital_status" class="form-select" required>
+                                <option value="">Select</option>
                                 <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
-                                    <option value="<?= e($ms) ?>" <?= $ms === 'Married' ? 'selected' : '' ?>><?= e($ms) ?></option>
+                                    <option value="<?= e($ms) ?>"><?= e($ms) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -293,7 +295,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <div class="col-md-4">
                             <label class="rc-label">Family Type <span class="rc-req">*</span></label>
                             <select name="single_member_type" class="form-select" required>
-                                <option value="Non-single Member Family" selected>Non-single Member Family</option>
+                                <option value="">Select</option>
+                                <option value="Non-single Member Family">Non-single Member Family</option>
                                 <option value="Single member Family">Single member Family</option>
                             </select>
                         </div>
@@ -301,16 +304,18 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Occupation <span class="rc-req">*</span></label>
                             <select name="hof_occupation" class="form-select" required>
+                                <option value="">Select</option>
                                 <?php foreach (RationCardController::OCCUPATIONS as $occ): ?>
-                                    <option value="<?= e($occ) ?>" <?= $occ === 'HOUSE WIFE' ? 'selected' : '' ?>><?= e($occ) ?></option>
+                                    <option value="<?= e($occ) ?>"><?= e($occ) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Qualification <span class="rc-req">*</span></label>
                             <select name="hof_qualification" class="form-select" required>
+                                <option value="">Select</option>
                                 <?php foreach (RationCardController::QUALIFICATIONS as $q): ?>
-                                    <option value="<?= e($q) ?>" <?= $q === '8th Pass' ? 'selected' : '' ?>><?= e($q) ?></option>
+                                    <option value="<?= e($q) ?>"><?= e($q) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -368,7 +373,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Address Type <span class="rc-req">*</span></label>
                             <select name="address_type" class="form-select" required>
-                                <option value="Rural" selected>Rural</option>
+                                <option value="">Select</option>
+                                <option value="Rural">Rural</option>
                                 <option value="Urban">Urban</option>
                             </select>
                         </div>
@@ -538,6 +544,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             <div class="col-6 col-md-3">
                 <label class="rc-label">Relationship <span class="rc-req">*</span></label>
                 <select name="member_relationship[]" class="form-select" required>
+                    <option value="">Select</option>
                     <?php foreach (RationCardController::RELATIONSHIPS as $rel): ?>
                         <option value="<?= e($rel) ?>"><?= e($rel) ?></option>
                     <?php endforeach; ?>
@@ -547,8 +554,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             <div class="col-6 col-md-2">
                 <label class="rc-label">Gender <span class="rc-req">*</span></label>
                 <select name="member_gender[]" class="form-select" required>
+                    <option value="">Select</option>
                     <?php foreach (RationCardController::GENDERS as $k => $lbl): ?>
-                        <option value="<?= e($k) ?>" <?= $k === 'M' ? 'selected' : '' ?>><?= e($k) ?></option>
+                        <option value="<?= e($k) ?>"><?= e($k) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -557,10 +565,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <input type="text" name="member_dob[]" class="form-control font-monospace js-dob" inputmode="numeric" maxlength="10" required>
             </div>
             <div class="col-6 col-md-2">
-                <label class="rc-label">Marital Status</label>
-                <select name="member_marital[]" class="form-select js-m-marital">
+                <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
+                <select name="member_marital[]" class="form-select js-m-marital" required>
+                    <option value="">Select</option>
                     <?php foreach (RationCardController::MARITAL_STATUSES as $ms): ?>
-                        <option value="<?= e($ms) ?>" <?= $ms === 'Unmarried' ? 'selected' : '' ?>><?= e($ms) ?></option>
+                        <option value="<?= e($ms) ?>"><?= e($ms) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -576,16 +585,18 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             <div class="col-6 col-md-4">
                 <label class="rc-label">Occupation</label>
                 <select name="member_occupation[]" class="form-select">
+                    <option value="">Select</option>
                     <?php foreach (RationCardController::OCCUPATIONS as $occ): ?>
-                        <option value="<?= e($occ) ?>" <?= $occ === 'LABOUR' ? 'selected' : '' ?>><?= e($occ) ?></option>
+                        <option value="<?= e($occ) ?>"><?= e($occ) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-6 col-md-4">
                 <label class="rc-label">Qualification</label>
                 <select name="member_qualification[]" class="form-select">
+                    <option value="">Select</option>
                     <?php foreach (RationCardController::QUALIFICATIONS as $q): ?>
-                        <option value="<?= e($q) ?>" <?= $q === '8th Pass' ? 'selected' : '' ?>><?= e($q) ?></option>
+                        <option value="<?= e($q) ?>"><?= e($q) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
