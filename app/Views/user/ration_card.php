@@ -139,8 +139,9 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <button type="button" class="rc-step-btn" data-rc-step="4"><span class="num">4</span><span>Common &amp; Submit</span></button>
             </div>
 
-            <form id="rationCardForm" method="POST" action="/services/ration-card/apply" enctype="multipart/form-data" class="p-3 p-md-4">
+            <form id="rationCardForm" method="POST" action="/services/ration-card/apply" enctype="multipart/form-data" class="p-3 p-md-4" novalidate>
                 <?= csrf_field() ?>
+                <div id="rcFormError" class="alert alert-danger py-2 px-3 small fw-semibold d-none mb-3"></div>
 
                 <!-- ==================== STEP 1: HOF DETAILS ==================== -->
                 <div class="rc-pane" data-rc-pane="1">
@@ -633,8 +634,47 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
     }
 
     const form = document.getElementById('rationCardForm');
+    const errBox = document.getElementById('rcFormError');
     if (form) {
-        form.addEventListener('submit', function () {
+        form.addEventListener('submit', function (e) {
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            if (errBox) {
+                errBox.classList.add('d-none');
+                errBox.textContent = '';
+            }
+
+            const fields = Array.from(form.querySelectorAll('input[required], select[required], textarea[required]'));
+            for (const el of fields) {
+                if (el.disabled) continue;
+                const val = String(el.value || '').trim();
+                let badMsg = '';
+
+                if (!val) {
+                    badMsg = 'Required field missing';
+                } else if ((el.name === 'hof_aadhaar' || el.name === 'member_aadhaar[]') && val.replace(/\D/g, '').length !== 12) {
+                    badMsg = '12-digit Aadhaar Number required';
+                } else if (el.name === 'hof_mobile' && val.replace(/\D/g, '').length !== 10) {
+                    badMsg = '10-digit Phone Number required';
+                } else if (el.name === 'pincode' && val.replace(/\D/g, '').length !== 6) {
+                    badMsg = '6-digit PIN Code required';
+                }
+
+                if (badMsg) {
+                    e.preventDefault();
+                    const pane = el.closest('[data-rc-pane]');
+                    const stepNum = pane ? pane.getAttribute('data-rc-pane') : '1';
+                    showStep(stepNum);
+                    el.classList.add('is-invalid');
+                    const lbl = el.closest('div')?.querySelector('label')?.textContent?.replace('*', '').trim() || el.name;
+                    if (errBox) {
+                        errBox.textContent = `Step ${stepNum}: "${lbl}" — ${badMsg}`;
+                        errBox.classList.remove('d-none');
+                    }
+                    setTimeout(() => { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 80);
+                    return;
+                }
+            }
+
             const btn = document.getElementById('rcSubmitBtn');
             if (btn) {
                 btn.disabled = true;
