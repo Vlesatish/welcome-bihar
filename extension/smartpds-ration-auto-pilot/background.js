@@ -128,3 +128,33 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
   return false;
 });
+
+async function reinjectSmartPdsTabs() {
+  if (!chrome.scripting || !chrome.tabs) return;
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://br.smartpds.nic.in/*' });
+    for (const tab of tabs) {
+      if (!tab.id) continue;
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => {
+            try { if (typeof window.__WB_SMARTPDS_CLEANUP__ === 'function') window.__WB_SMARTPDS_CLEANUP__(); } catch (_) {}
+            const old = document.getElementById('wb-spds-root');
+            if (old) old.remove();
+            window.__WB_SMARTPDS_LOADED__ = false;
+          }
+        });
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['content/smartpds_auto.js']
+        });
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  reinjectSmartPdsTabs();
+});
+

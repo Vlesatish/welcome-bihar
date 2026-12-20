@@ -1,9 +1,15 @@
 // Welcome Bihar - Smart PDS 2.0 (Bihar) Auto-Filler Content Script
 (function () {
-  if (window.__WB_SMARTPDS_LOADED__) return;
+  const ROOT_ID = 'wb-spds-root';
+  try {
+    if (typeof window.__WB_SMARTPDS_CLEANUP__ === 'function') {
+      window.__WB_SMARTPDS_CLEANUP__();
+    }
+  } catch (_) {}
+  const staleRoot = document.getElementById(ROOT_ID);
+  if (staleRoot) staleRoot.remove();
   window.__WB_SMARTPDS_LOADED__ = true;
 
-  const ROOT_ID = 'wb-spds-root';
   const SESSION_APP_KEY = 'wb_smartpds_active_app_v1';
   let queue = [];
   let activeApp = null;
@@ -1545,7 +1551,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v1.5</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v1.6</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
@@ -1583,6 +1589,14 @@
       e.stopPropagation();
       loadQueue();
     });
+
+    window.__WB_SMARTPDS_CLEANUP__ = () => {
+      try { consentObserver.disconnect(); } catch (_) {}
+      try { if (autoAddrTimer) clearTimeout(autoAddrTimer); } catch (_) {}
+      try { if (autoMemberTimer) clearTimeout(autoMemberTimer); } catch (_) {}
+      try { if (autoCommonTimer) clearTimeout(autoCommonTimer); } catch (_) {}
+      try { root.remove(); } catch (_) {}
+    };
   }
 
   mountWidget();
