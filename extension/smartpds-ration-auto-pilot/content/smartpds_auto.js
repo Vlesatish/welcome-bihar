@@ -4,8 +4,26 @@
   window.__WB_SMARTPDS_LOADED__ = true;
 
   const ROOT_ID = 'wb-spds-root';
+  const SESSION_APP_KEY = 'wb_smartpds_active_app_v1';
   let queue = [];
   let activeApp = null;
+  let isStepRunning = false;
+  let autoFilledAddressKey = '';
+  let autoAddrTimer = null;
+
+  try {
+    const saved = sessionStorage.getItem(SESSION_APP_KEY);
+    if (saved) activeApp = JSON.parse(saved);
+  } catch (_) {}
+
+  function setActiveApp(app) {
+    activeApp = app || null;
+    autoFilledAddressKey = '';
+    try {
+      if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
+      else sessionStorage.removeItem(SESSION_APP_KEY);
+    } catch (_) {}
+  }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -280,7 +298,40 @@
     return false;
   }
 
-  // Watch for "Consent for Authentication" modal & auto-capture RC20... application number
+  function isAddressDetailsPage() {
+    const text = document.body ? document.body.innerText : '';
+    return text.includes('Present Residence Address') && text.includes('Permanent Residence Address');
+  }
+
+  function isAddressFormEmpty() {
+    const pinInputs = findControlsByLabel(['PIN Code'], 'input[type="text"], input:not([type])');
+    const poInputs = findControlsByLabel(['Post Office'], 'input[type="text"], input:not([type])');
+    const pinEmpty = !pinInputs[0] || !String(pinInputs[0].value || '').trim();
+    const poEmpty = !poInputs[0] || !String(poInputs[0].value || '').trim();
+    return pinEmpty && poEmpty;
+  }
+
+  function scheduleAutoFillAddress() {
+    if (!activeApp || isStepRunning) return;
+    if (!isAddressDetailsPage()) return;
+    const addrKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
+    if (autoFilledAddressKey === addrKey) return;
+    if (!isAddressFormEmpty()) return;
+
+    if (autoAddrTimer) clearTimeout(autoAddrTimer);
+    autoAddrTimer = setTimeout(async () => {
+      autoAddrTimer = null;
+      if (!activeApp || isStepRunning) return;
+      if (!isAddressDetailsPage() || !isAddressFormEmpty()) return;
+      const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
+      if (autoFilledAddressKey === keyNow) return;
+      autoFilledAddressKey = keyNow;
+      setStatus('Address Details detected! Auto-filling...');
+      await fillStep2Address(activeApp);
+    }, 800);
+  }
+
+  // Watch for "Consent for Authentication" modal, RC20... app no, & Address Details auto-fill
   const consentObserver = new MutationObserver(() => {
     if (!activeApp) return;
     clickConsentCheckAndSave();
@@ -289,9 +340,11 @@
       const foundRc = detectSmartPdsAppNo();
       if (foundRc) rcInp.value = foundRc;
     }
+    scheduleAutoFillAddress();
   });
   if (document.body) {
     consentObserver.observe(document.body, { childList: true, subtree: true });
+    setTimeout(scheduleAutoFillAddress, 900);
   }
 
   function isPhotoUploaded() {
@@ -613,132 +666,157 @@
   // ==================== STEP AUTO-FILLERS ====================
 
   async function fillStep1Hof(app) {
-    const h = app.hof || {};
-    const d = app.documents || {};
-    let filled = 0;
+    if (isStepRunning) return;
+    isStepRunning = true;
+    autoFilledAddressKey = '';
+    try {
+      const h = app.hof || {};
+      const d = app.documents || {};
+      let filled = 0;
 
-    if (fillText(['Head of Family Name'], h.full_name)) filled++;
-    if (fillText(["Father's Name", 'Father Name'], h.father_name)) filled++;
-    if (fillText(["Mother's Name", 'Mother Name'], h.mother_name)) filled++;
-    if (fillSelect(['Gender'], h.gender)) filled++;
-    if (fillText(['DOB', 'Date of Birth'], h.dob)) {
-      filled++;
-      await sleep(150);
-      closeDatepicker();
-    }
-    if (fillSelect(['Marital Status'], h.marital_status)) filled++;
-    await sleep(250); // Let Marital Status unlock Spouse Name if Married
-    if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
-    if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
-    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
-    if (h.email) fillText(['Email ID'], h.email);
-    fillSelect(['Nationality'], h.nationality || 'Indian');
-    if (fillText(['Phone Number'], h.phone_no)) filled++;
-
-    if (fillSelect(['Occupation status', 'Occupation'], h.occupation)) filled++;
-    if (fillSelect(['Qualification'], h.qualification)) filled++;
-    if (fillText(['Annual income in Rs', 'Annual income'], h.annual_income)) filled++;
-    if (fillText(['Income Certificate ID'], h.income_cert_id)) filled++;
-    setRadioByLabel(['Is PAN Number Available'], h.pan_available || 'No');
-    if (h.pan_available === 'Yes' && h.pan_no) {
-      await sleep(250);
-      fillText(['PAN Number'], h.pan_no);
-    }
-
-    setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
-    if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
-    if (await fillCasteCategory(h.caste_category)) filled++;
-    await sleep(350); // Wait for Caste Category selection to unlock Caste Cert & Doc
-    if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
-
-    setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
-    setRadioByLabel(['Disability'], h.disability || 'No');
-    if (fillSelect(['Select Category'], h.single_member_type || 'Non-single Member Family')) filled++;
-
-    await sleep(350);
-
-    let filesOk = 0;
-    const notes = [];
-    const usedInputs = new Set();
-
-    if (d.hof_photo) {
-      setStatus('Uploading HOF photograph...');
-      const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
-        kind: 'photo',
-        fallbackIndex: 0,
-        usedInputs
-      });
-      if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
-      await sleep(600);
-    }
-    if (d.hof_caste_doc) {
-      setStatus('Uploading Caste document...');
-      const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, {
-        kind: 'doc',
-        fallbackIndex: 1,
-        usedInputs
-      });
-      if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
-      await sleep(600);
-    }
-
-    // Re-verify Caste Category + Consent + Photo after async uploads in case React re-rendered
-    closeDatepicker();
-    setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
-    const casteSel = findCasteSelect();
-    if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
-      await fillCasteCategory(h.caste_category);
-    }
-    if (d.hof_photo && !isPhotoUploaded()) {
-      setStatus('Retrying HOF photograph upload...');
-      const retryPhoto = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
-        kind: 'photo',
-        fallbackIndex: 0
-      });
-      if (retryPhoto.ok && !notes.includes('Photo:retried')) {
-        filesOk = Math.max(filesOk, 1);
+      if (fillText(['Head of Family Name'], h.full_name)) filled++;
+      if (fillText(["Father's Name", 'Father Name'], h.father_name)) filled++;
+      if (fillText(["Mother's Name", 'Mother Name'], h.mother_name)) filled++;
+      if (fillSelect(['Gender'], h.gender)) filled++;
+      if (fillText(['DOB', 'Date of Birth'], h.dob)) {
+        filled++;
+        await sleep(150);
+        closeDatepicker();
       }
-    }
+      if (fillSelect(['Marital Status'], h.marital_status)) filled++;
+      await sleep(250); // Let Marital Status unlock Spouse Name if Married
+      if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
+      if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
+      setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+      if (h.email) fillText(['Email ID'], h.email);
+      fillSelect(['Nationality'], h.nationality || 'Indian');
+      if (fillText(['Phone Number'], h.phone_no)) filled++;
 
-    setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
-    await clickSaveThenNext(true, 2800);
+      if (fillSelect(['Occupation status', 'Occupation'], h.occupation)) filled++;
+      if (fillSelect(['Qualification'], h.qualification)) filled++;
+      if (fillText(['Annual income in Rs', 'Annual income'], h.annual_income)) filled++;
+      if (fillText(['Income Certificate ID'], h.income_cert_id)) filled++;
+      setRadioByLabel(['Is PAN Number Available'], h.pan_available || 'No');
+      if (h.pan_available === 'Yes' && h.pan_no) {
+        await sleep(250);
+        fillText(['PAN Number'], h.pan_no);
+      }
+
+      setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
+      if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
+      if (await fillCasteCategory(h.caste_category)) filled++;
+      await sleep(350); // Wait for Caste Category selection to unlock Caste Cert & Doc
+      if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
+
+      setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
+      setRadioByLabel(['Disability'], h.disability || 'No');
+      if (fillSelect(['Select Category'], h.single_member_type || 'Non-single Member Family')) filled++;
+
+      await sleep(350);
+
+      let filesOk = 0;
+      const notes = [];
+      const usedInputs = new Set();
+
+      if (d.hof_photo) {
+        setStatus('Uploading HOF photograph...');
+        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+          kind: 'photo',
+          fallbackIndex: 0,
+          usedInputs
+        });
+        if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
+        await sleep(600);
+      }
+      if (d.hof_caste_doc) {
+        setStatus('Uploading Caste document...');
+        const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, {
+          kind: 'doc',
+          fallbackIndex: 1,
+          usedInputs
+        });
+        if (r2.ok) filesOk++; else notes.push('Caste:' + r2.reason);
+        await sleep(600);
+      }
+
+      // Re-verify Caste Category + Consent + Photo after async uploads in case React re-rendered
+      closeDatepicker();
+      setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
+      const casteSel = findCasteSelect();
+      if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
+        await fillCasteCategory(h.caste_category);
+      }
+      if (d.hof_photo && !isPhotoUploaded()) {
+        setStatus('Retrying HOF photograph upload...');
+        const retryPhoto = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+          kind: 'photo',
+          fallbackIndex: 0
+        });
+        if (retryPhoto.ok && !notes.includes('Photo:retried')) {
+          filesOk = Math.max(filesOk, 1);
+        }
+      }
+
+      setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
+      const movedNext = await clickSaveThenNext(true, 2800);
+      if (movedNext) {
+        setStatus('Waiting for Address Details page...');
+        const arrived = await waitForCondition(() => isAddressDetailsPage(), 8000, 250);
+        if (arrived) {
+          await sleep(700);
+          isStepRunning = false;
+          autoFilledAddressKey = `${app.id}:${detectSmartPdsAppNo() || 'new'}`;
+          await fillStep2Address(app);
+          return;
+        }
+      }
+    } finally {
+      isStepRunning = false;
+    }
   }
 
   async function fillStep2Address(app) {
-    const a = app.address || {};
-    let filled = 0;
+    if (isStepRunning) return;
+    isStepRunning = true;
+    try {
+      const a = app.address || {};
+      let filled = 0;
 
-    if (fillSelect(['Choose address type'], a.address_type || 'Rural', 0)) filled++;
-    if (fillText(['House No'], a.house_no || '0', 0)) filled++;
-    if (fillText(['Street/Road/Lane', 'Street'], a.street || a.village, 0)) filled++;
-    if (a.landmark) fillText(['Landmark'], a.landmark, 0);
-    if (a.ward_no) fillText(['Ward No'], a.ward_no, 0);
-    if (fillText(['Area/Locality/Sector', 'Area'], a.area || a.sub_district, 0)) filled++;
-    if (fillText(['Post Office'], a.post_office, 0)) filled++;
-    if (fillText(['PIN Code'], a.pincode, 0)) filled++;
-    fillSelect(['State'], a.state || 'Bihar', 0);
+      if (fillSelect(['Choose address type'], a.address_type || 'Rural', 0)) filled++;
+      if (fillText(['House No'], a.house_no || '0', 0)) filled++;
+      if (fillText(['Street/Road/Lane', 'Street'], a.street || a.village, 0)) filled++;
+      if (a.landmark) fillText(['Landmark'], a.landmark, 0);
+      if (a.ward_no) fillText(['Ward No'], a.ward_no, 0);
+      if (fillText(['Area/Locality/Sector', 'Area'], a.area || a.sub_district, 0)) filled++;
+      if (fillText(['Post Office'], a.post_office, 0)) filled++;
+      if (fillText(['PIN Code'], a.pincode, 0)) filled++;
+      fillSelect(['State'], a.state || 'Bihar', 0);
 
-    setStatus('Selecting District -> Sub-district -> Village...');
-    if (await waitAndFillSelect(['District'], a.district, 0, 4000)) {
-      filled++;
-      await sleep(500);
-      if (await waitAndFillSelect(['Sub-district/Tehsil', 'Sub-district'], a.sub_district, 0, 7000)) {
+      setStatus('Selecting District -> Sub-district -> Village...');
+      if (await waitAndFillSelect(['District'], a.district, 0, 6000)) {
         filled++;
-        await sleep(600);
-        if (await waitAndFillSelect(['Village/Town/City', 'Village'], a.village, 0, 7000)) {
+        await sleep(500);
+        if (await waitAndFillSelect(['Sub-district/Tehsil', 'Sub-district'], a.sub_district, 0, 7000)) {
           filled++;
+          await sleep(600);
+          if (await waitAndFillSelect(['Village/Town/City', 'Village'], a.village, 0, 7000)) {
+            filled++;
+          }
         }
       }
-    }
 
-    if (a.gram_panchayat) fillText(['Gram Panchayat'], a.gram_panchayat, 0);
-    if (a.same_as_present !== false) {
-      await sleep(300);
-      setCheckboxByLabel(['Present Residence Address'], true);
-    }
+      if (a.gram_panchayat) fillText(['Gram Panchayat'], a.gram_panchayat, 0);
+      if (a.same_as_present !== false) {
+        await sleep(400);
+        setCheckboxByLabel(['Present Residence Address'], true);
+        await sleep(500);
+      }
 
-    setStatus(`Step 2 Address filled (${filled} fields).`);
-    await clickSaveThenNext(false, 2000);
+      setStatus(`Step 2 Address filled (${filled} fields).`);
+      await clickSaveThenNext(false, 2000);
+    } finally {
+      isStepRunning = false;
+    }
   }
 
   async function fillMember(app, idx) {
@@ -1024,11 +1102,13 @@
       bodyEl.querySelectorAll('.wb-item').forEach((el) => {
         el.addEventListener('click', () => {
           const id = parseInt(el.getAttribute('data-id'), 10);
-          activeApp = queue.find((x) => x.id === id) || null;
+          const picked = queue.find((x) => x.id === id) || null;
+          setActiveApp(picked);
           if (activeApp) {
             chrome.runtime.sendMessage({ type: 'START_APP', id: activeApp.id });
             setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
             renderBody();
+            scheduleAutoFillAddress();
           }
         });
       });
@@ -1053,7 +1133,7 @@
 
       <div style="display:flex;flex-direction:column;gap:6px;">
         <button class="wb-btn wb-btn-primary" id="wbFillStep1">1. Fill HOF Details + Docs</button>
-        <button class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details</button>
+        <button class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details (Auto)</button>
         ${memberBtns || '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px;">No extra family members</div>'}
         <button class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details + Docs</button>
       </div>
@@ -1069,7 +1149,7 @@
     `;
 
     bodyEl.querySelector('#wbBackQueue')?.addEventListener('click', () => {
-      activeApp = null;
+      setActiveApp(null);
       renderBody();
     });
     bodyEl.querySelector('#wbFillStep1')?.addEventListener('click', () => fillStep1Hof(activeApp));
@@ -1085,7 +1165,7 @@
       chrome.runtime.sendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
         if (res && res.success) {
           setStatus(`Completed! ${rcNo}`);
-          activeApp = null;
+          setActiveApp(null);
           loadQueue();
         } else {
           setStatus((res && res.message) || 'Failed to mark completed');
@@ -1100,7 +1180,7 @@
       chrome.runtime.sendMessage({ type: 'REJECT_APP', id: activeApp.id, reason }, (res) => {
         if (res && res.success) {
           setStatus('Rejected & refunded.');
-          activeApp = null;
+          setActiveApp(null);
           loadQueue();
         } else {
           setStatus((res && res.message) || 'Reject failed');
