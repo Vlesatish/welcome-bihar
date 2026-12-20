@@ -565,10 +565,96 @@
     setStatus(`Member #${idx + 1} (${m.full_name}) saved (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
   }
 
+  async function selectFpsDealer(labelPatterns, dealerQuery) {
+    const query = norm(dealerQuery || '');
+    const tokens = query ? query.split(' ').filter((w) => w.length >= 2) : [];
+    const matchesDealer = (text) => {
+      const t = norm(text);
+      if (!t || t === 'select') return false;
+      if (!tokens.length) return true;
+      return t.includes(query) || tokens.every((w) => t.includes(w));
+    };
+
+    // 1. Try native <select> first
+    const nativeSelects = findControlsByLabel(labelPatterns, 'select');
+    if (nativeSelects[0] && nativeSelects[0].options && nativeSelects[0].options.length > 1) {
+      const sel = nativeSelects[0];
+      const opts = Array.from(sel.options);
+      if (query) {
+        const hit = opts.find((o) => matchesDealer(o.textContent));
+        if (hit) {
+          sel.focus();
+          setNativeValue(sel, hit.value);
+          sel.blur();
+          return { ok: true, mode: 'select', chosen: hit.textContent.trim().slice(0, 35) };
+        }
+        return { ok: false, reason: `dealer "${dealerQuery}" not in select` };
+      }
+      if (!sel.value || sel.selectedIndex === 0) {
+        setNativeValue(sel, opts[1].value);
+        return { ok: true, mode: 'select-first' };
+      }
+      return { ok: true, mode: 'already-set' };
+    }
+
+    // 2. Custom React / MUI / Ant dropdown (multi-line box with down chevron)
+    const labels = Array.from(document.querySelectorAll('label, p, div, span'))
+      .filter((el) => !insideWidget(el) && el.children.length <= 2 && el.textContent && el.textContent.trim().length < 80);
+
+    let trigger = null;
+    for (const lbl of labels) {
+      if (!matchAnyPattern(lbl.textContent, labelPatterns)) continue;
+      let box = lbl.parentElement;
+      for (let d = 0; d < 3 && box; d++, box = box.parentElement) {
+        const cand = box.querySelector('[role="combobox"], [role="button"], button, [aria-haspopup="listbox"], [tabindex="0"]');
+        if (cand && !insideWidget(cand) && isVisible(cand)) {
+          trigger = cand;
+          break;
+        }
+      }
+      if (trigger) break;
+    }
+
+    if (!trigger) {
+      return { ok: false, reason: 'fps_control_not_found' };
+    }
+
+    // If no specific dealer requested and trigger already has a selected dealer name, keep it
+    if (!query && norm(trigger.textContent) && norm(trigger.textContent) !== 'select') {
+      return { ok: true, mode: 'already-set' };
+    }
+
+    // Open dropdown menu
+    trigger.focus();
+    trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    trigger.click();
+    await sleep(450);
+
+    const optNodes = Array.from(document.querySelectorAll('[role="option"], [role="listbox"] li, ul[role="listbox"] > *, [class*="MenuItem"], [class*="option"]'))
+      .filter((el) => !insideWidget(el) && isVisible(el) && el.textContent && el.textContent.trim().length > 2);
+
+    const hit = query
+      ? optNodes.find((el) => matchesDealer(el.textContent))
+      : optNodes.find((el) => norm(el.textContent) !== 'select');
+
+    if (hit) {
+      hit.scrollIntoView({ block: 'nearest' });
+      hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      hit.click();
+      await sleep(250);
+      return { ok: true, mode: 'custom', chosen: hit.textContent.trim().slice(0, 35) };
+    }
+
+    // Close menu if no match found
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+    return { ok: false, reason: query ? `dealer "${dealerQuery}" not found` : 'no_options' };
+  }
+
   async function fillStep4Common(app) {
     const c = app.common || {};
     const d = app.documents || {};
     let filled = 0;
+    const notes = [];
 
     if (fillSelect(['Gas Connection Status'], c.gas_status || 'No')) filled++;
     if (fillSelect(['Do you want to add a Bank Details'], c.bank_add || 'No')) filled++;
@@ -581,15 +667,16 @@
     }
     if (fillSelect(['Do you want to add a Nominee'], c.nominee_add || 'No')) filled++;
 
-    // FPS Mapping: match preferred or pick 1st recommended option
-    const fpsSelects = findControlsByLabel(['FPS Mapping (Recommended)-1', 'FPS Mapping'], 'select');
-    if (fpsSelects[0] && fpsSelects[0].options.length > 1) {
-      if (c.fps_1 && selectOption(fpsSelects[0], c.fps_1)) {
-        filled++;
-      } else if (!fpsSelects[0].value || fpsSelects[0].selectedIndex === 0) {
-        setNativeValue(fpsSelects[0], fpsSelects[0].options[1].value);
-        filled++;
-      }
+    // FPS Mapping (Dealer) - supports both native <select> and custom React dropdown
+    const fpsRes1 = await selectFpsDealer(['FPS Mapping (Recommended)-1', 'FPS Mapping Recommended 1'], c.fps_1 || '');
+    if (fpsRes1.ok) {
+      filled++;
+    } else if (c.fps_1) {
+      notes.push('FPS1:' + fpsRes1.reason);
+    }
+    if (c.fps_2) {
+      const fpsRes2 = await selectFpsDealer(['FPS Mapping (Recommended)-2', 'FPS Mapping Recommended 2'], c.fps_2);
+      if (fpsRes2.ok) filled++; else notes.push('FPS2:' + fpsRes2.reason);
     }
 
     setRadioByLabel(['Does Family Own Four Wheeler'], c.nfsa_four_wheeler || 'No');
@@ -598,7 +685,6 @@
     setRadioByLabel(['one room with kutcha'], c.nfsa_kutcha_room || 'No');
 
     let filesOk = 0;
-    const notes = [];
     if (d.address_proof) {
       const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, { fallbackIndex: 0 });
       if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
