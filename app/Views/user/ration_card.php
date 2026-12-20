@@ -158,8 +158,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <input type="text" id="hof_mobile" name="hof_mobile" class="form-control form-control-sm font-monospace js-digits" data-max="10" maxlength="10" inputmode="numeric" placeholder="10-digit mobile" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="rc-label">Email ID</label>
-                        <input type="email" name="hof_email" class="form-control form-control-sm" placeholder="Optional">
+                        <label class="rc-label">Single Member Card Type <span class="rc-req">*</span></label>
+                        <select name="single_member_type" class="form-select form-select-sm" required>
+                            <option value="Non-single Member Family" selected>Non-single Member Family</option>
+                            <option value="Single member Family">Single member Family</option>
+                        </select>
                     </div>
 
                     <div class="col-6 col-md-3">
@@ -204,31 +207,12 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <label class="rc-label">Caste Category Document (PDF/JPG/PNG)</label>
                         <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
                     </div>
-
-                    <div class="col-md-3">
-                        <label class="rc-label">Single Member Card Type <span class="rc-req">*</span></label>
-                        <select name="single_member_type" class="form-select form-select-sm" required>
-                            <option value="Non-single Member Family" selected>Non-single Member Family</option>
-                            <option value="Single member Family">Single member Family</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">PAN Available?</label>
-                        <select name="hof_pan_available" class="form-select form-select-sm">
-                            <option value="No" selected>No</option>
-                            <option value="Yes">Yes</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">PAN Number</label>
-                        <input type="text" name="hof_pan_no" class="form-control form-control-sm font-monospace text-uppercase" maxlength="10" placeholder="Optional">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">EPIC / Voter ID</label>
-                        <input type="text" name="hof_epic_no" class="form-control form-control-sm font-monospace text-uppercase" placeholder="Optional">
-                    </div>
                 </div>
 
+                <input type="hidden" name="hof_email" value="">
+                <input type="hidden" name="hof_pan_available" value="No">
+                <input type="hidden" name="hof_pan_no" value="">
+                <input type="hidden" name="hof_epic_no" value="">
                 <input type="hidden" name="hof_nationality" value="Indian">
                 <input type="hidden" name="hof_mgnrega" value="No">
                 <input type="hidden" name="hof_critical_illness" value="No">
@@ -327,7 +311,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <div class="rc-divider"></div>
 
                 <!-- ==================== 4. DOCUMENTS & COMMON DETAILS ==================== -->
-                <div class="rc-sec-title"><span class="rc-sec-badge">4</span><span>Group Photo, Documents &amp; Common Details</span></div>
+                <div class="rc-sec-title"><span class="rc-sec-badge">4</span><span>Group Photo, Documents &amp; Dealer</span></div>
                 <div class="row g-3 mb-3">
                     <div class="col-md-4">
                         <label class="rc-label">Group Photo (JPG/PNG) <span class="rc-req">*</span></label>
@@ -339,76 +323,18 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <input type="file" name="address_proof_doc" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
                     </div>
                     <div class="col-md-4">
-                        <label class="rc-label">Other Document (Optional)</label>
-                        <input type="file" name="other_doc" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png">
-                    </div>
-                </div>
-
-                <div class="row g-3 mb-3">
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Gas Connection?</label>
-                        <select name="gas_status" class="form-select form-select-sm">
-                            <option value="No" selected>No</option>
-                            <option value="Yes">Yes</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Add Bank Details?</label>
-                        <select name="bank_add" id="rcBankAdd" class="form-select form-select-sm">
-                            <option value="No" selected>No</option>
-                            <option value="Yes">Yes</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Add Nominee?</label>
-                        <select name="nominee_add" class="form-select form-select-sm">
-                            <option value="No" selected>No</option>
-                            <option value="Yes">Yes</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
                         <label class="rc-label">Preferred FPS (Optional)</label>
                         <input type="text" name="fps_1" class="form-control form-control-sm" placeholder="Auto 1st recommended">
                     </div>
                 </div>
 
-                <div id="rcBankFields" class="row g-3 mb-3 d-none p-2.5 bg-light rounded-3 border">
-                    <div class="col-md-3">
-                        <label class="rc-label">Bank Name</label>
-                        <input type="text" name="bank_name" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Branch Name</label>
-                        <input type="text" name="branch_name" class="form-control form-control-sm">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">Account Number</label>
-                        <input type="text" name="account_no" class="form-control form-control-sm font-monospace">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="rc-label">IFSC Code</label>
-                        <input type="text" name="ifsc" class="form-control form-control-sm font-monospace text-uppercase">
-                    </div>
-                </div>
-
-                <div class="row g-2 mb-3">
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Four Wheeler?</label>
-                        <select name="nfsa_four_wheeler" class="form-select form-select-sm"><option value="No" selected>No</option><option value="Yes">Yes</option></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">AC / TV?</label>
-                        <select name="nfsa_ac_tv" class="form-select form-select-sm"><option value="No" selected>No</option><option value="Yes">Yes</option></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">Plot/Flat ≥100 sqm?</label>
-                        <select name="nfsa_plot_100" class="form-select form-select-sm"><option value="No" selected>No</option><option value="Yes">Yes</option></select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="rc-label">1-Room Kutcha?</label>
-                        <select name="nfsa_kutcha_room" class="form-select form-select-sm"><option value="No" selected>No</option><option value="Yes">Yes</option></select>
-                    </div>
-                </div>
+                <input type="hidden" name="gas_status" value="No">
+                <input type="hidden" name="bank_add" value="No">
+                <input type="hidden" name="nominee_add" value="No">
+                <input type="hidden" name="nfsa_four_wheeler" value="No">
+                <input type="hidden" name="nfsa_ac_tv" value="No">
+                <input type="hidden" name="nfsa_plot_100" value="No">
+                <input type="hidden" name="nfsa_kutcha_room" value="No">
 
                 <div class="d-flex justify-content-end align-items-center pt-3 border-top">
                     <button type="submit" id="rcSubmitBtn" class="btn btn-success fw-bold px-5 py-2 shadow-sm" <?= !$hasEnoughBalance ? 'disabled' : '' ?>>
