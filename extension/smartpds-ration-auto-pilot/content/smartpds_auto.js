@@ -1338,83 +1338,108 @@
         return;
       }
       bodyEl.innerHTML = queue.map((item) => `
-        <div class="wb-item" data-id="${item.id}">
+        <button type="button" class="wb-item" data-id="${esc(item.id)}" style="display:block;width:100%;text-align:left;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <strong style="font-size:12.5px;color:#0f172a;">${esc(item.hof_name)}</strong>
             <span class="wb-tag">${esc(item.status)}</span>
           </div>
           <div style="font-size:11px;color:#475569;margin-top:2px;font-family:monospace;">${esc(item.hof_aadhaar)} · ${esc(item.app_ref)}</div>
           <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(item.district)} / ${esc(item.sub_district)} · ${(item.members?.length || 0) + 1} members</div>
-        </div>
+        </button>
       `).join('');
-
-      bodyEl.querySelectorAll('.wb-item').forEach((el) => {
-        el.addEventListener('click', () => {
-          const id = parseInt(el.getAttribute('data-id'), 10);
-          const picked = queue.find((x) => x.id === id) || null;
-          if (!picked) return;
-          setActiveApp(picked);
-          setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
-          // Render immediately so UI never blocks on background messaging
-          renderBody();
-          safeSendMessage({ type: 'START_APP', id: activeApp.id }, (res) => {
-            if (res && res.invalidated) {
-              setStatus('Extension reloaded — Refresh (F5) this page!');
-            }
-          }, 6000);
-          scheduleAutoFillAddress();
-          scheduleAutoHandleMemberList();
-          scheduleAutoFillCommon();
-        });
-      });
       return;
     }
 
     const detectedRc = detectSmartPdsAppNo();
     const members = Array.isArray(activeApp.members) ? activeApp.members : [];
     const memberBtns = members.map((m, idx) =>
-      `<button class="wb-btn wb-btn-sub" data-fill-member="${idx}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})</button>`
+      `<button type="button" class="wb-btn wb-btn-sub" data-fill-member="${idx}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})</button>`
     ).join('');
 
     bodyEl.innerHTML = `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:13px;color:#1e3a8a;">${esc(activeApp.hof_name)}</strong>
-          <button id="wbBackQueue" style="border:0;background:transparent;color:#2563eb;font-size:11px;font-weight:700;cursor:pointer;">&larr; Queue</button>
+          <button type="button" id="wbBackQueue" style="border:0;background:transparent;color:#2563eb;font-size:11px;font-weight:700;cursor:pointer;">&larr; Queue</button>
         </div>
         <div style="font-size:11px;color:#334155;font-family:monospace;margin-top:2px;">${esc(activeApp.hof_aadhaar)} · ${esc(activeApp.hof_mobile)}</div>
         <div style="font-size:11px;color:#475569;">${esc(activeApp.district)} · ${esc(activeApp.sub_district)} · ${esc(activeApp.village)}</div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        <button class="wb-btn wb-btn-primary" id="wbFillStep1">1. Fill HOF Details + Docs</button>
-        <button class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details (Auto)</button>
+        <button type="button" class="wb-btn wb-btn-primary" id="wbFillStep1">1. Fill HOF Details + Docs</button>
+        <button type="button" class="wb-btn wb-btn-primary" id="wbFillStep2">2. Fill Address Details (Auto)</button>
         ${memberBtns || '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px;">No extra family members</div>'}
-        <button class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details (Auto)</button>
+        <button type="button" class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details (Auto)</button>
       </div>
 
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
         <label style="display:block;font-size:10.5px;font-weight:700;color:#475569;margin-bottom:4px;">SMARTPDS APPLICATION NO</label>
         <input id="wbRcNoInp" type="text" value="${esc(detectedRc || activeApp.smartpds_app_no || '')}" placeholder="RC2026..." style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-family:monospace;font-size:12px;margin-bottom:7px;">
         <div style="display:flex;gap:6px;">
-          <button class="wb-btn wb-btn-green" id="wbMarkDone" style="flex:1;">Mark Completed</button>
-          <button class="wb-btn wb-btn-red" id="wbMarkReject">Reject</button>
+          <button type="button" class="wb-btn wb-btn-green" id="wbMarkDone" style="flex:1;">Mark Completed</button>
+          <button type="button" class="wb-btn wb-btn-red" id="wbMarkReject">Reject</button>
         </div>
       </div>
     `;
+  }
 
-    bodyEl.querySelector('#wbBackQueue')?.addEventListener('click', () => {
+  function handleDrawerBodyClick(e) {
+    e.stopPropagation();
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    const itemEl = target.closest('.wb-item');
+    if (itemEl) {
+      const idStr = String(itemEl.getAttribute('data-id') || '').trim();
+      const picked = queue.find((x) => String(x.id) === idStr) || null;
+      if (!picked) {
+        setStatus('Item not found — click Refresh');
+        return;
+      }
+      setActiveApp(picked);
+      setStatus(`Selected ${activeApp.hof_name} (${activeApp.app_ref})`);
+      renderBody();
+      safeSendMessage({ type: 'START_APP', id: activeApp.id }, (res) => {
+        if (res && res.invalidated) {
+          setStatus('Extension reloaded — Refresh (F5) this page!');
+        }
+      }, 6000);
+      scheduleAutoFillAddress();
+      scheduleAutoHandleMemberList();
+      scheduleAutoFillCommon();
+      return;
+    }
+
+    if (target.closest('#wbBackQueue')) {
       setActiveApp(null);
       renderBody();
-    });
-    bodyEl.querySelector('#wbFillStep1')?.addEventListener('click', () => fillStep1Hof(activeApp));
-    bodyEl.querySelector('#wbFillStep2')?.addEventListener('click', () => fillStep2Address(activeApp));
-    bodyEl.querySelector('#wbFillStep4')?.addEventListener('click', () => fillStep4Common(activeApp));
-    bodyEl.querySelectorAll('[data-fill-member]').forEach((b) => {
-      b.addEventListener('click', () => fillMember(activeApp, parseInt(b.getAttribute('data-fill-member'), 10)));
-    });
+      return;
+    }
+    if (target.closest('#wbReloadPageBtn')) {
+      window.location.reload();
+      return;
+    }
+    if (!activeApp) return;
 
-    bodyEl.querySelector('#wbMarkDone')?.addEventListener('click', () => {
+    if (target.closest('#wbFillStep1')) {
+      fillStep1Hof(activeApp);
+      return;
+    }
+    if (target.closest('#wbFillStep2')) {
+      fillStep2Address(activeApp);
+      return;
+    }
+    if (target.closest('#wbFillStep4')) {
+      fillStep4Common(activeApp);
+      return;
+    }
+    const memBtn = target.closest('[data-fill-member]');
+    if (memBtn) {
+      fillMember(activeApp, parseInt(memBtn.getAttribute('data-fill-member'), 10));
+      return;
+    }
+    if (target.closest('#wbMarkDone')) {
       const rcNo = (bodyEl.querySelector('#wbRcNoInp')?.value || '').trim() || detectSmartPdsAppNo();
       setStatus('Marking completed...');
       safeSendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
@@ -1426,9 +1451,9 @@
           setStatus((res && res.message) || 'Failed to mark completed');
         }
       }, 10000);
-    });
-
-    bodyEl.querySelector('#wbMarkReject')?.addEventListener('click', () => {
+      return;
+    }
+    if (target.closest('#wbMarkReject')) {
       const reason = prompt('Enter rejection reason:', 'Document mismatch / invalid details');
       if (!reason) return;
       setStatus('Rejecting...');
@@ -1441,30 +1466,33 @@
           setStatus((res && res.message) || 'Reject failed');
         }
       }, 10000);
-    });
+    }
   }
 
+  let isLoadingQueue = false;
   function loadQueue(retryCount = 0) {
+    if (isLoadingQueue && retryCount === 0) return;
+    isLoadingQueue = true;
     setStatus('Loading queue...');
     safeSendMessage({ type: 'FETCH_QUEUE' }, (res) => {
       if (res && res.invalidated) {
+        isLoadingQueue = false;
         setStatus('Extension reload hua — Refresh Page dabao');
         if (bodyEl) {
           bodyEl.innerHTML = `
             <div style="padding:14px;text-align:center;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;">
               <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px;">Extension reload hua hai. Smart PDS page ko refresh karein.</div>
-              <button id="wbReloadPageBtn" class="wb-btn wb-btn-primary" style="text-align:center;width:100%;">Refresh Page (F5)</button>
+              <button type="button" id="wbReloadPageBtn" class="wb-btn wb-btn-primary" style="text-align:center;width:100%;">Refresh Page (F5)</button>
             </div>`;
-          bodyEl.querySelector('#wbReloadPageBtn')?.addEventListener('click', () => window.location.reload());
         }
         return;
       }
 
       if (res && res.success) {
+        isLoadingQueue = false;
         queue = Array.isArray(res.queue) ? res.queue : [];
-        // Keep activeApp synced with latest queue data if one is selected
         if (activeApp) {
-          const fresh = queue.find((x) => x.id === activeApp.id);
+          const fresh = queue.find((x) => String(x.id) === String(activeApp.id));
           if (fresh) {
             activeApp = fresh;
             try { sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp)); } catch (_) {}
@@ -1480,6 +1508,7 @@
         return;
       }
 
+      isLoadingQueue = false;
       if (!queue.length) {
         setStatus((res && res.message) ? res.message : 'Configure Worker Key in extension popup');
       } else {
@@ -1495,7 +1524,7 @@
     root.id = ROOT_ID;
     root.innerHTML = `
       <style>
-        #${ROOT_ID} { position: fixed; right: 16px; bottom: 16px; z-index: 2147483640; font-family: system-ui, -apple-system, sans-serif; }
+        #${ROOT_ID} { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; font-family: system-ui, -apple-system, sans-serif; }
         #${ROOT_ID} .wb-fab { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; border: 2px solid #facc15; border-radius: 999px; padding: 9px 15px; font-weight: 800; font-size: 12.5px; cursor: pointer; box-shadow: 0 8px 24px rgba(15,23,42,0.35); display: flex; align-items: center; gap: 6px; }
         #${ROOT_ID} .wb-drawer { width: 330px; max-height: 82vh; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; box-shadow: 0 18px 40px rgba(15,23,42,0.28); overflow: hidden; display: none; flex-direction: column; }
         #${ROOT_ID} .wb-drawer.open { display: flex; }
@@ -1513,13 +1542,13 @@
         #${ROOT_ID} .wb-btn-green { background: #059669; color: #fff; text-align: center; }
         #${ROOT_ID} .wb-btn-red { background: #fee2e2; color: #b91c1c; text-align: center; }
       </style>
-      <button class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span></button>
+      <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS</strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v1.5</span></strong>
           <div style="display:flex;gap:6px;">
-            <button id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
-            <button id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
+            <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
+            <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
           </div>
         </div>
         <div class="wb-dbody" id="wbDrawerBody"></div>
@@ -1533,17 +1562,27 @@
     bodyEl = root.querySelector('#wbDrawerBody');
     statusEl = root.querySelector('#wbStatusLine');
 
-    fab.addEventListener('click', () => {
+    // Single delegated listener on drawer body so innerHTML updates never lose clicks
+    bodyEl.addEventListener('click', handleDrawerBodyClick);
+
+    fab.addEventListener('click', (e) => {
+      e.stopPropagation();
       drawer.classList.add('open');
       fab.style.display = 'none';
       renderBody();
-      loadQueue();
+      if (!queue.length) {
+        loadQueue();
+      }
     });
-    root.querySelector('#wbCloseBtn').addEventListener('click', () => {
+    root.querySelector('#wbCloseBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
       drawer.classList.remove('open');
       fab.style.display = 'flex';
     });
-    root.querySelector('#wbRefreshBtn').addEventListener('click', () => loadQueue());
+    root.querySelector('#wbRefreshBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      loadQueue();
+    });
   }
 
   mountWidget();
