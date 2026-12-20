@@ -267,7 +267,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                            <input type="text" name="hof_dob" class="form-control font-monospace" maxlength="10" required>
+                            <input type="text" name="hof_dob" class="form-control font-monospace js-dob" inputmode="numeric" maxlength="10" required>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Marital Status <span class="rc-req">*</span></label>
@@ -554,7 +554,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">DOB (DD/MM/YYYY) <span class="rc-req">*</span></label>
-                <input type="text" name="member_dob[]" class="form-control font-monospace" maxlength="10" required>
+                <input type="text" name="member_dob[]" class="form-control font-monospace js-dob" inputmode="numeric" maxlength="10" required>
             </div>
             <div class="col-6 col-md-2">
                 <label class="rc-label">Marital Status</label>
@@ -601,9 +601,19 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
 <script>
 (function () {
     document.addEventListener('input', function (e) {
-        if (e.target.classList && e.target.classList.contains('js-digits')) {
+        if (!e.target || !e.target.classList) return;
+        if (e.target.classList.contains('js-digits')) {
             const max = parseInt(e.target.getAttribute('data-max') || '12', 10);
             e.target.value = e.target.value.replace(/\D/g, '').slice(0, max);
+        } else if (e.target.classList.contains('js-dob')) {
+            const digits = e.target.value.replace(/\D/g, '').slice(0, 8);
+            let out = digits;
+            if (digits.length > 4) {
+                out = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
+            } else if (digits.length > 2) {
+                out = digits.slice(0, 2) + '/' + digits.slice(2);
+            }
+            e.target.value = out;
         }
     });
 
@@ -763,6 +773,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         badMsg = '10-digit Mobile Number required';
                     } else if (el.name === 'pincode' && val.replace(/\D/g, '').length !== 6) {
                         badMsg = '6-digit PIN Code required';
+                    } else if (el.classList.contains('js-dob') && !/^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
+                        badMsg = 'Valid DD/MM/YYYY date required';
                     }
                 }
 
