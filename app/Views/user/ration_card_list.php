@@ -23,7 +23,7 @@ $search = (string)($search ?? '');
                 </a>
             <?php endif; ?>
             <a href="/services/ration-card" class="btn btn-sm btn-primary fw-bold">
-                <i class="bi bi-plus-circle me-1"></i>New Ration Card
+                <i class="bi bi-plus-circle me-1"></i>Bina Otp New Ration Apply
             </a>
         </div>
     </div>

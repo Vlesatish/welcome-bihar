@@ -196,7 +196,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             <span class="rc-hero-icon"><i class="bi bi-card-heading"></i></span>
             <div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <h1 class="h6 fw-bold mb-0 text-white">New Ration Card Application</h1>
+                    <h1 class="h6 fw-bold mb-0 text-white">Bina Otp New Ration Apply</h1>
                     <span class="badge rounded-pill" style="background:rgba(250,204,21,0.2);color:#fde047;border:1px solid rgba(250,204,21,0.4);font-size:0.68rem;">Smart PDS 2.0</span>
                     <?php if (!$isAdmin && $serviceFee > 0): ?>
                         <span class="badge bg-warning text-dark font-monospace">₹<?= e($feeLabel) ?></span>
