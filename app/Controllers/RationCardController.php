@@ -342,7 +342,7 @@ class RationCardController
             $hofOccupation = trim((string)($_POST['hof_occupation'] ?? 'HOUSE WIFE'));
             $hofQualification = trim((string)($_POST['hof_qualification'] ?? '8th Pass'));
             $hofAnnualIncome = preg_replace('/[^\d.]/', '', (string)($_POST['hof_annual_income'] ?? ''));
-            $hofIncomeCert = trim((string)($_POST['hof_income_cert_id'] ?? ''));
+            $hofIncomeCert = preg_replace('/\D/', '', trim((string)($_POST['hof_income_cert_id'] ?? '')));
             $hofPanAvail = (($_POST['hof_pan_available'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
             $hofPanNo = strtoupper(trim((string)($_POST['hof_pan_no'] ?? '')));
 
@@ -353,7 +353,7 @@ class RationCardController
             $isGeneralCaste = str_starts_with($hofCasteCategory, '6-')
                 || str_contains($hofCasteCategory, 'सामान्य')
                 || stripos($hofCasteCategory, 'general') !== false;
-            $hofCasteCert = $isGeneralCaste ? '' : trim((string)($_POST['hof_caste_cert_no'] ?? ''));
+            $hofCasteCert = $isGeneralCaste ? '' : preg_replace('/\D/', '', trim((string)($_POST['hof_caste_cert_no'] ?? '')));
 
             $hofIllness = (($_POST['hof_critical_illness'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
             $hofDisability = (($_POST['hof_disability'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
@@ -371,11 +371,14 @@ class RationCardController
             if ($hofDob === '') {
                 throw new Exception('HOF Date of Birth is required.');
             }
+            if ($hofIncomeCert === '') {
+                throw new Exception('Valid numeric Income Certificate ID (digits only) is required.');
+            }
             if ($hofCasteCategory === '') {
                 throw new Exception('Caste Category Type is required.');
             }
             if (!$isGeneralCaste && $hofCasteCert === '') {
-                throw new Exception('Caste Certificate Number is required for non-General categories.');
+                throw new Exception('Valid numeric Caste Certificate Number (digits only) is required for non-General categories.');
             }
 
             // 2. Step 2: Address Details

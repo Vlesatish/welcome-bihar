@@ -325,7 +325,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="rc-label">Income Certificate ID <span class="rc-req">*</span></label>
-                            <input type="text" name="hof_income_cert_id" class="form-control font-monospace" required>
+                            <input type="text" name="hof_income_cert_id" class="form-control font-monospace js-digits" inputmode="numeric" pattern="[0-9]+" data-max="30" maxlength="30" required>
                         </div>
 
                         <div class="col-md-6">
@@ -339,7 +339,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         </div>
                         <div class="col-md-6" id="rcCasteCertWrap">
                             <label class="rc-label">Caste Certificate Number <span class="rc-req">*</span></label>
-                            <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control font-monospace" required>
+                            <input type="text" name="hof_caste_cert_no" id="rcCasteCertInput" class="form-control font-monospace js-digits" inputmode="numeric" pattern="[0-9]+" data-max="30" maxlength="30" required>
                         </div>
                     </div>
                 </div>
@@ -867,6 +867,8 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         badMsg = '10-digit Mobile Number required';
                     } else if (el.name === 'pincode' && val.replace(/\D/g, '').length !== 6) {
                         badMsg = '6-digit PIN Code required';
+                    } else if ((el.name === 'hof_income_cert_id' || el.name === 'hof_caste_cert_no') && !/^\d+$/.test(val)) {
+                        badMsg = 'Only number digits (0-9) allowed';
                     } else if (el.classList.contains('js-dob') && !/^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
                         badMsg = 'Valid DD/MM/YYYY date required';
                     }
