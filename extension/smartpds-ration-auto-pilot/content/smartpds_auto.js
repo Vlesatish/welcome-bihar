@@ -630,6 +630,37 @@
     return false;
   }
 
+  let lastStayLoggedInAt = 0;
+
+  function clickStayLoggedInPopup() {
+    if (Date.now() - lastStayLoggedInAt < 1500) return false;
+    const stayBtn = findPageButton('stay logged in')
+      || findPageButton('keep me logged in')
+      || findPageButton('continue session');
+    if (stayBtn) {
+      lastStayLoggedInAt = Date.now();
+      stayBtn.click();
+      setStatus('🔄 Auto-clicked "Stay Logged In" (session kept active)');
+      return true;
+    }
+    const text = getPageTextWithoutWidget();
+    if (/Session\s+Expiring/i.test(text) || /logged\s+out\s+due\s+to\s+inactivity/i.test(text)) {
+      const btn = Array.from(document.querySelectorAll('button, [role="button"]'))
+        .filter((b) => !insideWidget(b) && isVisible(b) && !b.disabled)
+        .find((b) => {
+          const t = norm(b.textContent);
+          return t.includes('stay logged') || t.includes('continue') || t.includes('keep');
+        });
+      if (btn) {
+        lastStayLoggedInAt = Date.now();
+        btn.click();
+        setStatus('🔄 Auto-clicked "Stay Logged In" (session kept active)');
+        return true;
+      }
+    }
+    return false;
+  }
+
   function isAddressDetailsPage() {
     const text = document.body ? document.body.innerText : '';
     return text.includes('Present Residence Address') && text.includes('Permanent Residence Address');
@@ -1079,6 +1110,7 @@
   }
 
   function triggerAllAutoChecks() {
+    clickStayLoggedInPopup();
     dismissNfsaHofPopup();
     const foundRc = detectSmartPdsAppNo();
     if (foundRc) setCapturedRcNo(foundRc);
@@ -1111,8 +1143,18 @@
     }, 900);
   }
 
-  // Poll every 5 seconds while sitting on Dashboard / Rc Application page
+  // Poll every 5 seconds while sitting on Dashboard / Rc Application page + keep Smart PDS session alive
+  let pollTickCount = 0;
   dashboardPollInterval = setInterval(() => {
+    pollTickCount++;
+    clickStayLoggedInPopup();
+    dismissNfsaHofPopup();
+    // Every 45s send a gentle activity ping so inactivity logout timer stays reset
+    if (pollTickCount % 9 === 0) {
+      try {
+        document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 12, clientY: 12 }));
+      } catch (_) {}
+    }
     if (autoPilotEnabled && !isStepRunning && !activeApp && isRcDashboardPage()) {
       pollDashboardForNewApp();
     }
@@ -2353,7 +2395,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.8</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.9</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
