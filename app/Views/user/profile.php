@@ -42,14 +42,25 @@
                             <i class="bi bi-geo-alt me-1 text-primary"></i>Shop Location
                         </h6>
 
+                        <?php
+                            $curState = trim((string)($user['profile_state'] ?? 'Bihar')) ?: 'Bihar';
+                            $isBiharProfile = (strcasecmp($curState, 'Bihar') === 0);
+                            $indianStates = \App\Config\Config::indianStates();
+                        ?>
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold text-secondary">State</label>
-                                <input type="text" name="profile_state" class="form-control rounded-2 bg-light" value="<?= e($user['profile_state'] ?? 'Bihar') ?>" readonly>
+                                <label for="profile_state" class="form-label small fw-semibold text-secondary">State <span class="text-danger">*</span></label>
+                                <select name="profile_state" id="profile_state" class="form-select rounded-2" required>
+                                    <?php foreach ($indianStates as $stName): ?>
+                                        <option value="<?= e($stName) ?>" <?= strcasecmp($curState, $stName) === 0 ? 'selected' : '' ?>>
+                                            <?= e($stName) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-4 <?= $isBiharProfile ? '' : 'd-none' ?>" id="profile_district_wrap">
                                 <label for="profile_district_id" class="form-label small fw-semibold text-secondary">Center District <span class="text-danger">*</span></label>
-                                <select name="profile_district_id" id="profile_district_id" class="form-select rounded-2" required>
+                                <select name="profile_district_id" id="profile_district_id" class="form-select rounded-2" <?= $isBiharProfile ? 'required' : 'disabled' ?>>
                                     <option value="">-- Select District --</option>
                                     <?php foreach ($districts as $d): ?>
                                         <option value="<?= $d['id'] ?>" <?= (int)($user['profile_district_id'] ?? 0) === (int)$d['id'] ? 'selected' : '' ?>>
@@ -58,9 +69,9 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-4 <?= $isBiharProfile ? '' : 'd-none' ?>" id="profile_block_wrap">
                                 <label for="profile_block_id" class="form-label small fw-semibold text-secondary">Center Block <span class="text-danger">*</span></label>
-                                <select name="profile_block_id" id="profile_block_id" class="form-select rounded-2" <?= empty($blocks) ? 'disabled' : '' ?> required>
+                                <select name="profile_block_id" id="profile_block_id" class="form-select rounded-2" <?= (!$isBiharProfile || empty($blocks)) ? 'disabled' : '' ?> <?= $isBiharProfile ? 'required' : '' ?>>
                                     <option value="">-- Select Block --</option>
                                     <?php foreach ($blocks as $b): ?>
                                         <option value="<?= $b['id'] ?>" <?= (int)($user['profile_block_id'] ?? 0) === (int)$b['id'] ? 'selected' : '' ?>>
@@ -104,9 +115,37 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const stateSelect = document.getElementById('profile_state');
+    const distWrap = document.getElementById('profile_district_wrap');
+    const blkWrap = document.getElementById('profile_block_wrap');
     const distSelect = document.getElementById('profile_district_id');
     const blkSelect = document.getElementById('profile_block_id');
     const currentBlkId = <?= (int)($user['profile_block_id'] ?? 0) ?>;
+
+    function toggleProfileBiharFields() {
+        const isBihar = stateSelect && stateSelect.value === 'Bihar';
+        if (distWrap) distWrap.classList.toggle('d-none', !isBihar);
+        if (blkWrap) blkWrap.classList.toggle('d-none', !isBihar);
+        if (distSelect) {
+            distSelect.required = isBihar;
+            distSelect.disabled = !isBihar;
+            if (!isBihar) distSelect.value = '';
+        }
+        if (blkSelect) {
+            blkSelect.required = isBihar;
+            if (!isBihar) {
+                blkSelect.innerHTML = '<option value="">-- Select Block --</option>';
+                blkSelect.disabled = true;
+            } else if (!distSelect || !distSelect.value) {
+                blkSelect.disabled = true;
+            }
+        }
+    }
+
+    if (stateSelect) {
+        stateSelect.addEventListener('change', toggleProfileBiharFields);
+        toggleProfileBiharFields();
+    }
 
     if (distSelect && blkSelect) {
         distSelect.addEventListener('change', function () {

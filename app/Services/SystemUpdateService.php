@@ -118,6 +118,9 @@ class SystemUpdateService
             if (!in_array('profile_state', $userCols, true)) {
                 $db->exec("ALTER TABLE `users` ADD COLUMN `profile_state` VARCHAR(100) NOT NULL DEFAULT 'Bihar' AFTER `center_name`");
             }
+            try {
+                $db->exec("UPDATE `users` SET `profile_state` = 'Bihar' WHERE `profile_state` IS NULL OR TRIM(`profile_state`) = ''");
+            } catch (\Throwable $e) {}
             if (!in_array('profile_district_id', $userCols, true)) {
                 $db->exec("ALTER TABLE `users` ADD COLUMN `profile_district_id` INT NULL AFTER `profile_state`");
             }

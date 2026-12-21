@@ -57,6 +57,7 @@ class AuthController
         $db = Database::getConnection();
         // Fetch active districts for kiosk registration
         $districts = $db->query("SELECT id, name, name_hi FROM districts WHERE is_active = 1 ORDER BY name ASC")->fetchAll();
+        $states = \App\Config\Config::indianStates();
 
         require dirname(__DIR__) . '/Views/auth/register.php';
     }
@@ -74,14 +75,28 @@ class AuthController
         $email = strtolower(trim($_POST['email'] ?? ''));
         $password = (string)($_POST['password'] ?? '');
         $centerName = trim($_POST['center_name'] ?? '');
-        $districtId = (int)($_POST['district_id'] ?? 0);
-        $blockId = (int)($_POST['block_id'] ?? 0);
+        $profileState = trim($_POST['profile_state'] ?? '');
+        $allowedStates = \App\Config\Config::indianStates();
+        $isBihar = (strcasecmp($profileState, 'Bihar') === 0);
+        $districtId = $isBihar ? (int)($_POST['district_id'] ?? 0) : null;
+        $blockId = $isBihar ? (int)($_POST['block_id'] ?? 0) : null;
         $centerAddress = trim($_POST['center_address'] ?? '');
-        $profileState = trim($_POST['profile_state'] ?? 'Bihar') ?: 'Bihar';
         $distributorId = null;
 
-        if (empty($name) || strlen($mobile) !== 10 || empty($email) || strlen($password) < 6 || empty($districtId) || empty($blockId)) {
-            $_SESSION['flash_error'] = 'Please fill all required registration fields, including District and Block.';
+        if ($profileState === '' || !in_array($profileState, $allowedStates, true)) {
+            $_SESSION['flash_error'] = 'Please select a valid State.';
+            header('Location: /register');
+            exit;
+        }
+
+        if (empty($name) || strlen($mobile) !== 10 || empty($email) || strlen($password) < 6) {
+            $_SESSION['flash_error'] = 'Please fill all required registration fields.';
+            header('Location: /register');
+            exit;
+        }
+
+        if ($isBihar && (empty($districtId) || empty($blockId))) {
+            $_SESSION['flash_error'] = 'Please select your Center District and Block for Bihar.';
             header('Location: /register');
             exit;
         }
@@ -99,22 +114,25 @@ class AuthController
                 exit;
             }
         }
-        // Validate district is active
-        $chkDist = $db->prepare("SELECT id FROM districts WHERE id = ? AND is_active = 1 LIMIT 1");
-        $chkDist->execute([$districtId]);
-        if (!$chkDist->fetch()) {
-            $_SESSION['flash_error'] = 'Please select a valid active District.';
-            header('Location: /register');
-            exit;
-        }
 
-        // Validate block belongs to district and is active (Strict Rule: Selected Block must belong to selected District)
-        $chkBlk = $db->prepare("SELECT id FROM blocks WHERE id = ? AND district_id = ? AND is_active = 1 LIMIT 1");
-        $chkBlk->execute([$blockId, $districtId]);
-        if (!$chkBlk->fetch()) {
-            $_SESSION['flash_error'] = 'The selected Block does not belong to the selected District or is invalid.';
-            header('Location: /register');
-            exit;
+        if ($isBihar) {
+            // Validate district is active
+            $chkDist = $db->prepare("SELECT id FROM districts WHERE id = ? AND is_active = 1 LIMIT 1");
+            $chkDist->execute([$districtId]);
+            if (!$chkDist->fetch()) {
+                $_SESSION['flash_error'] = 'Please select a valid active District.';
+                header('Location: /register');
+                exit;
+            }
+
+            // Validate block belongs to district and is active (Strict Rule: Selected Block must belong to selected District)
+            $chkBlk = $db->prepare("SELECT id FROM blocks WHERE id = ? AND district_id = ? AND is_active = 1 LIMIT 1");
+            $chkBlk->execute([$blockId, $districtId]);
+            if (!$chkBlk->fetch()) {
+                $_SESSION['flash_error'] = 'The selected Block does not belong to the selected District or is invalid.';
+                header('Location: /register');
+                exit;
+            }
         }
 
         // Check unique mobile or email
@@ -160,6 +178,7 @@ class AuthController
             AuditService::log('USER_REGISTER', 'USER', (string)$newUserId, [
                 'name' => $name,
                 'mobile' => $mobile,
+                'profile_state' => $profileState,
                 'profile_district_id' => $districtId,
                 'profile_block_id' => $blockId
             ], $newUserId, 'USER');

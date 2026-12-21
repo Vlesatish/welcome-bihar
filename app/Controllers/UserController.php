@@ -260,8 +260,10 @@ class UserController
         $name = trim($_POST['name'] ?? '');
         $centerName = trim($_POST['center_name'] ?? '');
         $profileState = trim($_POST['profile_state'] ?? 'Bihar') ?: 'Bihar';
-        $profileDistrictId = !empty($_POST['profile_district_id']) ? (int)$_POST['profile_district_id'] : 0;
-        $profileBlockId = !empty($_POST['profile_block_id']) ? (int)$_POST['profile_block_id'] : 0;
+        $allowedStates = \App\Config\Config::indianStates();
+        $isBihar = (strcasecmp($profileState, 'Bihar') === 0);
+        $profileDistrictId = ($isBihar && !empty($_POST['profile_district_id'])) ? (int)$_POST['profile_district_id'] : null;
+        $profileBlockId = ($isBihar && !empty($_POST['profile_block_id'])) ? (int)$_POST['profile_block_id'] : null;
         $centerAddress = trim($_POST['center_address'] ?? '');
         $newPassword = (string)($_POST['new_password'] ?? '');
 
@@ -271,6 +273,9 @@ class UserController
             if (empty($name)) {
                 throw new \Exception('Full Name is required.');
             }
+            if (!in_array($profileState, $allowedStates, true)) {
+                throw new \Exception('Please select a valid State.');
+            }
 
             // Fetch current user location for audit trail
             $curStmt = $db->prepare("SELECT profile_district_id, profile_block_id FROM users WHERE id = ?");
@@ -279,26 +284,28 @@ class UserController
             $oldDistrictId = $curUser ? $curUser['profile_district_id'] : null;
             $oldBlockId = $curUser ? $curUser['profile_block_id'] : null;
 
-            // Strict Rules: District and Block are required for Center Profile
-            if (empty($profileDistrictId)) {
-                throw new \Exception('Center District is required.');
-            }
-            if (empty($profileBlockId)) {
-                throw new \Exception('Center Block is required.');
-            }
+            if ($isBihar) {
+                // District and Block are required for Bihar Center Profile
+                if (empty($profileDistrictId)) {
+                    throw new \Exception('Center District is required.');
+                }
+                if (empty($profileBlockId)) {
+                    throw new \Exception('Center Block is required.');
+                }
 
-            // Validate active District
-            $dChk = $db->prepare("SELECT id FROM districts WHERE id = ? AND is_active = 1 LIMIT 1");
-            $dChk->execute([$profileDistrictId]);
-            if (!$dChk->fetch()) {
-                throw new \Exception('Please select a valid active District.');
-            }
+                // Validate active District
+                $dChk = $db->prepare("SELECT id FROM districts WHERE id = ? AND is_active = 1 LIMIT 1");
+                $dChk->execute([$profileDistrictId]);
+                if (!$dChk->fetch()) {
+                    throw new \Exception('Please select a valid active District.');
+                }
 
-            // Validate active Block belongs to District
-            $bChk = $db->prepare("SELECT id FROM blocks WHERE id = ? AND district_id = ? AND is_active = 1 LIMIT 1");
-            $bChk->execute([$profileBlockId, $profileDistrictId]);
-            if (!$bChk->fetch()) {
-                throw new \Exception('Selected Block does not belong to the selected District or is invalid.');
+                // Validate active Block belongs to District
+                $bChk = $db->prepare("SELECT id FROM blocks WHERE id = ? AND district_id = ? AND is_active = 1 LIMIT 1");
+                $bChk->execute([$profileBlockId, $profileDistrictId]);
+                if (!$bChk->fetch()) {
+                    throw new \Exception('Selected Block does not belong to the selected District or is invalid.');
+                }
             }
 
             if (!empty($newPassword)) {

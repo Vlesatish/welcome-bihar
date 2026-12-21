@@ -268,14 +268,19 @@
                                     <?php endif; ?>
                                 </td>
 
-                                <!-- Profile District -->
+                                <!-- Profile District / State -->
                                 <td>
+                                    <?php $uState = trim((string)($u['profile_state'] ?? 'Bihar')) ?: 'Bihar'; ?>
                                     <?php if (!empty($u['profile_district_name'])): ?>
                                         <span class="fw-semibold text-dark small">
                                             <?= e($u['profile_district_name']) ?>
                                         </span>
+                                        <div class="text-muted" style="font-size: 0.7rem;"><?= e($uState) ?></div>
+                                    <?php elseif (strcasecmp($uState, 'Bihar') !== 0): ?>
+                                        <span class="badge bg-info-subtle text-info border border-info-subtle fw-semibold"><?= e($uState) ?></span>
                                     <?php else: ?>
                                         <span class="badge bg-secondary-subtle text-secondary border">Not Set</span>
+                                        <div class="text-muted" style="font-size: 0.7rem;"><?= e($uState) ?></div>
                                     <?php endif; ?>
                                 </td>
 
@@ -286,6 +291,8 @@
                                         <?php if (!empty($u['profile_district_id']) && !empty($u['block_actual_district_id']) && (int)$u['block_actual_district_id'] !== (int)$u['profile_district_id']): ?>
                                             <span class="badge bg-danger-subtle text-danger border small" title="Block belongs to another district">Mismatch</span>
                                         <?php endif; ?>
+                                    <?php elseif (strcasecmp($uState, 'Bihar') !== 0): ?>
+                                        <span class="text-muted small">—</span>
                                     <?php else: ?>
                                         <span class="badge bg-secondary-subtle text-secondary border">Not Set</span>
                                     <?php endif; ?>

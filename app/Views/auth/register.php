@@ -56,12 +56,25 @@
                         <input type="text" name="center_name" class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3" placeholder="e.g. Maa Sharda Digital Seva Kendra">
                     </div>
 
-                    <!-- Operating District -->
-                    <div class="col-md-6">
+                    <!-- State Selection -->
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-secondary">
+                            State <span class="text-danger">*</span>
+                        </label>
+                        <select name="profile_state" id="register_state" class="form-select form-select-lg fs-6 py-2 px-3 border rounded-3" required>
+                            <option value="">-- Select State --</option>
+                            <?php foreach (($states ?? \App\Config\Config::indianStates()) as $stName): ?>
+                                <option value="<?= e($stName) ?>"><?= e($stName) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <!-- Operating District (Bihar Only) -->
+                    <div class="col-md-6 d-none" id="register_district_wrap">
                         <label class="form-label small fw-semibold text-secondary">
                             Center District <span class="text-danger">*</span>
                         </label>
-                        <select name="district_id" id="register_district_id" class="form-select form-select-lg fs-6 py-2 px-3 border rounded-3" required>
+                        <select name="district_id" id="register_district_id" class="form-select form-select-lg fs-6 py-2 px-3 border rounded-3">
                             <option value="">-- <?= e(__('select_district')) ?> --</option>
                             <?php foreach ($districts as $d): ?>
                                 <option value="<?= $d['id'] ?>">
@@ -71,12 +84,12 @@
                         </select>
                     </div>
 
-                    <!-- Operating Block -->
-                    <div class="col-md-6">
+                    <!-- Operating Block (Bihar Only) -->
+                    <div class="col-md-6 d-none" id="register_block_wrap">
                         <label class="form-label small fw-semibold text-secondary">
                             Center Block <span class="text-danger">*</span>
                         </label>
-                        <select name="block_id" id="register_block_id" class="form-select form-select-lg fs-6 py-2 px-3 border rounded-3" disabled required>
+                        <select name="block_id" id="register_block_id" class="form-select form-select-lg fs-6 py-2 px-3 border rounded-3" disabled>
                             <option value="">-- Select Block --</option>
                         </select>
                     </div>
@@ -121,8 +134,31 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const stateSelect = document.getElementById('register_state');
+    const distWrap = document.getElementById('register_district_wrap');
+    const blkWrap = document.getElementById('register_block_wrap');
     const distSelect = document.getElementById('register_district_id');
     const blkSelect = document.getElementById('register_block_id');
+
+    function toggleBiharFields() {
+        const isBihar = stateSelect && stateSelect.value === 'Bihar';
+        if (distWrap) distWrap.classList.toggle('d-none', !isBihar);
+        if (blkWrap) blkWrap.classList.toggle('d-none', !isBihar);
+        if (distSelect) {
+            distSelect.required = isBihar;
+            distSelect.disabled = !isBihar;
+            if (!isBihar) distSelect.value = '';
+        }
+        if (blkSelect) {
+            blkSelect.required = isBihar;
+            if (!isBihar) {
+                blkSelect.innerHTML = '<option value="">-- Select Block --</option>';
+                blkSelect.disabled = true;
+            } else if (!distSelect || !distSelect.value) {
+                blkSelect.disabled = true;
+            }
+        }
+    }
 
     function loadBlocks(distId) {
         if (!blkSelect) return;
@@ -162,12 +198,17 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     }
 
+    if (stateSelect) {
+        stateSelect.addEventListener('change', toggleBiharFields);
+        toggleBiharFields();
+    }
+
     if (distSelect && blkSelect) {
         distSelect.addEventListener('change', function () {
             loadBlocks(this.value);
         });
 
-        if (distSelect.value) {
+        if (stateSelect && stateSelect.value === 'Bihar' && distSelect.value) {
             loadBlocks(distSelect.value);
         }
     }
