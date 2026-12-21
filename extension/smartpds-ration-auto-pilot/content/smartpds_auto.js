@@ -874,6 +874,70 @@
     return false;
   }
 
+  function isApplicationSavedModal() {
+    const text = getPageTextWithoutWidget();
+    return /Application\s+Saved\s+Successfully/i.test(text) && !!findPageButton('go to dashboard');
+  }
+
+  async function clickGoToDashboard(timeoutMs = 5000) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const btn = findPageButton('go to dashboard');
+      if (btn) {
+        setStatus('Clicking Go to Dashboard...');
+        btn.scrollIntoView({ block: 'center' });
+        btn.click();
+        await waitForCondition(() => isRcDashboardPage(), 6000, 250);
+        return true;
+      }
+      await sleep(250);
+    }
+    return false;
+  }
+
+  let lastSavedModalHandledAt = 0;
+
+  async function handleSavedSuccessModalAuto() {
+    if (!autoPilotEnabled || isStepRunning) return;
+    if (Date.now() - lastSavedModalHandledAt < 3000) return;
+    if (!isApplicationSavedModal()) return;
+
+    lastSavedModalHandledAt = Date.now();
+    isStepRunning = true;
+    try {
+      const rcNo = detectSmartPdsAppNo() || lastCapturedRcNo || (activeApp ? String(activeApp.smartpds_app_no || '').trim() : '');
+      if (rcNo) setCapturedRcNo(rcNo);
+
+      if (activeApp) {
+        setStatus(`Saving RC No (${rcNo || 'N/A'}) & marking Completed...`);
+        const completeRes = await new Promise((resolve) => {
+          safeSendMessage({
+            type: 'COMPLETE_APP',
+            id: activeApp.id,
+            smartpds_app_no: rcNo,
+            remarks: buildCompletionRemarks('Auto-submitted via Smart PDS Auto-Pilot')
+          }, resolve, 12000);
+        });
+        if (completeRes && completeRes.success) {
+          setStatus(`✅ Completed! ${rcNo || activeApp.app_ref} -> Going to Dashboard...`);
+          setActiveApp(null);
+          renderBody();
+        } else {
+          setStatus(`Portal sync failed: ${(completeRes && completeRes.message) || 'retry Mark Completed'}`);
+          return;
+        }
+      } else {
+        setStatus(`✅ Saved (${rcNo || 'Done'}) -> Going to Dashboard...`);
+      }
+
+      await sleep(800);
+      await clickGoToDashboard(5000);
+      setTimeout(() => pollDashboardForNewApp(), 1800);
+    } finally {
+      isStepRunning = false;
+    }
+  }
+
   async function handlePreviewSaveAuto(app) {
     if (!app || isStepRunning || !isPreviewSavePage()) return;
     isStepRunning = true;
@@ -890,20 +954,19 @@
       saveAppBtn.scrollIntoView({ block: 'center' });
       saveAppBtn.click();
 
-      // Handle optional confirmation modal (Yes / Confirm / Submit / OK) and wait for submission
+      // Handle optional confirmation modal (Yes / Confirm / Submit / OK)
       await sleep(1000);
-      await clickAnyConfirmOkModal(2500);
-      await sleep(2500);
+      await clickAnyConfirmOkModal(2000);
 
-      // Re-scan DOM for RC2026... in case final acknowledgement popup displays it
+      // Wait up to 8s for "Application Saved Successfully!" + "Go to Dashboard" modal
+      await waitForCondition(() => isApplicationSavedModal(), 8000, 250);
+
+      // Re-scan DOM for RC2026... from final "Application Saved Successfully!" modal
       const freshRc = detectSmartPdsAppNo();
       if (freshRc) {
         rcNo = freshRc;
         setCapturedRcNo(freshRc);
       }
-
-      // Click OK on final acknowledgement popup if visible
-      await clickAnyConfirmOkModal(1500);
 
       setStatus(`Saving RC No (${rcNo || 'N/A'}) & marking Completed...`);
       const completeRes = await new Promise((resolve) => {
@@ -916,11 +979,13 @@
       });
 
       if (completeRes && completeRes.success) {
-        setStatus(`✅ Completed! ${rcNo || app.app_ref}`);
+        setStatus(`✅ Completed! ${rcNo || app.app_ref} -> Go to Dashboard...`);
         setActiveApp(null);
         renderBody();
-        // Wait briefly and check if Smart PDS returned to Dashboard to pick next app
-        setTimeout(() => pollDashboardForNewApp(), 2000);
+        await sleep(800);
+        await clickGoToDashboard(5000);
+        // Back on Home/Dashboard page -> immediately check for next pending app
+        setTimeout(() => pollDashboardForNewApp(), 1800);
       } else {
         setStatus(`Save clicked, portal sync failed: ${(completeRes && completeRes.message) || 'retry Mark Completed'}`);
       }
@@ -1017,6 +1082,11 @@
     dismissNfsaHofPopup();
     const foundRc = detectSmartPdsAppNo();
     if (foundRc) setCapturedRcNo(foundRc);
+
+    if (autoPilotEnabled && !isStepRunning && isApplicationSavedModal()) {
+      handleSavedSuccessModalAuto();
+      return;
+    }
 
     if (activeApp) {
       clickConsentCheckAndSave();
@@ -2283,7 +2353,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.7</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.8</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
