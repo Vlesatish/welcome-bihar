@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Welcome Bihar - Smart PDS 2.0 Ration Card Auto-Pilot",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Pulls New Ration Card applications from Welcome Bihar portal and auto-fills Bihar Smart PDS 2.0 (HOF, Address, Members, Common Details + Documents).",
   "permissions": [
     "storage",

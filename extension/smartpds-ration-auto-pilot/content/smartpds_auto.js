@@ -392,6 +392,127 @@
     return false;
   }
 
+  const REL_ALIASES = {
+    'husband': ['husband', 'pati', 'spouse'],
+    'wife': ['wife', 'patni', 'spouse'],
+    'son': ['son', 'putra', 'beta'],
+    'daughter': ['daughter', 'putri', 'beti'],
+    'father': ['father', 'pita'],
+    'mother': ['mother', 'mata'],
+    'brother': ['brother', 'bhai'],
+    'sister': ['sister', 'behen', 'bahan'],
+    'daughter in law': ['daughter in law', 'daughterinlaw', 'sons wife', 'son wife', 'bahu', 'putravadhu'],
+    'son in law': ['son in law', 'soninlaw', 'daughters husband', 'daughter husband', 'damad'],
+    'grandson': ['grandson', 'grand son', 'pota', 'nati', 'sons son', 'daughters son'],
+    'granddaughter': ['granddaughter', 'grand daughter', 'poti', 'natin', 'sons daughter', 'daughters daughter'],
+    'father in law': ['father in law', 'fatherinlaw', 'sasur'],
+    'mother in law': ['mother in law', 'motherinlaw', 'saas'],
+    'brother in law': ['brother in law', 'brotherinlaw'],
+    'sister in law': ['sister in law', 'sisterinlaw'],
+    'nephew': ['nephew', 'bhatija', 'bhanja'],
+    'niece': ['niece', 'bhatiji', 'bhanji'],
+    'uncle': ['uncle', 'chacha', 'mama'],
+    'aunt': ['aunt', 'chachi', 'mami', 'bua', 'mausi'],
+    'other': ['other', 'others', 'any other', 'anya']
+  };
+
+  function findRelationshipSelect() {
+    const byLabel = findControlsByLabel(['Relationship with HOF', 'Relation with HOF', 'Relationship', 'Relation'], 'select');
+    if (byLabel[0]) return byLabel[0];
+    const allSelects = Array.from(document.querySelectorAll('select')).filter((s) => !insideWidget(s) && isVisible(s));
+    return allSelects.find((s) => {
+      const txt = norm(Array.from(s.options || []).map((o) => o.textContent).join(' '));
+      return (txt.includes('husband') || txt.includes('wife')) && (txt.includes('son') || txt.includes('daughter'));
+    }) || null;
+  }
+
+  function matchRelationshipOption(opts, targetValue) {
+    const wantNorm = norm(targetValue);
+    const wantNoSpace = wantNorm.replace(/\s+/g, '');
+    if (!wantNorm) return null;
+
+    const candidates = new Set([wantNorm, wantNoSpace]);
+    const aliasList = REL_ALIASES[wantNorm] || REL_ALIASES[wantNoSpace] || [];
+    aliasList.forEach((a) => {
+      const n = norm(a);
+      if (n) {
+        candidates.add(n);
+        candidates.add(n.replace(/\s+/g, ''));
+      }
+    });
+
+    const wantHasGrand = wantNorm.includes('grand') || wantNoSpace.includes('grand');
+    const wantHasInLaw = wantNorm.includes('in law') || wantNoSpace.includes('inlaw');
+
+    const parseOpt = (o) => {
+      const raw = String(o.textContent || '').normalize('NFC').trim();
+      // Strip leading code like "01-" or "2 - " and trailing Hindi in parentheses "(पुत्र)"
+      const stripped = raw.replace(/^\d+\s*[-.:]\s*/, '').replace(/\([^)]*\)/g, '').trim();
+      const cleanNorm = norm(stripped);
+      const fullNorm = norm(raw);
+      const valNorm = norm(o.value || '');
+      return {
+        opt: o,
+        cleanNorm,
+        cleanNoSpace: cleanNorm.replace(/\s+/g, ''),
+        fullNorm,
+        fullNoSpace: fullNorm.replace(/\s+/g, ''),
+        valNorm
+      };
+    };
+
+    const parsed = opts
+      .filter((o, i) => !(i === 0 && (!o.value || norm(o.textContent) === 'select' || norm(o.textContent).startsWith('select '))))
+      .map(parseOpt);
+
+    // Pass 1: Strict exact match (clean, spaceless, full, or value)
+    for (const p of parsed) {
+      if (candidates.has(p.cleanNorm) || candidates.has(p.cleanNoSpace) || candidates.has(p.fullNorm) || candidates.has(p.fullNoSpace) || candidates.has(p.valNorm)) {
+        return p.opt;
+      }
+    }
+
+    // Pass 2: Whole-word token match while guarding against GRAND / IN-LAW collisions
+    for (const p of parsed) {
+      const optHasGrand = p.fullNorm.includes('grand') || p.fullNoSpace.includes('grand');
+      const optHasInLaw = p.fullNorm.includes('in law') || p.fullNoSpace.includes('inlaw');
+      if (optHasGrand !== wantHasGrand) continue;
+      if (optHasInLaw !== wantHasInLaw) continue;
+      for (const c of candidates) {
+        if (c.length < 3) continue;
+        const escC = c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`(?:^|\\s)${escC}(?:$|\\s)`).test(p.fullNorm)) {
+          return p.opt;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  async function fillRelationship(relValue, timeoutMs = 4500) {
+    if (!relValue) return false;
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      const sel = findRelationshipSelect();
+      if (sel && !sel.disabled && sel.options && sel.options.length > 1) {
+        const opts = Array.from(sel.options);
+        const hit = matchRelationshipOption(opts, relValue);
+        if (hit) {
+          sel.focus();
+          sel.selectedIndex = opts.indexOf(hit);
+          setNativeValue(sel, hit.value);
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          sel.blur();
+          if (sel.selectedIndex > 0) return true;
+        }
+      }
+      await sleep(250);
+    }
+    return false;
+  }
+
   function fillSelect(patterns, targetValue, index = 0) {
     if (!targetValue) return false;
     const ctrls = findControlsByLabel(patterns, 'select');
@@ -1502,7 +1623,8 @@
       if (fillText(["Father's Name", 'Father Name'], m.father_name)) filled++;
       if (fillText(["Mother's Name", 'Mother Name'], m.mother_name || 'Na')) filled++;
       if (fillSelect(['Gender'], m.gender)) filled++;
-      if (fillSelect(['Relationship'], m.relationship)) filled++;
+      await sleep(450); // Let SmartPDS reload/filter Relationship options for selected Gender
+      if (await fillRelationship(m.relationship, 4500)) filled++;
       if (fillText(['DOB', 'Date of Birth'], m.dob)) {
         filled++;
         await sleep(150);
@@ -1572,6 +1694,11 @@
       }
 
       closeDatepicker();
+      // Re-verify Relationship + Aadhaar + Consent + Photo in case React re-rendered after DOB/uploads
+      const relSelNow = findRelationshipSelect();
+      if (m.relationship && (!relSelNow || relSelNow.selectedIndex <= 0)) {
+        await fillRelationship(m.relationship, 2500);
+      }
       if (m.aadhaar_no) fillAadhaarField(m.aadhaar_no);
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
       if (memPhotoUrl && !isPhotoUploaded()) {
@@ -2089,7 +2216,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.3</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.4</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
