@@ -1227,8 +1227,19 @@
     return !!fn();
   }
 
+  async function createBlankWhitePageFile(filename = 'general_blank_page.jpg') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 595;
+    canvas.height = 842;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
+    return new File([blob], filename, { type: 'image/jpeg', lastModified: Date.now() });
+  }
+
   async function attachFileByLabel(patterns, url, opts = {}) {
-    if (!url) return { ok: false, reason: 'no_url' };
+    if (!url && !opts.localFile) return { ok: false, reason: 'no_url' };
 
     if (opts.kind === 'photo' && isPhotoUploaded()) {
       return { ok: true, filename: 'already_uploaded', already: true };
@@ -1240,23 +1251,26 @@
       return { ok: false, reason: 'input_not_found' };
     }
 
-    const resp = await new Promise((resolve) => {
-      safeSendMessage({ type: 'FETCH_FILE', url }, resolve, 15000);
-    });
-    if (!resp || !resp.success || !resp.base64) {
-      console.warn('[WB SmartPDS] File fetch failed:', url, resp);
-      return { ok: false, reason: (resp && resp.message) || 'fetch_failed' };
-    }
+    let file = opts.localFile || null;
+    if (!file) {
+      const resp = await new Promise((resolve) => {
+        safeSendMessage({ type: 'FETCH_FILE', url }, resolve, 15000);
+      });
+      if (!resp || !resp.success || !resp.base64) {
+        console.warn('[WB SmartPDS] File fetch failed:', url, resp);
+        return { ok: false, reason: (resp && resp.message) || 'fetch_failed' };
+      }
 
-    const bin = atob(resp.base64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    let file = new File([arr], resp.filename || 'document.jpg', {
-      type: resp.mime || 'image/jpeg',
-      lastModified: Date.now()
-    });
-    if (opts.kind === 'photo') {
-      file = await normalizePhotoFile(file);
+      const bin = atob(resp.base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      file = new File([arr], resp.filename || 'document.jpg', {
+        type: resp.mime || 'image/jpeg',
+        lastModified: Date.now()
+      });
+      if (opts.kind === 'photo') {
+        file = await normalizePhotoFile(file);
+      }
     }
 
     const verifyFn = opts.kind === 'photo'
@@ -1471,8 +1485,14 @@
       if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
       if (await fillCasteCategory(h.caste_category)) filled++;
       await sleep(450); // Wait for Caste Category selection to unlock Caste Cert & Doc
-      const casteCertVal = String(h.caste_cert_no || '').trim() || String(h.income_cert_id || '').trim() || '0';
-      if (fillText(['Caste Certificate Number'], casteCertVal)) filled++;
+      const casteValStr = String(h.caste_category || '').trim();
+      const isGeneralHof = casteValStr.startsWith('4-')
+        || casteValStr.startsWith('6-')
+        || casteValStr.includes('सामान्य')
+        || casteValStr.toLowerCase().includes('general');
+      const rawCasteCert = String(h.caste_cert_no || '').trim();
+      const casteCertVal = rawCasteCert || (isGeneralHof ? '123456' : '');
+      if (casteCertVal && fillText(['Caste Certificate Number'], casteCertVal)) filled++;
 
       setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
       setRadioByLabel(['Disability'], h.disability || 'No');
@@ -1485,7 +1505,6 @@
       const usedInputs = new Set();
       const hofPhotoUrl = d.hof_photo || d.family_photo || '';
       const mergedDocUrl = d.merged_doc || d.address_proof || d.hof_caste_doc || '';
-      // Always provide merged doc fallback if Smart PDS keeps Caste Category Document enabled (even for 4-सामान्य वर्ग)
       const hofCasteDocUrl = d.hof_caste_doc || mergedDocUrl;
 
       if (hofPhotoUrl) {
@@ -1498,7 +1517,26 @@
         if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
         await sleep(600);
       }
-      if (hofCasteDocUrl) {
+      if (isGeneralHof && !rawCasteCert) {
+        // General category: if Smart PDS still asks for Caste Category Document, upload a blank white page
+        const casteDocCandidates = findFileInputCandidates(['Caste Category Document', 'Caste Document'], {
+          kind: 'doc',
+          fallbackIndex: 1,
+          usedInputs
+        });
+        if (casteDocCandidates.length) {
+          setStatus('Uploading blank white page for General Caste Doc...');
+          const blankFile = await createBlankWhitePageFile('general_blank_page.jpg');
+          const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], '', {
+            kind: 'doc',
+            fallbackIndex: 1,
+            usedInputs,
+            localFile: blankFile
+          });
+          if (r2.ok) filesOk++; else notes.push('CasteBlank:' + r2.reason);
+          await sleep(600);
+        }
+      } else if (hofCasteDocUrl) {
         setStatus('Uploading Caste document...');
         const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], hofCasteDocUrl, {
           kind: 'doc',
@@ -1521,7 +1559,7 @@
         await sleep(300);
       }
       const casteCertInputs = findControlsByLabel(['Caste Certificate Number'], 'input');
-      if (casteCertInputs[0] && !casteCertInputs[0].disabled && !String(casteCertInputs[0].value || '').trim()) {
+      if (casteCertVal && casteCertInputs[0] && !casteCertInputs[0].disabled && !String(casteCertInputs[0].value || '').trim()) {
         fillText(['Caste Certificate Number'], casteCertVal);
       }
       if (hofPhotoUrl && !isPhotoUploaded()) {
@@ -2245,7 +2283,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.6</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.7</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
