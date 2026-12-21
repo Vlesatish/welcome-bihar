@@ -20,8 +20,13 @@
             <!-- Registration Form -->
             <form method="POST" action="/register" autocomplete="off">
                 <?= csrf_field() ?>
-                <label class="form-label" for="ref">Distributor code (optional)</label>
-                <input class="form-control mb-3" id="ref" name="ref" maxlength="12" placeholder="WB123" value="<?= htmlspecialchars((string)($_GET['ref'] ?? ''), ENT_QUOTES) ?>">
+                <?php $refCode = trim((string)($_GET['ref'] ?? '')); ?>
+                <?php if ($refCode !== ''): ?>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-secondary" for="ref">Distributor Code</label>
+                        <input class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3 bg-light" id="ref" name="ref" maxlength="12" value="<?= htmlspecialchars($refCode, ENT_QUOTES) ?>" readonly>
+                    </div>
+                <?php endif; ?>
 
                 <div class="row g-3">
                     <!-- Operator Name -->
