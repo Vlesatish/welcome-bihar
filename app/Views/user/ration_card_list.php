@@ -142,7 +142,7 @@ $search = (string)($search ?? '');
                                 <td>
                                     <span class="badge border <?= $stBadge ?>"><?= e($st) ?></span>
                                     <?php if (!empty($r['remarks'])): ?>
-                                        <div class="text-muted mt-0.5" style="font-size: 0.7rem; max-width: 160px;"><?= e((string)$r['remarks']) ?></div>
+                                        <div class="text-muted mt-0.5" style="font-size: 0.72rem; max-width: 260px; white-space: normal; line-height: 1.35;"><?= e((string)$r['remarks']) ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end pe-3 text-nowrap">

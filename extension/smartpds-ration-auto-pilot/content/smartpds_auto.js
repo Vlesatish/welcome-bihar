@@ -12,11 +12,15 @@
 
   const SESSION_APP_KEY = 'wb_smartpds_active_app_v1';
   const SESSION_RC_KEY = 'wb_smartpds_rc_no_v1';
+  const SESSION_SKIP_KEY = 'wb_smartpds_skipped_members_v1';
   const LOCAL_AUTOPILOT_KEY = 'wb_smartpds_autopilot_v1';
 
   let queue = [];
   let activeApp = null;
   let lastCapturedRcNo = '';
+  let lastDuplicateUidError = null;
+  let skippedMemberIndexes = new Set();
+  let skippedMemberNotes = [];
   let autoPilotEnabled = true;
   let isStepRunning = false;
 
@@ -40,9 +44,47 @@
     if (saved) activeApp = JSON.parse(saved);
     const savedRc = sessionStorage.getItem(SESSION_RC_KEY);
     if (savedRc) lastCapturedRcNo = savedRc;
+    const savedSkip = sessionStorage.getItem(SESSION_SKIP_KEY);
+    if (savedSkip) {
+      const parsedSkip = JSON.parse(savedSkip);
+      if (parsedSkip && Array.isArray(parsedSkip.indexes)) {
+        skippedMemberIndexes = new Set(parsedSkip.indexes.map((n) => Number(n)));
+      }
+      if (parsedSkip && Array.isArray(parsedSkip.notes)) {
+        skippedMemberNotes = parsedSkip.notes.filter(Boolean);
+      }
+    }
     const savedAuto = localStorage.getItem(LOCAL_AUTOPILOT_KEY);
     if (savedAuto !== null) autoPilotEnabled = savedAuto === '1';
   } catch (_) {}
+
+  function saveSkippedMembers() {
+    try {
+      sessionStorage.setItem(SESSION_SKIP_KEY, JSON.stringify({
+        indexes: Array.from(skippedMemberIndexes),
+        notes: skippedMemberNotes
+      }));
+    } catch (_) {}
+  }
+
+  function clearSkippedMembers() {
+    skippedMemberIndexes = new Set();
+    skippedMemberNotes = [];
+    try { sessionStorage.removeItem(SESSION_SKIP_KEY); } catch (_) {}
+  }
+
+  function addSkippedMember(idx, note) {
+    skippedMemberIndexes.add(Number(idx));
+    if (note && !skippedMemberNotes.includes(note)) {
+      skippedMemberNotes.push(note);
+    }
+    saveSkippedMembers();
+  }
+
+  function buildCompletionRemarks(defaultText = 'Auto-submitted via Smart PDS Auto-Pilot') {
+    if (!skippedMemberNotes.length) return defaultText;
+    return defaultText + ' | ' + skippedMemberNotes.join(' | ');
+  }
 
   function setCapturedRcNo(rcNo) {
     const clean = String(rcNo || '').trim().toUpperCase();
@@ -66,6 +108,8 @@
     autoMemberNextKey = '';
     autoFilledCommonKey = '';
     autoSavedPreviewKey = '';
+    lastDuplicateUidError = null;
+    clearSkippedMembers();
     if (!activeApp) clearCapturedRcNo();
     try {
       if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
@@ -522,6 +566,7 @@
     const rcKey = detectSmartPdsAppNo() || 'new';
     const tableText = getMemberTableText();
     for (let i = 0; i < list.length; i++) {
+      if (skippedMemberIndexes.has(i)) continue;
       const m = list[i];
       const attemptKey = `${app.id}:${rcKey}:${i}`;
       if (autoAttemptedMembers.has(attemptKey)) continue;
@@ -536,7 +581,8 @@
     const list = Array.isArray(app.members) ? app.members : [];
     if (!list.length) return true;
     const tableText = getMemberTableText();
-    return list.every((m) => {
+    return list.every((m, idx) => {
+      if (skippedMemberIndexes.has(idx)) return true;
       const mName = norm(m && m.full_name);
       return !mName || tableText.includes(mName);
     });
@@ -725,7 +771,7 @@
           type: 'COMPLETE_APP',
           id: app.id,
           smartpds_app_no: rcNo,
-          remarks: 'Auto-submitted via Smart PDS Auto-Pilot'
+          remarks: buildCompletionRemarks('Auto-submitted via Smart PDS Auto-Pilot')
         }, resolve, 12000);
       });
 
@@ -1129,6 +1175,14 @@
     } catch (_) {}
   }
 
+  function getPageTextWithoutWidget() {
+    if (!document.body) return '';
+    return Array.from(document.body.children)
+      .filter((ch) => ch.id !== ROOT_ID)
+      .map((ch) => ch.innerText || '')
+      .join('\n');
+  }
+
   function findPageButton(exactText) {
     const want = norm(exactText);
     return Array.from(document.querySelectorAll('button, [role="button"]'))
@@ -1136,13 +1190,37 @@
       .find((b) => norm(b.textContent) === want);
   }
 
+  function findBackButton() {
+    return Array.from(document.querySelectorAll('button, a, [role="button"]'))
+      .filter((el) => !insideWidget(el) && isVisible(el) && !el.disabled)
+      .find((el) => {
+        const cleaned = String(el.textContent || '').replace(/[\u2190-\u2193\u27f5\u27f6]/g, ' ');
+        return norm(cleaned) === 'back';
+      }) || null;
+  }
+
+  function detectDuplicateUidError() {
+    const text = getPageTextWithoutWidget();
+    const dupMatch = text.match(/(?:duplicate\s+uid[\s\S]{0,300}|already\s+registered\s+under\s+rc[\s\S]{0,160}|uid\s+already\s+exists[\s\S]{0,200})/i);
+    if (!dupMatch) return null;
+    const snippet = dupMatch[0].replace(/\s+/g, ' ').trim();
+    const rcMatch = snippet.match(/RC\s*ID\s*[:#-]?\s*(RC\d{8,24})/i) || snippet.match(/\b(RC20\d{8,22})\b/i);
+    const memMatch = snippet.match(/Member\s*ID\s*[:#-]?\s*(M\d{8,24})/i);
+    return {
+      raw: snippet.slice(0, 260),
+      rcId: rcMatch ? rcMatch[1].toUpperCase() : '',
+      memberId: memMatch ? memMatch[1].toUpperCase() : ''
+    };
+  }
+
   function hasPageValidationError() {
-    const bodyText = document.body ? document.body.innerText : '';
+    const bodyText = getPageTextWithoutWidget();
     return /\bField is required\b/i.test(bodyText)
       || /Please fill all mandatory fields/i.test(bodyText);
   }
 
   async function clickSaveThenNext(expectConsent = false, preSaveDelayMs = 2500) {
+    lastDuplicateUidError = null;
     closeDatepicker();
     if (preSaveDelayMs > 0) {
       setStatus(`Waiting ${(preSaveDelayMs / 1000).toFixed(1)}s before Save...`);
@@ -1154,18 +1232,38 @@
       saveBtn.click();
       if (expectConsent) {
         await waitAndClickConsent(4000);
-        await sleep(2200);
-      } else {
-        await sleep(2200);
       }
+      // Poll for Duplicate UID toast during post-Save API response window
+      const waitEnd = Date.now() + 2400;
+      while (Date.now() < waitEnd) {
+        const dup = detectDuplicateUidError();
+        if (dup) {
+          lastDuplicateUidError = dup;
+          setStatus(`⚠️ Duplicate UID detected${dup.rcId ? ' (' + dup.rcId + ')' : ''}`);
+          return false;
+        }
+        await sleep(200);
+      }
+    }
+    const dupAfter = detectDuplicateUidError();
+    if (dupAfter) {
+      lastDuplicateUidError = dupAfter;
+      setStatus(`⚠️ Duplicate UID detected${dupAfter.rcId ? ' (' + dupAfter.rcId + ')' : ''}`);
+      return false;
     }
     if (hasPageValidationError()) {
       setStatus('Save blocked: check highlighted required field.');
       return false;
     }
-    // Wait up to 5s for Next button to become enabled, then click Next
+    // Wait up to 5s for Next button to become enabled, checking for delayed Duplicate UID toast too
     const start = Date.now();
     while (Date.now() - start < 5000) {
+      const dupLate = detectDuplicateUidError();
+      if (dupLate) {
+        lastDuplicateUidError = dupLate;
+        setStatus(`⚠️ Duplicate UID detected${dupLate.rcId ? ' (' + dupLate.rcId + ')' : ''}`);
+        return false;
+      }
       const nextBtn = findPageButton('next');
       if (nextBtn) {
         setStatus('Clicking Next...');
@@ -1182,6 +1280,8 @@
   async function fillStep1Hof(app) {
     if (isStepRunning) return;
     isStepRunning = true;
+    lastDuplicateUidError = null;
+    clearSkippedMembers();
     autoFilledAddressKey = '';
     autoAttemptedMembers = new Set();
     autoMemberNextKey = '';
@@ -1279,6 +1379,35 @@
 
       setStatus(`Step 1 HOF filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
       const movedNext = await clickSaveThenNext(true, 2800);
+
+      const dupErr = lastDuplicateUidError || detectDuplicateUidError();
+      if (dupErr) {
+        const hofName = h.full_name || app.hof_name || 'HOF';
+        const rcPart = dupErr.rcId ? ` (RC ID: ${dupErr.rcId})` : '';
+        const memPart = dupErr.memberId ? ` [Member ID: ${dupErr.memberId}]` : '';
+        const reason = `Duplicate UID: ${hofName} ka Ration Card kahi aur bana hua hai${rcPart}${memPart}`;
+        setStatus(`❌ Duplicate HOF${rcPart} — Auto-rejecting...`);
+        const rejRes = await new Promise((resolve) => {
+          safeSendMessage({ type: 'REJECT_APP', id: app.id, reason }, resolve, 12000);
+        });
+        if (rejRes && rejRes.success) {
+          setStatus(`❌ Rejected & Refunded: Kahi aur bana hai${rcPart}`);
+        } else {
+          setStatus(`⚠️ Duplicate HOF${rcPart} — Reject API error: ${(rejRes && rejRes.message) || 'check portal'}`);
+        }
+        setActiveApp(null);
+        renderBody();
+        await sleep(1200);
+        const backBtn = findBackButton();
+        if (backBtn) {
+          backBtn.scrollIntoView({ block: 'center' });
+          backBtn.click();
+          await waitForCondition(() => isRcDashboardPage(), 4000, 200);
+        }
+        setTimeout(() => pollDashboardForNewApp(), 2000);
+        return;
+      }
+
       if (movedNext) {
         setStatus('Waiting for Address Details page...');
         const arrived = await waitForCondition(() => isAddressDetailsPage(), 8000, 250);
@@ -1439,6 +1568,32 @@
       }
       setStatus(`Member #${idx + 1} filled (${filled} fields, ${filesOk} files). Saving -> Next...`);
       const movedNext = await clickSaveThenNext(true, 2500);
+
+      const dupErr = lastDuplicateUidError || detectDuplicateUidError();
+      if (dupErr) {
+        const rcPart = dupErr.rcId ? ` (RC ID: ${dupErr.rcId})` : '';
+        const memPart = dupErr.memberId ? ` [Member ID: ${dupErr.memberId}]` : '';
+        const skipNote = `${m.full_name} (${m.relationship || 'Member'}) skipped — kahi aur Ration Card me juda hua hai${rcPart}${memPart}`;
+        addSkippedMember(idx, skipNote);
+        renderBody();
+        setStatus(`⚠️ Skipped ${m.full_name} (kahi aur juda hua hai${rcPart}) -> Going Back...`);
+        await sleep(1000);
+        const backBtn = findBackButton();
+        if (backBtn) {
+          backBtn.scrollIntoView({ block: 'center' });
+          backBtn.click();
+          let backOk = await waitForCondition(() => isMemberListPage(), 3500, 200);
+          if (!backOk) {
+            await clickAnyConfirmOkModal(1200);
+            backOk = await waitForCondition(() => isMemberListPage(), 3000, 200);
+          }
+          if (backOk) {
+            setStatus(`⚠️ ${m.full_name} skipped${rcPart}. Continuing remaining members...`);
+          }
+        }
+        return;
+      }
+
       setStatus(`Member #${idx + 1} (${m.full_name}) ${movedNext ? 'saved & Next clicked' : 'saved'} (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
     } finally {
       isStepRunning = false;
@@ -1636,8 +1791,13 @@
   }
 
   function detectSmartPdsAppNo() {
-    const text = document.body ? document.body.innerText : '';
-    const m = text.match(/\bRC20\d{10,20}\b/i);
+    const text = getPageTextWithoutWidget();
+    const explicit = text.match(/Application\s+(?:Number|No\.?)\s*[:#-]?\s*(RC20\d{10,20})/i);
+    if (explicit) return explicit[1].toUpperCase();
+    const cleaned = text
+      .replace(/duplicate\s+uid[\s\S]{0,320}/gi, ' ')
+      .replace(/already\s+registered\s+under\s+rc[\s\S]{0,160}/gi, ' ');
+    const m = cleaned.match(/\bRC20\d{10,20}\b/i);
     return m ? m[0].toUpperCase() : '';
   }
 
@@ -1691,9 +1851,17 @@
     const detectedRc = detectSmartPdsAppNo() || lastCapturedRcNo;
     if (detectedRc) setCapturedRcNo(detectedRc);
     const members = Array.isArray(activeApp.members) ? activeApp.members : [];
-    const memberBtns = members.map((m, idx) =>
-      `<button type="button" class="wb-btn wb-btn-sub" data-fill-member="${idx}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})</button>`
-    ).join('');
+    const memberBtns = members.map((m, idx) => {
+      const isSkipped = skippedMemberIndexes.has(idx);
+      const badge = isSkipped ? ' <span style="color:#b45309;font-size:10px;font-weight:800;">[SKIPPED - DUP RC]</span>' : '';
+      return `<button type="button" class="wb-btn wb-btn-sub" data-fill-member="${idx}" style="${isSkipped ? 'background:#fffbeb;border-color:#f59e0b;color:#92400e;' : ''}">Fill Member #${idx + 1}: ${esc(m.full_name)} (${esc(m.relationship)})${badge}</button>`;
+    }).join('');
+    const skippedBox = skippedMemberNotes.length
+      ? `<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:7px 9px;margin-top:8px;font-size:10.5px;color:#92400e;line-height:1.35;">
+           <div style="font-weight:800;margin-bottom:2px;">⚠️ Skipped Duplicate Member(s):</div>
+           ${skippedMemberNotes.map((n) => `<div>• ${esc(n)}</div>`).join('')}
+         </div>`
+      : '';
 
     bodyEl.innerHTML = `
       <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;">
@@ -1711,6 +1879,7 @@
         ${memberBtns || '<div style="font-size:11px;color:#64748b;text-align:center;padding:4px;">No extra family members</div>'}
         <button type="button" class="wb-btn wb-btn-primary" id="wbFillStep4">4. Fill Common Details (Auto)</button>
       </div>
+      ${skippedBox}
 
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;">
         <label style="display:block;font-size:10.5px;font-weight:700;color:#475569;margin-bottom:4px;">SMARTPDS APPLICATION NO</label>
@@ -1780,7 +1949,12 @@
     if (target.closest('#wbMarkDone')) {
       const rcNo = (bodyEl.querySelector('#wbRcNoInp')?.value || '').trim() || detectSmartPdsAppNo();
       setStatus('Marking completed...');
-      safeSendMessage({ type: 'COMPLETE_APP', id: activeApp.id, smartpds_app_no: rcNo }, (res) => {
+      safeSendMessage({
+        type: 'COMPLETE_APP',
+        id: activeApp.id,
+        smartpds_app_no: rcNo,
+        remarks: buildCompletionRemarks('Submitted via Smart PDS Auto-Pilot')
+      }, (res) => {
         if (res && res.success) {
           setStatus(`Completed! ${rcNo}`);
           setActiveApp(null);
@@ -1883,7 +2057,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.1</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.2</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
