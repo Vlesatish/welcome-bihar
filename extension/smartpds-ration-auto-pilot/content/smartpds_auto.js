@@ -13,6 +13,9 @@
   const SESSION_APP_KEY = 'wb_smartpds_active_app_v1';
   const SESSION_RC_KEY = 'wb_smartpds_rc_no_v1';
   const SESSION_SKIP_KEY = 'wb_smartpds_skipped_members_v1';
+  const SESSION_STUCK_RETRY_KEY = 'wb_smartpds_stuck_retry_v1';
+  const SESSION_FORCE_REFILL_KEY = 'wb_smartpds_force_refill_v1';
+  const SESSION_LAST_MEMBER_IDX_KEY = 'wb_smartpds_last_member_idx_v1';
   const LOCAL_AUTOPILOT_KEY = 'wb_smartpds_autopilot_v1';
 
   let queue = [];
@@ -29,6 +32,8 @@
   let autoFilledAddressKey = '';
   let autoAddrTimer = null;
   let autoMemberTimer = null;
+  let autoAddMemberTimer = null;
+  let autoFilledAddMemberKey = '';
   let autoAttemptedMembers = new Set();
   let autoMemberNextKey = '';
   let autoFilledCommonKey = '';
@@ -38,6 +43,11 @@
   let autoStartedAppIds = new Set();
   let dashboardPollInterval = null;
   let isPollingDashboard = false;
+
+  let lastProgressAt = Date.now();
+  let lastProgressSig = '';
+  let lastStatusForProgress = '';
+  const MAX_STUCK_RELOADS = 2;
 
   try {
     const saved = sessionStorage.getItem(SESSION_APP_KEY);
@@ -57,6 +67,82 @@
     const savedAuto = localStorage.getItem(LOCAL_AUTOPILOT_KEY);
     if (savedAuto !== null) autoPilotEnabled = savedAuto === '1';
   } catch (_) {}
+
+  function markProgress() {
+    lastProgressAt = Date.now();
+  }
+
+  function clearStuckRecoveryState() {
+    try {
+      sessionStorage.removeItem(SESSION_STUCK_RETRY_KEY);
+      sessionStorage.removeItem(SESSION_FORCE_REFILL_KEY);
+      sessionStorage.removeItem(SESSION_LAST_MEMBER_IDX_KEY);
+    } catch (_) {}
+  }
+
+  function saveLastMemberIdx(appId, idx) {
+    try {
+      sessionStorage.setItem(SESSION_LAST_MEMBER_IDX_KEY, JSON.stringify({
+        appId: String(appId),
+        idx: Number(idx)
+      }));
+    } catch (_) {}
+  }
+
+  function getSavedLastMemberIdx(appId) {
+    try {
+      const raw = sessionStorage.getItem(SESSION_LAST_MEMBER_IDX_KEY);
+      if (!raw) return -1;
+      const obj = JSON.parse(raw);
+      if (obj && String(obj.appId) === String(appId) && Number.isInteger(obj.idx)) {
+        return obj.idx;
+      }
+    } catch (_) {}
+    return -1;
+  }
+
+  function isForceRefillPending(sig) {
+    if (!activeApp) return false;
+    try {
+      const raw = sessionStorage.getItem(SESSION_FORCE_REFILL_KEY);
+      if (!raw) return false;
+      const obj = JSON.parse(raw);
+      if (!obj || String(obj.appId) !== String(activeApp.id)) return false;
+      if (Date.now() - Number(obj.at || 0) > 90000) {
+        sessionStorage.removeItem(SESSION_FORCE_REFILL_KEY);
+        return false;
+      }
+      return !sig || obj.sig === sig;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function consumeForceRefill() {
+    try { sessionStorage.removeItem(SESSION_FORCE_REFILL_KEY); } catch (_) {}
+  }
+
+  function getStuckRetryCount(appId, sig) {
+    try {
+      const raw = sessionStorage.getItem(SESSION_STUCK_RETRY_KEY);
+      if (!raw) return 0;
+      const obj = JSON.parse(raw);
+      if (obj && String(obj.appId) === String(appId) && obj.sig === sig) {
+        return Number(obj.count || 0);
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function setStuckRetryCount(appId, sig, count) {
+    try {
+      sessionStorage.setItem(SESSION_STUCK_RETRY_KEY, JSON.stringify({
+        appId: String(appId),
+        sig,
+        count: Number(count || 0)
+      }));
+    } catch (_) {}
+  }
 
   function saveSkippedMembers() {
     try {
@@ -104,12 +190,16 @@
     activeApp = app || null;
     autoFilledHofKey = '';
     autoFilledAddressKey = '';
+    autoFilledAddMemberKey = '';
     autoAttemptedMembers = new Set();
     autoMemberNextKey = '';
     autoFilledCommonKey = '';
     autoSavedPreviewKey = '';
     lastDuplicateUidError = null;
+    lastProgressSig = '';
+    markProgress();
     clearSkippedMembers();
+    clearStuckRecoveryState();
     if (!activeApp) clearCapturedRcNo();
     try {
       if (activeApp) sessionStorage.setItem(SESSION_APP_KEY, JSON.stringify(activeApp));
@@ -679,17 +769,20 @@
     if (!isAddressDetailsPage()) return;
     const addrKey = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
     if (autoFilledAddressKey === addrKey) return;
-    if (!isAddressFormEmpty()) return;
+    const forceRefill = isForceRefillPending('address');
+    if (!isAddressFormEmpty() && !forceRefill) return;
 
     if (autoAddrTimer) clearTimeout(autoAddrTimer);
     autoAddrTimer = setTimeout(async () => {
       autoAddrTimer = null;
       if (!autoPilotEnabled || !activeApp || isStepRunning) return;
-      if (!isAddressDetailsPage() || !isAddressFormEmpty()) return;
+      const forceNow = isForceRefillPending('address');
+      if (!isAddressDetailsPage() || (!isAddressFormEmpty() && !forceNow)) return;
       const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
       if (autoFilledAddressKey === keyNow) return;
       autoFilledAddressKey = keyNow;
-      setStatus('Address Details detected! Auto-filling...');
+      if (forceNow) consumeForceRefill();
+      setStatus(forceNow ? '🔄 Refreshed! Re-filling Address Details...' : 'Address Details detected! Auto-filling...');
       await fillStep2Address(activeApp);
     }, 800);
   }
@@ -817,7 +910,45 @@
     autoMemberTimer = setTimeout(async () => {
       autoMemberTimer = null;
       if (!autoPilotEnabled) return;
+      if (isForceRefillPending('member_list')) consumeForceRefill();
       await handleMemberListAuto(activeApp);
+    }, 900);
+  }
+
+  function scheduleAutoFillAddMember() {
+    if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+    if (!isAddMemberFormPage()) return;
+
+    const list = Array.isArray(activeApp.members) ? activeApp.members : [];
+    if (!list.length) return;
+
+    let targetIdx = getSavedLastMemberIdx(activeApp.id);
+    if (targetIdx < 0 || targetIdx >= list.length || skippedMemberIndexes.has(targetIdx)) {
+      targetIdx = list.findIndex((_, i) => !skippedMemberIndexes.has(i));
+    }
+    if (targetIdx < 0) return;
+
+    const addKey = `${activeApp.id}:${targetIdx}:${detectSmartPdsAppNo() || 'new'}`;
+    if (autoFilledAddMemberKey === addKey) return;
+
+    const nameInputs = findControlsByLabel(['Full Name'], 'input[type="text"], input:not([type])');
+    const formEmpty = !nameInputs[0] || !String(nameInputs[0].value || '').trim();
+    const forceRefill = isForceRefillPending('add_member');
+    if (!formEmpty && !forceRefill) return;
+
+    if (autoAddMemberTimer) clearTimeout(autoAddMemberTimer);
+    autoAddMemberTimer = setTimeout(async () => {
+      autoAddMemberTimer = null;
+      if (!autoPilotEnabled || !activeApp || isStepRunning) return;
+      if (!isAddMemberFormPage()) return;
+      if (autoFilledAddMemberKey === addKey) return;
+      autoFilledAddMemberKey = addKey;
+      const wasForced = isForceRefillPending('add_member');
+      if (wasForced) consumeForceRefill();
+      setStatus(wasForced
+        ? `🔄 Refreshed! Re-filling Member #${targetIdx + 1}...`
+        : `Add Member detected! Auto-filling Member #${targetIdx + 1}...`);
+      await fillMember(activeApp, targetIdx);
     }, 900);
   }
 
@@ -842,7 +973,9 @@
       const keyNow = `${activeApp.id}:${detectSmartPdsAppNo() || 'new'}`;
       if (autoFilledCommonKey === keyNow) return;
       autoFilledCommonKey = keyNow;
-      setStatus('Common Details detected! Auto-filling...');
+      const wasForced = isForceRefillPending('common');
+      if (wasForced) consumeForceRefill();
+      setStatus(wasForced ? '🔄 Refreshed! Re-filling Common Details...' : 'Common Details detected! Auto-filling...');
       await fillStep4Common(activeApp);
     }, 900);
   }
@@ -865,7 +998,9 @@
 
   function scheduleAutoFillHof() {
     if (!autoPilotEnabled || !activeApp || isStepRunning) return;
-    if (!isHofDetailsPage() || !isHofFormEmpty()) return;
+    if (!isHofDetailsPage()) return;
+    const forceRefill = isForceRefillPending('hof');
+    if (!isHofFormEmpty() && !forceRefill) return;
     const hofKey = String(activeApp.id);
     if (autoFilledHofKey === hofKey) return;
 
@@ -873,10 +1008,14 @@
     autoHofTimer = setTimeout(async () => {
       autoHofTimer = null;
       if (!autoPilotEnabled || !activeApp || isStepRunning) return;
-      if (!isHofDetailsPage() || !isHofFormEmpty()) return;
+      const forceNow = isForceRefillPending('hof');
+      if (!isHofDetailsPage() || (!isHofFormEmpty() && !forceNow)) return;
       if (autoFilledHofKey === String(activeApp.id)) return;
       autoFilledHofKey = String(activeApp.id);
-      setStatus(`HOF Details detected! Auto-filling ${activeApp.hof_name}...`);
+      if (forceNow) consumeForceRefill();
+      setStatus(forceNow
+        ? `🔄 Refreshed! Re-filling HOF ${activeApp.hof_name}...`
+        : `HOF Details detected! Auto-filling ${activeApp.hof_name}...`);
       await fillStep1Hof(activeApp);
     }, 800);
   }
@@ -1109,11 +1248,76 @@
     }
   }
 
+  function getCurrentPageSignature() {
+    if (isApplicationSavedModal()) return 'saved_modal';
+    if (isRcDashboardPage()) return 'dashboard';
+    if (isHofDetailsPage()) return 'hof';
+    if (isAddressDetailsPage()) return 'address';
+    if (isAddMemberFormPage()) return 'add_member';
+    if (isMemberListPage()) return 'member_list';
+    if (isCommonDetailsPage()) return 'common';
+    if (isPreviewSavePage()) return 'preview';
+    return 'page:' + (window.location.pathname || '/');
+  }
+
+  function checkStuckAndRecover() {
+    if (!autoPilotEnabled || !activeApp) {
+      lastProgressSig = '';
+      markProgress();
+      return;
+    }
+
+    const sig = getCurrentPageSignature();
+    if (sig === 'dashboard' || sig === 'saved_modal') {
+      lastProgressSig = sig;
+      markProgress();
+      return;
+    }
+
+    if (sig !== lastProgressSig) {
+      lastProgressSig = sig;
+      markProgress();
+      return;
+    }
+
+    const stuckMs = Date.now() - lastProgressAt;
+    const thresholdMs = isStepRunning ? 85000 : 40000;
+    if (stuckMs < thresholdMs) return;
+
+    const retryCount = getStuckRetryCount(activeApp.id, sig);
+    if (retryCount >= MAX_STUCK_RELOADS) {
+      setStatus(`⚠️ Page "${sig}" stuck after ${MAX_STUCK_RELOADS} refreshes — check manually.`);
+      markProgress();
+      return;
+    }
+
+    const nextRetry = retryCount + 1;
+    setStuckRetryCount(activeApp.id, sig, nextRetry);
+    try {
+      sessionStorage.setItem(SESSION_FORCE_REFILL_KEY, JSON.stringify({
+        appId: String(activeApp.id),
+        sig,
+        at: Date.now()
+      }));
+    } catch (_) {}
+
+    setStatus(`🔄 Stuck on "${sig}" — Refreshing & retrying (${nextRetry}/${MAX_STUCK_RELOADS})...`);
+    setTimeout(() => {
+      window.location.reload();
+    }, 900);
+  }
+
   function triggerAllAutoChecks() {
     clickStayLoggedInPopup();
     dismissNfsaHofPopup();
     const foundRc = detectSmartPdsAppNo();
     if (foundRc) setCapturedRcNo(foundRc);
+
+    const curSig = getCurrentPageSignature();
+    if (curSig !== lastProgressSig) {
+      lastProgressSig = curSig;
+      markProgress();
+    }
 
     if (autoPilotEnabled && !isStepRunning && isApplicationSavedModal()) {
       handleSavedSuccessModalAuto();
@@ -1125,6 +1329,7 @@
       scheduleAutoFillHof();
       scheduleAutoFillAddress();
       scheduleAutoHandleMemberList();
+      scheduleAutoFillAddMember();
       scheduleAutoFillCommon();
       scheduleAutoSavePreview();
     } else if (autoPilotEnabled && isRcDashboardPage()) {
@@ -1143,7 +1348,7 @@
     }, 900);
   }
 
-  // Poll every 5 seconds while sitting on Dashboard / Rc Application page + keep Smart PDS session alive
+  // Poll every 5 seconds while sitting on Dashboard / Rc Application page + keep Smart PDS session alive + stuck watchdog
   let pollTickCount = 0;
   dashboardPollInterval = setInterval(() => {
     pollTickCount++;
@@ -1155,7 +1360,9 @@
         document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 12, clientY: 12 }));
       } catch (_) {}
     }
-    if (autoPilotEnabled && !isStepRunning && !activeApp && isRcDashboardPage()) {
+    if (autoPilotEnabled && activeApp) {
+      checkStuckAndRecover();
+    } else if (autoPilotEnabled && !isStepRunning && !activeApp && isRcDashboardPage()) {
       pollDashboardForNewApp();
     }
   }, 5000);
@@ -1796,6 +2003,7 @@
     }
 
     isStepRunning = true;
+    saveLastMemberIdx(app.id, idx);
     try {
       let filled = 0;
       if (fillText(['Full Name'], m.full_name)) filled++;
@@ -2148,6 +2356,11 @@
 
   function setStatus(msg) {
     if (statusEl) statusEl.textContent = msg;
+    const s = String(msg || '');
+    if (s && s !== lastStatusForProgress && !/Stay Logged In|Watching for new data|Stuck on|still stuck/i.test(s)) {
+      lastStatusForProgress = s;
+      markProgress();
+    }
   }
 
   function updateAutoPilotUi() {
@@ -2395,7 +2608,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.9</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v3.0</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
@@ -2453,6 +2666,7 @@
       try { if (autoHofTimer) clearTimeout(autoHofTimer); } catch (_) {}
       try { if (autoAddrTimer) clearTimeout(autoAddrTimer); } catch (_) {}
       try { if (autoMemberTimer) clearTimeout(autoMemberTimer); } catch (_) {}
+      try { if (autoAddMemberTimer) clearTimeout(autoAddMemberTimer); } catch (_) {}
       try { if (autoCommonTimer) clearTimeout(autoCommonTimer); } catch (_) {}
       try { if (autoPreviewTimer) clearTimeout(autoPreviewTimer); } catch (_) {}
       try { root.remove(); } catch (_) {}
