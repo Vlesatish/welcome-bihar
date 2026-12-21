@@ -611,6 +611,25 @@
     return false;
   }
 
+  let lastNfsaCloseAt = 0;
+
+  function dismissNfsaHofPopup() {
+    if (Date.now() - lastNfsaCloseAt < 800) return false;
+    const text = getPageTextWithoutWidget();
+    const isNfsaPopup = /National\s+Food\s+Security\s+Act\s+2013/i.test(text)
+      || /eldest\s+woman\s+is\s+not\s+less\s+than\s+eighteen/i.test(text)
+      || /To\s+change\s+the\s+HOF/i.test(text);
+    if (!isNfsaPopup) return false;
+    const closeBtn = findPageButton('close');
+    if (closeBtn) {
+      lastNfsaCloseAt = Date.now();
+      closeBtn.click();
+      setStatus('Auto-closed NFSA HOF warning popup.');
+      return true;
+    }
+    return false;
+  }
+
   function isAddressDetailsPage() {
     const text = document.body ? document.body.innerText : '';
     return text.includes('Present Residence Address') && text.includes('Permanent Residence Address');
@@ -995,6 +1014,7 @@
   }
 
   function triggerAllAutoChecks() {
+    dismissNfsaHofPopup();
     const foundRc = detectSmartPdsAppNo();
     if (foundRc) setCapturedRcNo(foundRc);
 
@@ -1342,11 +1362,13 @@
 
   async function clickSaveThenNext(expectConsent = false, preSaveDelayMs = 2500) {
     lastDuplicateUidError = null;
+    dismissNfsaHofPopup();
     closeDatepicker();
     if (preSaveDelayMs > 0) {
       setStatus(`Waiting ${(preSaveDelayMs / 1000).toFixed(1)}s before Save...`);
       await sleep(preSaveDelayMs);
     }
+    dismissNfsaHofPopup();
     const saveBtn = findPageButton('save');
     if (saveBtn) {
       setStatus('Clicking Save...');
@@ -1415,10 +1437,15 @@
       if (fillText(['Head of Family Name'], h.full_name)) filled++;
       if (fillText(["Father's Name", 'Father Name'], h.father_name)) filled++;
       if (fillText(["Mother's Name", 'Mother Name'], h.mother_name)) filled++;
-      if (fillSelect(['Gender'], h.gender)) filled++;
+      if (fillSelect(['Gender'], h.gender)) {
+        filled++;
+        await sleep(250);
+        dismissNfsaHofPopup();
+      }
       if (fillText(['DOB', 'Date of Birth'], h.dob)) {
         filled++;
-        await sleep(150);
+        await sleep(200);
+        dismissNfsaHofPopup();
         closeDatepicker();
       }
       if (fillSelect(['Marital Status'], h.marital_status)) filled++;
@@ -2218,7 +2245,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.5</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.6</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
