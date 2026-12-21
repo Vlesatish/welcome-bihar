@@ -978,7 +978,7 @@ class RationCardController
             if (empty($absDocs['address_proof']) && $masterDocUrl) {
                 $absDocs['address_proof'] = $masterDocUrl;
             }
-            if (!$isGenQueue && empty($absDocs['hof_caste_doc']) && $masterDocUrl) {
+            if (empty($absDocs['hof_caste_doc']) && $masterDocUrl) {
                 $absDocs['hof_caste_doc'] = $masterDocUrl;
             }
 

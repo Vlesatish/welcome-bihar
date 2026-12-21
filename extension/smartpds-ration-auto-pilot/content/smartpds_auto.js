@@ -1443,8 +1443,9 @@
       setRadioByLabel(['MGNREGA Status'], h.mgnrega || 'No');
       if (h.epic_no) fillText(['EPIC no', 'Voter ID'], h.epic_no);
       if (await fillCasteCategory(h.caste_category)) filled++;
-      await sleep(350); // Wait for Caste Category selection to unlock Caste Cert & Doc
-      if (fillText(['Caste Certificate Number'], h.caste_cert_no)) filled++;
+      await sleep(450); // Wait for Caste Category selection to unlock Caste Cert & Doc
+      const casteCertVal = String(h.caste_cert_no || '').trim() || String(h.income_cert_id || '').trim() || '0';
+      if (fillText(['Caste Certificate Number'], casteCertVal)) filled++;
 
       setRadioByLabel(['Critical Illness'], h.critical_illness || 'No');
       setRadioByLabel(['Disability'], h.disability || 'No');
@@ -1457,12 +1458,8 @@
       const usedInputs = new Set();
       const hofPhotoUrl = d.hof_photo || d.family_photo || '';
       const mergedDocUrl = d.merged_doc || d.address_proof || d.hof_caste_doc || '';
-      const casteValStr = String(h.caste_category || '').trim();
-      const isGeneralHof = casteValStr.startsWith('4-')
-        || casteValStr.startsWith('6-')
-        || casteValStr.includes('सामान्य')
-        || casteValStr.toLowerCase().includes('general');
-      const hofCasteDocUrl = isGeneralHof ? '' : (d.hof_caste_doc || mergedDocUrl);
+      // Always provide merged doc fallback if Smart PDS keeps Caste Category Document enabled (even for 4-सामान्य वर्ग)
+      const hofCasteDocUrl = d.hof_caste_doc || mergedDocUrl;
 
       if (hofPhotoUrl) {
         setStatus('Uploading HOF photograph...');
@@ -1485,7 +1482,7 @@
         await sleep(600);
       }
 
-      // Re-verify Aadhaar + Caste Category + Consent + Photo after async uploads in case React re-rendered
+      // Re-verify Aadhaar + Caste Category + Caste Cert No + Consent + Photo after async uploads in case React re-rendered
       closeDatepicker();
       if (h.aadhaar_no || app.hof_aadhaar) {
         fillAadhaarField(h.aadhaar_no || app.hof_aadhaar);
@@ -1494,6 +1491,11 @@
       const casteSel = findCasteSelect();
       if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
         await fillCasteCategory(h.caste_category);
+        await sleep(300);
+      }
+      const casteCertInputs = findControlsByLabel(['Caste Certificate Number'], 'input');
+      if (casteCertInputs[0] && !casteCertInputs[0].disabled && !String(casteCertInputs[0].value || '').trim()) {
+        fillText(['Caste Certificate Number'], casteCertVal);
       }
       if (hofPhotoUrl && !isPhotoUploaded()) {
         setStatus('Retrying HOF photograph upload...');
@@ -2216,7 +2218,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.4</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.5</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
