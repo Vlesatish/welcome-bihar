@@ -240,6 +240,9 @@ class RationCardController
         if ($err === UPLOAD_ERR_NO_FILE) {
             return null;
         }
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            throw new Exception("File size zyada hai! Kripya {$maxMb} MB se kam size ki file upload karein.");
+        }
         if ($err !== UPLOAD_ERR_OK) {
             throw new Exception("File upload failed for {$prefix} (code {$err}).");
         }
@@ -249,7 +252,8 @@ class RationCardController
         $size = (int)($fileInfo['size'] ?? 0);
 
         if ($size <= 0 || $size > $maxMb * 1024 * 1024) {
-            throw new Exception("{$prefix} file must be under {$maxMb} MB.");
+            $mbText = $size > 0 ? number_format($size / (1024 * 1024), 2) . ' MB' : 'empty';
+            throw new Exception("File size ({$mbText}) 2 MB limit se zyada hai! Kripya {$prefix} ka size {$maxMb} MB se kam karke upload karein.");
         }
 
         $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
@@ -436,16 +440,16 @@ class RationCardController
             $uploadedFamilyPhoto = $this->saveSingleUpload($_FILES['family_photo_doc'] ?? [], 'family_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
             $groupPhoto = $uploadedFamilyPhoto ?: $uploadedHofPhoto;
 
-            $uploadedMergedDoc = $this->saveSingleUpload($_FILES['merged_docs_file'] ?? [], 'merged_docs', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
-            $uploadedAddrDoc = $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
-            $uploadedCasteDoc = $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+            $uploadedMergedDoc = $this->saveSingleUpload($_FILES['merged_docs_file'] ?? [], 'merged_docs', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
+            $uploadedAddrDoc = $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
+            $uploadedCasteDoc = $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
             $masterDoc = $uploadedMergedDoc ?: $uploadedAddrDoc;
 
             if (!$groupPhoto) {
                 throw new Exception('Family / Group Photo (JPG/PNG) is required.');
             }
             if (!$masterDoc) {
-                throw new Exception('All Merged Documents (Aadhaar + Caste + Awasiya + Income PDF/JPG) is required.');
+                throw new Exception('All Merged Documents (Aadhaar + Caste + Awasiya + Income PDF/JPG · Max 2 MB) is required.');
             }
 
             $docs = [
@@ -454,7 +458,7 @@ class RationCardController
                 'merged_doc'       => $masterDoc,
                 'hof_caste_doc'    => $isGeneralCaste ? null : ($uploadedCasteDoc ?: $masterDoc),
                 'address_proof'    => $uploadedAddrDoc ?: $masterDoc,
-                'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles),
+                'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles),
             ];
 
             // 5. Process Family Members (auto-reuse HOF mobile, Group Photo, and Merged Documents)
@@ -476,8 +480,8 @@ class RationCardController
                     }
 
                     $mPhoto = $this->saveSingleUpload($this->extractNestedUpload('member_photo', (int)$idx), 'm' . ($idx + 1) . '_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
-                    $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
-                    $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+                    $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
+                    $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
                     $memberDoc = $mAadhaarDoc ?: $masterDoc;
 
                     $members[] = [

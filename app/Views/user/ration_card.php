@@ -138,6 +138,11 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
     border-color: #10b981;
     background: #ecfdf5;
 }
+.rc-upload-tile.has-error {
+    border-style: solid;
+    border-color: #dc2626;
+    background: #fef2f2;
+}
 .rc-upload-tile input[type="file"] {
     height: auto;
     padding: 0.35rem 0.55rem;
@@ -471,20 +476,22 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                             <div class="rc-upload-tile">
                                 <label class="rc-label d-flex align-items-center gap-1">
                                     <i class="bi bi-image text-primary"></i>
-                                    <span>Family / Group Photo (JPG/PNG) <span class="rc-req">*</span></span>
+                                    <span>Family / Group Photo (JPG/PNG · Max 5 MB) <span class="rc-req">*</span></span>
                                 </label>
-                                <input type="file" name="family_photo_doc" class="form-control js-rc-file" accept=".jpg,.jpeg,.png" required>
+                                <input type="file" name="family_photo_doc" class="form-control js-rc-file" accept=".jpg,.jpeg,.png" data-max-mb="5" required>
                                 <div class="text-muted mt-1" style="font-size:0.72rem;">HOF, All Members &amp; Family Photo me yahi photo upload hoga</div>
+                                <div class="js-file-msg d-none mt-2"></div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="rc-upload-tile">
                                 <label class="rc-label d-flex align-items-center gap-1">
                                     <i class="bi bi-file-earmark-pdf text-danger"></i>
-                                    <span>All Merged Documents (PDF/JPG/PNG) <span class="rc-req">*</span></span>
+                                    <span>All Merged Documents (PDF/JPG/PNG · Max 2 MB) <span class="rc-req">*</span></span>
                                 </label>
-                                <input type="file" name="merged_docs_file" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png" required>
-                                <div class="text-muted mt-1" style="font-size:0.72rem;">All Family Aadhaar + Caste + Awasiya (Niwas) + Income ek PDF me merge karke upload karein</div>
+                                <input type="file" name="merged_docs_file" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png" data-max-mb="2" required>
+                                <div class="text-muted mt-1" style="font-size:0.72rem;">All Family Aadhaar + Caste + Awasiya + Income ek PDF me merge karein (Size <strong>2 MB se kam</strong> rakhein)</div>
+                                <div class="js-file-msg d-none mt-2"></div>
                             </div>
                         </div>
                     </div>
@@ -621,11 +628,47 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         }
     });
 
-    // Highlight upload tiles green when a file is selected
+    // Validate file size (< 2 MB for Merged PDF/Docs, < 5 MB for Photo) and update upload tile feedback
     document.addEventListener('change', function (e) {
-        if (e.target.classList && e.target.classList.contains('js-rc-file')) {
-            const tile = e.target.closest('.rc-upload-tile');
-            if (tile) tile.classList.toggle('has-file', !!(e.target.files && e.target.files.length > 0));
+        if (!e.target || !e.target.classList || !e.target.classList.contains('js-rc-file')) return;
+        const inp = e.target;
+        const tile = inp.closest('.rc-upload-tile');
+        const msgBox = tile ? tile.querySelector('.js-file-msg') : null;
+        const maxMb = parseFloat(inp.getAttribute('data-max-mb') || '2');
+        const file = inp.files && inp.files[0] ? inp.files[0] : null;
+
+        if (!file) {
+            if (tile) tile.classList.remove('has-file', 'has-error');
+            if (msgBox) {
+                msgBox.className = 'js-file-msg d-none mt-2';
+                msgBox.textContent = '';
+            }
+            return;
+        }
+
+        const sizeMb = file.size / (1024 * 1024);
+        if (maxMb > 0 && file.size > maxMb * 1024 * 1024) {
+            inp.value = '';
+            if (tile) {
+                tile.classList.remove('has-file');
+                tile.classList.add('has-error');
+            }
+            const warnText = '⚠️ File size ' + sizeMb.toFixed(2) + ' MB hai! Kripya PDF/File ka size ' + maxMb + ' MB se kam karke dubara upload karein.';
+            if (msgBox) {
+                msgBox.className = 'js-file-msg alert alert-warning border-warning py-1.5 px-2.5 mt-2 mb-0 small fw-semibold text-danger';
+                msgBox.textContent = warnText;
+            }
+            alert('⚠️ Warning: File size ' + sizeMb.toFixed(2) + ' MB hai!\n\nKripya size ' + maxMb + ' MB se kam karke upload karein.');
+            return;
+        }
+
+        if (tile) {
+            tile.classList.remove('has-error');
+            tile.classList.add('has-file');
+        }
+        if (msgBox) {
+            msgBox.className = 'js-file-msg mt-2 small fw-semibold text-success';
+            msgBox.textContent = '✓ ' + file.name + ' (' + sizeMb.toFixed(2) + ' MB / ' + maxMb + ' MB OK)';
         }
     });
 
@@ -835,6 +878,12 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 if (el.type === 'file') {
                     if (!el.files || el.files.length === 0) {
                         badMsg = 'Please upload file';
+                    } else {
+                        const maxMb = parseFloat(el.getAttribute('data-max-mb') || '0');
+                        const f = el.files[0];
+                        if (maxMb > 0 && f && f.size > maxMb * 1024 * 1024) {
+                            badMsg = 'File size ' + (f.size / (1024 * 1024)).toFixed(2) + ' MB hai — kripya ' + maxMb + ' MB se kam karein';
+                        }
                     }
                 } else {
                     const val = String(el.value || '').trim();
