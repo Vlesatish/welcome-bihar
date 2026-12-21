@@ -739,7 +739,7 @@ class RationCardController
                         completed_at = NULL,
                         remarks = NULL,
                         updated_at = NOW()
-                    WHERE id = ? AND status IN ('COMPLETED', 'IN_PROCESS')
+                    WHERE id = ? AND status IN ('COMPLETED', 'IN_PROCESS', 'REJECTED')
                 ");
                 $upd->execute([$id]);
                 $_SESSION['flash_success'] = 'Ration Card application moved back to Pending queue.';

@@ -165,7 +165,7 @@ $search = (string)($search ?? '');
                                             Reject
                                         </button>
                                     <?php endif; ?>
-                                    <?php if ($isAdmin && in_array($st, ['COMPLETED', 'IN_PROCESS'], true)): ?>
+                                    <?php if ($isAdmin && in_array($st, ['COMPLETED', 'IN_PROCESS', 'REJECTED'], true)): ?>
                                         <form method="POST" action="/services/ration-card/status" class="d-inline" onsubmit="return confirm('Move this application back to PENDING queue?');">
                                             <?= csrf_field() ?>
                                             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
