@@ -1673,6 +1673,63 @@
       }) || null;
   }
 
+  function findHeaderHomeBrand() {
+    const allEls = Array.from(document.querySelectorAll('header a, header button, header div, header span, header p, header img, nav a, nav div, nav img, a, div, span, p, img'))
+      .filter((el) => !insideWidget(el) && isVisible(el));
+
+    const textHits = allEls.filter((el) => {
+      const r = el.getBoundingClientRect();
+      if (!r || r.width < 15 || r.height < 10 || r.top > 110 || r.left > 480) return false;
+      const t = norm(el.textContent || '');
+      return t.includes('ministry of consumer affairs')
+        || t.includes('department of food and public distribution')
+        || t.includes('government of india');
+    });
+
+    if (textHits.length) {
+      const clickable = textHits.find((el) => {
+        const tag = el.tagName;
+        if (tag === 'A' || tag === 'BUTTON' || el.getAttribute('role') === 'button') return true;
+        return window.getComputedStyle(el).cursor === 'pointer';
+      });
+      if (clickable) return clickable;
+      const leaf = textHits[textHits.length - 1];
+      return leaf.closest('a, button, [role="button"]') || leaf;
+    }
+
+    const logoImg = allEls.find((el) => {
+      if (el.tagName !== 'IMG') return false;
+      const r = el.getBoundingClientRect();
+      return r && r.width >= 16 && r.height >= 16 && r.top <= 100 && r.left <= 320;
+    });
+    if (logoImg) {
+      return logoImg.closest('a, button, [role="button"]') || logoImg;
+    }
+    return null;
+  }
+
+  async function navigateToSmartPdsHome() {
+    const brand = findHeaderHomeBrand();
+    if (brand) {
+      setStatus('🏠 Returning to Smart PDS Home page...');
+      brand.scrollIntoView({ block: 'center' });
+      brand.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      brand.click();
+      await sleep(700);
+      await clickAnyConfirmOkModal(1200);
+      const moved = await waitForCondition(() => !isHofDetailsPage() || isRcDashboardPage(), 4500, 200);
+      if (moved) return true;
+    }
+    const backBtn = findBackButton();
+    if (backBtn) {
+      backBtn.scrollIntoView({ block: 'center' });
+      backBtn.click();
+      await waitForCondition(() => isRcDashboardPage() || !isHofDetailsPage(), 4000, 200);
+      return true;
+    }
+    return false;
+  }
+
   function detectDuplicateUidError() {
     const text = getPageTextWithoutWidget();
     const dupMatch = text.match(/(?:duplicate\s+uid[\s\S]{0,300}|already\s+registered\s+under\s+rc[\s\S]{0,160}|uid\s+already\s+exists[\s\S]{0,200})/i);
@@ -1913,12 +1970,7 @@
         setActiveApp(null);
         renderBody();
         await sleep(1200);
-        const backBtn = findBackButton();
-        if (backBtn) {
-          backBtn.scrollIntoView({ block: 'center' });
-          backBtn.click();
-          await waitForCondition(() => isRcDashboardPage(), 4000, 200);
-        }
+        await navigateToSmartPdsHome();
         setTimeout(() => pollDashboardForNewApp(), 2000);
         return;
       }
@@ -2522,9 +2574,12 @@
       setStatus('Rejecting...');
       safeSendMessage({ type: 'REJECT_APP', id: activeApp.id, reason }, (res) => {
         if (res && res.success) {
-          setStatus('Rejected & refunded.');
+          setStatus('Rejected & refunded. Returning to Home...');
           setActiveApp(null);
           loadQueue();
+          if (!isRcDashboardPage()) {
+            navigateToSmartPdsHome();
+          }
         } else {
           setStatus((res && res.message) || 'Reject failed');
         }
@@ -2608,7 +2663,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v3.0</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v3.1</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
