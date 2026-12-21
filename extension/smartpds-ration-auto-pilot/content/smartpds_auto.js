@@ -161,6 +161,12 @@
       : tag === 'TEXTAREA'
         ? window.HTMLTextAreaElement.prototype
         : window.HTMLInputElement.prototype;
+    try {
+      const tracker = el._valueTracker;
+      if (tracker && typeof tracker.setValue === 'function') {
+        tracker.setValue('__wb_reset_' + Date.now());
+      }
+    } catch (_) {}
     const desc = Object.getOwnPropertyDescriptor(proto, 'value');
     if (desc && typeof desc.set === 'function') {
       desc.set.call(el, value);
@@ -182,7 +188,7 @@
     });
   }
 
-  function findControlsByLabel(patterns, selector = 'input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea') {
+  function findControlsByLabel(patterns, selector = 'input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea', includeDisabled = false) {
     const results = [];
     const seen = new Set();
 
@@ -210,7 +216,7 @@
           ctrl = parent.querySelector(selector);
         }
       }
-      if (ctrl && !seen.has(ctrl) && !insideWidget(ctrl) && !ctrl.disabled) {
+      if (ctrl && !seen.has(ctrl) && !insideWidget(ctrl) && (includeDisabled || !ctrl.disabled)) {
         seen.add(ctrl);
         results.push(ctrl);
       }
@@ -218,7 +224,7 @@
 
     // 2. Fallback: match by placeholder, aria-label, or name
     if (!results.length) {
-      const all = Array.from(document.querySelectorAll(selector)).filter((c) => !insideWidget(c) && !c.disabled);
+      const all = Array.from(document.querySelectorAll(selector)).filter((c) => !insideWidget(c) && (includeDisabled || !c.disabled));
       for (const c of all) {
         const meta = [c.getAttribute('aria-label'), c.getAttribute('placeholder'), c.getAttribute('name'), c.id].join(' ');
         if (matchAnyPattern(meta, patterns) && !seen.has(c)) {
@@ -245,6 +251,46 @@
     }
     el.focus();
     setNativeValue(el, v);
+    return true;
+  }
+
+  function fillAadhaarField(aadhaarValue) {
+    const clean = String(aadhaarValue || '').replace(/\D/g, '').slice(0, 12);
+    if (!clean) return false;
+
+    const sel = 'input:not([type="hidden"]):not([type="radio"]):not([type="checkbox"]):not([type="file"])';
+    let ctrls = findControlsByLabel(['Aadhaar Number', 'Aadhaar No', 'UID'], sel, true);
+    if (!ctrls.length) {
+      // Fallback: find any visible input whose name/id/placeholder hints aadhaar
+      ctrls = Array.from(document.querySelectorAll(sel)).filter((el) => {
+        if (insideWidget(el) || !isVisible(el)) return false;
+        const meta = norm([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' '));
+        return meta.includes('aadhaar') || meta.includes('aadhar') || meta.includes('uid');
+      });
+    }
+
+    const el = ctrls[0];
+    if (!el) return false;
+
+    // Unlock if Smart PDS marked Aadhaar input disabled/readOnly (e.g. stale or pre-filled value)
+    if (el.disabled || el.readOnly) {
+      el.disabled = false;
+      el.readOnly = false;
+      el.removeAttribute('disabled');
+      el.removeAttribute('readonly');
+      el.removeAttribute('aria-disabled');
+      el.style.pointerEvents = 'auto';
+      el.style.backgroundColor = '#ffffff';
+    }
+
+    el.focus();
+    setNativeValue(el, '');
+    setNativeValue(el, clean);
+    try {
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: clean, inputType: 'insertText' }));
+    } catch (_) {}
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));
     return true;
   }
 
@@ -1157,7 +1203,7 @@
       if (fillSelect(['Marital Status'], h.marital_status)) filled++;
       await sleep(250); // Let Marital Status unlock Spouse Name if Married
       if (h.spouse_name) fillText(['Spouse Name'], h.spouse_name);
-      if (fillText(['Aadhaar Number'], h.aadhaar_no)) filled++;
+      if (fillAadhaarField(h.aadhaar_no || app.hof_aadhaar)) filled++;
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
       if (h.email) fillText(['Email ID'], h.email);
       fillSelect(['Nationality'], h.nationality || 'Indian');
@@ -1210,8 +1256,11 @@
         await sleep(600);
       }
 
-      // Re-verify Caste Category + Consent + Photo after async uploads in case React re-rendered
+      // Re-verify Aadhaar + Caste Category + Consent + Photo after async uploads in case React re-rendered
       closeDatepicker();
+      if (h.aadhaar_no || app.hof_aadhaar) {
+        fillAadhaarField(h.aadhaar_no || app.hof_aadhaar);
+      }
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
       const casteSel = findCasteSelect();
       if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
@@ -1330,7 +1379,7 @@
         spouseName = String(app.hof_name || (app.hof && app.hof.full_name) || '').trim();
       }
       if (spouseName) fillText(['Spouse Name'], spouseName);
-      if (fillText(['Aadhaar Number'], m.aadhaar_no)) filled++;
+      if (fillAadhaarField(m.aadhaar_no)) filled++;
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
       fillSelect(['Nationality'], m.nationality || 'Indian');
       if (fillText(['Phone Number'], m.phone_no || app.hof_mobile)) filled++;
@@ -1380,6 +1429,7 @@
       }
 
       closeDatepicker();
+      if (m.aadhaar_no) fillAadhaarField(m.aadhaar_no);
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
       if (m.photo_url && !isPhotoUploaded()) {
         await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
@@ -1833,7 +1883,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.0</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.1</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
