@@ -252,9 +252,27 @@ $search = (string)($search ?? '');
 
             document.getElementById('rcViewTitle').textContent = (p.app_ref || 'Details') + ' · ' + (h.full_name || '');
 
-            let docLinks = Object.entries(d)
-                .filter(([, url]) => !!url)
-                .map(([k, url]) => '<a class="btn btn-xs btn-outline-primary me-1 mb-1" target="_blank" href="' + esc(url) + '">' + esc(k) + '</a>')
+            const docLabels = {
+                family_photo: 'Family Photo',
+                hof_photo: 'HOF Photo',
+                merged_doc: 'All Merged Documents',
+                address_proof: 'Address Proof',
+                hof_caste_doc: 'Caste Document',
+                other_doc: 'Other Document'
+            };
+            const seenUrls = new Set();
+            const docOrder = ['family_photo', 'merged_doc', 'hof_photo', 'address_proof', 'hof_caste_doc', 'other_doc'];
+            const orderedEntries = [
+                ...docOrder.filter(k => d[k]).map(k => [k, d[k]]),
+                ...Object.entries(d).filter(([k, u]) => u && !docOrder.includes(k))
+            ];
+            let docLinks = orderedEntries
+                .filter(([, url]) => {
+                    if (!url || seenUrls.has(url)) return false;
+                    seenUrls.add(url);
+                    return true;
+                })
+                .map(([k, url]) => '<a class="btn btn-xs btn-outline-primary me-1 mb-1" target="_blank" href="' + esc(url) + '">' + esc(docLabels[k] || k) + '</a>')
                 .join('') || '<span class="text-muted">None</span>';
 
             let membersHtml = mList.length

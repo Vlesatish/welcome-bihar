@@ -425,18 +425,35 @@ class RationCardController
                 'nfsa_kutcha_room'  => (($_POST['nfsa_kutcha_room'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
             ];
 
-            // 4. Process Main Uploads (Single Group Photo automatically powers HOF, Members & Family Photo)
+            // 4. Process Main Uploads
+            // - Single Group/Family Photo powers HOF Photo, All Members Photo & Family Photo
+            // - Single Merged Documents PDF/Image powers Caste Doc (non-General), Member Aadhaar/Birth & Address Proof
             $uploadedHofPhoto = $this->saveSingleUpload($_FILES['hof_photo'] ?? [], 'hof_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
             $uploadedFamilyPhoto = $this->saveSingleUpload($_FILES['family_photo_doc'] ?? [], 'family_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
+            $groupPhoto = $uploadedFamilyPhoto ?: $uploadedHofPhoto;
+
+            $uploadedMergedDoc = $this->saveSingleUpload($_FILES['merged_docs_file'] ?? [], 'merged_docs', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+            $uploadedAddrDoc = $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+            $uploadedCasteDoc = $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+            $masterDoc = $uploadedMergedDoc ?: $uploadedAddrDoc;
+
+            if (!$groupPhoto) {
+                throw new Exception('Family / Group Photo (JPG/PNG) is required.');
+            }
+            if (!$masterDoc) {
+                throw new Exception('All Merged Documents (Aadhaar + Caste + Awasiya + Income PDF/JPG) is required.');
+            }
+
             $docs = [
-                'hof_photo'        => $uploadedHofPhoto ?: $uploadedFamilyPhoto,
-                'hof_caste_doc'    => $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
-                'address_proof'    => $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
-                'family_photo'     => $uploadedFamilyPhoto ?: $uploadedHofPhoto,
-                'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles),
+                'hof_photo'        => $groupPhoto,
+                'family_photo'     => $groupPhoto,
+                'merged_doc'       => $masterDoc,
+                'hof_caste_doc'    => $isGeneralCaste ? null : ($uploadedCasteDoc ?: $masterDoc),
+                'address_proof'    => $uploadedAddrDoc ?: $masterDoc,
+                'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles),
             ];
 
-            // 5. Process Family Members (always reuse HOF mobile number if member mobile omitted)
+            // 5. Process Family Members (auto-reuse HOF mobile, Group Photo, and Merged Documents)
             $members = [];
             $mNames = $_POST['member_name'] ?? [];
             if (is_array($mNames)) {
@@ -455,8 +472,9 @@ class RationCardController
                     }
 
                     $mPhoto = $this->saveSingleUpload($this->extractNestedUpload('member_photo', (int)$idx), 'm' . ($idx + 1) . '_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
-                    $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles);
-                    $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 5, $trackedFiles);
+                    $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+                    $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 10, $trackedFiles);
+                    $memberDoc = $mAadhaarDoc ?: $masterDoc;
 
                     $members[] = [
                         'full_name'       => $mName,
@@ -477,9 +495,9 @@ class RationCardController
                         'mgnrega'         => 'No',
                         'critical_illness'=> 'No',
                         'disability'      => 'No',
-                        'photo'           => $mPhoto ?: ($docs['family_photo'] ?: $docs['hof_photo']),
-                        'aadhaar_doc'     => $mAadhaarDoc,
-                        'birth_cert_doc'  => $mBirthDoc ?: $mAadhaarDoc,
+                        'photo'           => $mPhoto ?: $groupPhoto,
+                        'aadhaar_doc'     => $memberDoc,
+                        'birth_cert_doc'  => $mBirthDoc ?: $memberDoc,
                     ];
                 }
             }
@@ -936,10 +954,34 @@ class RationCardController
             foreach ($docs as $k => $v) {
                 $absDocs[$k] = $toAbs(is_string($v) ? $v : null);
             }
+            $groupPhotoUrl = $absDocs['family_photo'] ?? $absDocs['hof_photo'] ?? null;
+            $masterDocUrl = $absDocs['merged_doc'] ?? $absDocs['address_proof'] ?? $absDocs['hof_caste_doc'] ?? null;
+            $hofCasteCat = trim((string)($form['hof']['caste_category'] ?? ''));
+            $isGenQueue = str_starts_with($hofCasteCat, '4-')
+                || str_starts_with($hofCasteCat, '6-')
+                || str_contains($hofCasteCat, 'सामान्य')
+                || stripos($hofCasteCat, 'general') !== false;
+
+            if (empty($absDocs['hof_photo']) && $groupPhotoUrl) {
+                $absDocs['hof_photo'] = $groupPhotoUrl;
+            }
+            if (empty($absDocs['family_photo']) && $groupPhotoUrl) {
+                $absDocs['family_photo'] = $groupPhotoUrl;
+            }
+            if (empty($absDocs['merged_doc']) && $masterDocUrl) {
+                $absDocs['merged_doc'] = $masterDocUrl;
+            }
+            if (empty($absDocs['address_proof']) && $masterDocUrl) {
+                $absDocs['address_proof'] = $masterDocUrl;
+            }
+            if (!$isGenQueue && empty($absDocs['hof_caste_doc']) && $masterDocUrl) {
+                $absDocs['hof_caste_doc'] = $masterDocUrl;
+            }
+
             foreach ($members as &$m) {
-                $m['photo_url'] = $toAbs($m['photo'] ?? null);
-                $m['aadhaar_doc_url'] = $toAbs($m['aadhaar_doc'] ?? null);
-                $m['birth_cert_doc_url'] = $toAbs($m['birth_cert_doc'] ?? null);
+                $m['photo_url'] = $toAbs($m['photo'] ?? null) ?: $groupPhotoUrl;
+                $m['aadhaar_doc_url'] = $toAbs($m['aadhaar_doc'] ?? null) ?: $masterDocUrl;
+                $m['birth_cert_doc_url'] = $toAbs($m['birth_cert_doc'] ?? null) ?: ($m['aadhaar_doc_url'] ?: $masterDocUrl);
             }
             unset($m);
 

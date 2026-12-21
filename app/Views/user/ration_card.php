@@ -457,41 +457,34 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 </div>
             </div>
 
-            <!-- ==================== 4. DOCUMENTS & GROUP PHOTO ==================== -->
+            <!-- ==================== 4. FAMILY PHOTO & MERGED DOCUMENTS ==================== -->
             <div class="rc-sec-card">
                 <div class="rc-sec-head">
                     <div class="rc-sec-head-left">
                         <span class="rc-sec-num rc-num-amber">4</span>
-                        <h2 class="rc-sec-heading">Group Photo &amp; Documents</h2>
+                        <h2 class="rc-sec-heading">Family Photo &amp; All Merged Documents</h2>
                     </div>
                 </div>
                 <div class="rc-sec-body">
                     <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="rc-upload-tile">
                                 <label class="rc-label d-flex align-items-center gap-1">
                                     <i class="bi bi-image text-primary"></i>
-                                    <span>Group Photo (JPG/PNG) <span class="rc-req">*</span></span>
+                                    <span>Family / Group Photo (JPG/PNG) <span class="rc-req">*</span></span>
                                 </label>
                                 <input type="file" name="family_photo_doc" class="form-control js-rc-file" accept=".jpg,.jpeg,.png" required>
+                                <div class="text-muted mt-1" style="font-size:0.72rem;">HOF, All Members &amp; Family Photo me yahi photo upload hoga</div>
                             </div>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <div class="rc-upload-tile">
                                 <label class="rc-label d-flex align-items-center gap-1">
-                                    <i class="bi bi-file-earmark-text text-indigo"></i>
-                                    <span>Address Proof (PDF/JPG/PNG) <span class="rc-req">*</span></span>
+                                    <i class="bi bi-file-earmark-pdf text-danger"></i>
+                                    <span>All Merged Documents (PDF/JPG/PNG) <span class="rc-req">*</span></span>
                                 </label>
-                                <input type="file" name="address_proof_doc" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png" required>
-                            </div>
-                        </div>
-                        <div class="col-md-4" id="rcCasteDocWrap">
-                            <div class="rc-upload-tile">
-                                <label class="rc-label d-flex align-items-center gap-1">
-                                    <i class="bi bi-file-earmark-check text-success"></i>
-                                    <span>Caste Document (PDF/JPG/PNG)</span>
-                                </label>
-                                <input type="file" name="hof_caste_doc" id="rcCasteDocInput" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png">
+                                <input type="file" name="merged_docs_file" class="form-control js-rc-file" accept=".pdf,.jpg,.jpeg,.png" required>
+                                <div class="text-muted mt-1" style="font-size:0.72rem;">All Family Aadhaar + Caste + Awasiya (Niwas) + Income ek PDF me merge karke upload karein</div>
                             </div>
                         </div>
                     </div>
@@ -586,7 +579,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                 <input type="text" name="member_aadhaar[]" class="form-control font-monospace js-digits" data-max="12" maxlength="12" inputmode="numeric" required>
             </div>
 
-            <div class="col-6 col-md-4">
+            <div class="col-6 col-md-6">
                 <label class="rc-label">Occupation</label>
                 <select name="member_occupation[]" class="form-select">
                     <option value="">Select</option>
@@ -595,7 +588,7 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-md-4">
+            <div class="col-6 col-md-6">
                 <label class="rc-label">Qualification</label>
                 <select name="member_qualification[]" class="form-select">
                     <option value="">Select</option>
@@ -603,10 +596,6 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
                         <option value="<?= e($q) ?>"><?= e($q) ?></option>
                     <?php endforeach; ?>
                 </select>
-            </div>
-            <div class="col-12 col-md-4">
-                <label class="rc-label">Aadhaar Document (PDF/JPG)</label>
-                <input type="file" name="member_aadhaar_doc[]" class="form-control" style="height:auto;padding:0.35rem 0.55rem;" accept=".pdf,.jpg,.jpeg,.png">
             </div>
             <input type="hidden" name="member_income[]" value="">
         </div>
@@ -719,12 +708,10 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
             .catch(() => {});
     }
 
-    // Caste Category -> Hide & disable Caste Cert No & Caste Doc for General (सामान्य)
+    // Caste Category -> Hide & disable Caste Cert No for General (सामान्य)
     const casteSel = document.getElementById('rcCasteCategory');
     const casteCertWrap = document.getElementById('rcCasteCertWrap');
-    const casteDocWrap = document.getElementById('rcCasteDocWrap');
     const casteCertInput = document.getElementById('rcCasteCertInput');
-    const casteDocInput = document.getElementById('rcCasteDocInput');
 
     function isGeneralCaste(val) {
         const v = String(val || '').trim();
@@ -735,18 +722,10 @@ $feeLabel = fmod($serviceFee, 1.0) == 0.0 ? number_format($serviceFee, 0) : numb
         if (!casteSel) return;
         const isGen = isGeneralCaste(casteSel.value);
         if (casteCertWrap) casteCertWrap.classList.toggle('d-none', isGen);
-        if (casteDocWrap) casteDocWrap.classList.toggle('d-none', isGen);
         if (casteCertInput) {
             casteCertInput.disabled = isGen;
             casteCertInput.required = !isGen;
             if (isGen) casteCertInput.value = '';
-        }
-        if (casteDocInput) {
-            casteDocInput.disabled = isGen;
-            if (isGen) {
-                casteDocInput.value = '';
-                casteDocInput.closest('.rc-upload-tile')?.classList.remove('has-file');
-            }
         }
     }
     if (casteSel) {

@@ -1334,10 +1334,18 @@
       let filesOk = 0;
       const notes = [];
       const usedInputs = new Set();
+      const hofPhotoUrl = d.hof_photo || d.family_photo || '';
+      const mergedDocUrl = d.merged_doc || d.address_proof || d.hof_caste_doc || '';
+      const casteValStr = String(h.caste_category || '').trim();
+      const isGeneralHof = casteValStr.startsWith('4-')
+        || casteValStr.startsWith('6-')
+        || casteValStr.includes('सामान्य')
+        || casteValStr.toLowerCase().includes('general');
+      const hofCasteDocUrl = isGeneralHof ? '' : (d.hof_caste_doc || mergedDocUrl);
 
-      if (d.hof_photo) {
+      if (hofPhotoUrl) {
         setStatus('Uploading HOF photograph...');
-        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], hofPhotoUrl, {
           kind: 'photo',
           fallbackIndex: 0,
           usedInputs
@@ -1345,9 +1353,9 @@
         if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
         await sleep(600);
       }
-      if (d.hof_caste_doc) {
+      if (hofCasteDocUrl) {
         setStatus('Uploading Caste document...');
-        const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], d.hof_caste_doc, {
+        const r2 = await attachFileByLabel(['Caste Category Document', 'Caste Document'], hofCasteDocUrl, {
           kind: 'doc',
           fallbackIndex: 1,
           usedInputs
@@ -1366,9 +1374,9 @@
       if (h.caste_category && (!casteSel || casteSel.selectedIndex <= 0)) {
         await fillCasteCategory(h.caste_category);
       }
-      if (d.hof_photo && !isPhotoUploaded()) {
+      if (hofPhotoUrl && !isPhotoUploaded()) {
         setStatus('Retrying HOF photograph upload...');
-        const retryPhoto = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], d.hof_photo, {
+        const retryPhoto = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], hofPhotoUrl, {
           kind: 'photo',
           fallbackIndex: 0
         });
@@ -1526,9 +1534,15 @@
       let filesOk = 0;
       const notes = [];
       const usedInputs = new Set();
-      if (m.photo_url) {
+      const d = app.documents || {};
+      const memPhotoUrl = m.photo_url || d.family_photo || d.hof_photo || '';
+      const mergedDocUrl = d.merged_doc || d.address_proof || d.hof_caste_doc || '';
+      const memAadhaarDocUrl = m.aadhaar_doc_url || mergedDocUrl;
+      const memBirthDocUrl = m.birth_cert_doc_url || memAadhaarDocUrl || mergedDocUrl;
+
+      if (memPhotoUrl) {
         setStatus(`Uploading Member #${idx + 1} photo...`);
-        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+        const r1 = await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], memPhotoUrl, {
           kind: 'photo',
           fallbackIndex: 0,
           usedInputs
@@ -1536,9 +1550,9 @@
         if (r1.ok) filesOk++; else notes.push('Photo:' + r1.reason);
         await sleep(600);
       }
-      if (m.aadhaar_doc_url) {
+      if (memAadhaarDocUrl) {
         setStatus(`Uploading Member #${idx + 1} Aadhaar...`);
-        const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], m.aadhaar_doc_url, {
+        const r2 = await attachFileByLabel(['Aadhaar Card Document', 'Aadhaar Document'], memAadhaarDocUrl, {
           kind: 'doc',
           fallbackIndex: 1,
           usedInputs
@@ -1546,9 +1560,9 @@
         if (r2.ok) filesOk++; else notes.push('Aadhaar:' + r2.reason);
         await sleep(600);
       }
-      if (m.birth_cert_doc_url) {
+      if (memBirthDocUrl) {
         setStatus(`Uploading Member #${idx + 1} Birth Cert...`);
-        const r3 = await attachFileByLabel(['Birth Certificate'], m.birth_cert_doc_url, {
+        const r3 = await attachFileByLabel(['Birth Certificate'], memBirthDocUrl, {
           kind: 'doc',
           fallbackIndex: 2,
           usedInputs
@@ -1560,8 +1574,8 @@
       closeDatepicker();
       if (m.aadhaar_no) fillAadhaarField(m.aadhaar_no);
       setCheckboxByLabel(['consent to the use of my aadhaar', 'aadhaar for identity verification'], true);
-      if (m.photo_url && !isPhotoUploaded()) {
-        await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], m.photo_url, {
+      if (memPhotoUrl && !isPhotoUploaded()) {
+        await attachFileByLabel(['Upload photograph', 'Upload Photo', 'Open Camera'], memPhotoUrl, {
           kind: 'photo',
           fallbackIndex: 0
         });
@@ -1751,9 +1765,13 @@
 
       let filesOk = 0;
       const usedInputs = new Set();
-      if (d.address_proof) {
+      const mergedDocUrl = d.merged_doc || d.address_proof || d.hof_caste_doc || '';
+      const addrDocUrl = d.address_proof || mergedDocUrl;
+      const famPhotoUrl = d.family_photo || d.hof_photo || '';
+
+      if (addrDocUrl) {
         setStatus('Uploading Address Proof...');
-        const r1 = await attachFileByLabel(['Address Proof'], d.address_proof, {
+        const r1 = await attachFileByLabel(['Address Proof'], addrDocUrl, {
           kind: 'doc',
           fallbackIndex: 0,
           usedInputs
@@ -1761,15 +1779,29 @@
         if (r1.ok) filesOk++; else notes.push('Addr:' + r1.reason);
         await sleep(600);
       }
-      if (d.family_photo) {
+      if (famPhotoUrl) {
         setStatus('Uploading Family photograph...');
-        const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], d.family_photo, {
+        const r2 = await attachFileByLabel(['Family photograph', 'Family photo'], famPhotoUrl, {
           kind: 'doc',
           fallbackIndex: 1,
           usedInputs
         });
         if (r2.ok) filesOk++; else notes.push('FamPhoto:' + r2.reason);
         await sleep(600);
+      }
+      if (mergedDocUrl) {
+        // Upload merged document to any remaining unused enclosure document inputs (e.g. Income / Residence / Other)
+        const extraDocInputs = Array.from(document.querySelectorAll('input[type="file"]'))
+          .filter((f) => !insideWidget(f) && !f.disabled && !usedInputs.has(f));
+        for (let ei = 0; ei < extraDocInputs.length; ei++) {
+          const rExtra = await attachFileByLabel(['Income', 'Residence', 'Aadhaar', 'Document', 'Enclosure'], mergedDocUrl, {
+            kind: 'doc',
+            fallbackIndex: 0,
+            usedInputs
+          });
+          if (rExtra.ok) filesOk++;
+          await sleep(500);
+        }
       }
 
       setStatus(`Step 4 Common filled (${filled} fields, ${filesOk} files)${notes.length ? ' [' + notes.join(', ') + ']' : ''}.`);
@@ -2057,7 +2089,7 @@
       <button type="button" class="wb-fab" id="wbFabBtn"><span>⚡</span><span>WB Ration Auto</span><span id="wbFabDot" style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#10b981;color:#fff;font-weight:800;">AUTO</span></button>
       <div class="wb-drawer" id="wbDrawer">
         <div class="wb-dhdr">
-          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.2</span></strong>
+          <strong style="font-size:13px;">⚡ Welcome Bihar · Smart PDS <span style="opacity:.75;font-size:10px;">v2.3</span></strong>
           <div style="display:flex;gap:6px;">
             <button type="button" id="wbRefreshBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">Refresh</button>
             <button type="button" id="wbCloseBtn" style="border:0;background:rgba(255,255,255,0.18);color:#fff;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
