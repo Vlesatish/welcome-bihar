@@ -362,14 +362,19 @@
         ?>
         <div class="col-12" id="pan-extension-settings">
             <div class="card border bg-white">
-                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
                         <i class="bi bi-puzzle text-primary"></i>
                         <span>PAN Chrome Extension Key</span>
                     </h2>
-                    <span class="badge <?= $effectiveWorkerKey !== '' ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning' ?>">
-                        <?= $effectiveWorkerKey !== '' ? 'Configured' : 'Not Set' ?>
-                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge <?= $effectiveWorkerKey !== '' ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning' ?>">
+                            <?= $effectiveWorkerKey !== '' ? 'Configured' : 'Not Set' ?>
+                        </span>
+                        <a href="/admin/pan-card-api" class="btn btn-sm btn-outline-dark fw-semibold py-0 px-2" style="font-size: 0.75rem;">
+                            <i class="bi bi-plug-fill text-primary me-1"></i>PAN Partner API &amp; Docs
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body p-3">
                     <div class="row g-2 align-items-end">

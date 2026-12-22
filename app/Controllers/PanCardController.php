@@ -7,6 +7,8 @@ use App\Config\Database;
 use App\Services\ApplicationCodeFieldService;
 use App\Services\AuditService;
 use App\Services\AuthService;
+use App\Services\PanCardApiService;
+use App\Services\PartnerApiHelper;
 use App\Services\WalletService;
 use Exception;
 use PDO;
@@ -184,22 +186,26 @@ class PanCardController
         }
 
         if ($search !== '') {
-            $where[] = "(a.app_ref LIKE :s1 OR a.applicant_name LIKE :s2 OR a.applicant_identifier LIKE :s3 OR a.applicant_mobile LIKE :s4)";
+            $where[] = "(a.app_ref LIKE :s1 OR a.applicant_name LIKE :s2 OR a.applicant_identifier LIKE :s3 OR a.applicant_mobile LIKE :s4 OR a.external_ref LIKE :s5 OR p.partner_name LIKE :s6)";
             $params[':s1'] = '%' . $search . '%';
             $params[':s2'] = '%' . $search . '%';
             $params[':s3'] = '%' . $search . '%';
             $params[':s4'] = '%' . $search . '%';
+            $params[':s5'] = '%' . $search . '%';
+            $params[':s6'] = '%' . $search . '%';
         }
 
         $whereSql = implode(' AND ', $where);
 
         $stmt = $this->db->prepare("
             SELECT a.*, u.name as retailer_name, u.mobile as retailer_mobile,
-                   d.name as district_name, b.name as block_name
+                   d.name as district_name, b.name as block_name,
+                   p.partner_name as api_partner_name
             FROM applications a
             LEFT JOIN users u ON u.id = a.user_id
             LEFT JOIN districts d ON d.id = a.district_id
             LEFT JOIN blocks b ON b.id = a.block_id
+            LEFT JOIN pan_card_api_partners p ON p.id = a.partner_id
             WHERE {$whereSql}
             ORDER BY a.id DESC
             LIMIT 100
@@ -281,28 +287,11 @@ class PanCardController
      */
     private function calculateAgeAtApplyDate(string $dobStr): ?int
     {
-        $clean = trim(str_replace('/', '-', $dobStr));
-        if ($clean === '') {
-            return null;
-        }
-        $dt = null;
-        if (preg_match('/^(\d{2})-(\d{2})-(\d{4})$/', $clean, $m)) {
-            $dt = \DateTimeImmutable::createFromFormat('!d-m-Y', $clean);
-        } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $clean, $m)) {
-            $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $clean);
-        }
-        if (!$dt) {
-            return null;
-        }
-        $today = new \DateTimeImmutable('today');
-        if ($dt > $today) {
-            return null;
-        }
-        return (int)$dt->diff($today)->y;
+        return PanCardApiService::calculateAgeAtApplyDate($dobStr);
     }
 
     /**
-     * Submit New Pan Card Application (Atomically debits ₹107.00 and uploads documents)
+     * Submit New Pan Card Application (Atomically debits fee and uploads documents)
      */
     public function apply(bool $correction = false): void
     {
@@ -310,6 +299,7 @@ class PanCardController
                   str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') ||
                   !empty($_POST['ajax']);
 
+        $trackedFiles = [];
         try {
             if (!AuthService::check()) {
                 throw new Exception('Please log in to submit application.');
@@ -321,94 +311,21 @@ class PanCardController
 
             $user = AuthService::user();
             $userId = (int)$user['id'];
-            $panDtRow = $this->db->query("SELECT id, fee_amount, distributor_commission, is_active FROM data_types WHERE code = 'pan_card' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-            if (!$panDtRow || (int)($panDtRow['is_active'] ?? 1) === 0) {
+            $cfg = PanCardApiService::getServiceConfig($this->db);
+            if (!$cfg['enabled']) {
                 throw new Exception('PAN Card service is currently disabled by administrator.');
             }
-            $panFee = ($panDtRow && (float)$panDtRow['fee_amount'] > 0) ? (float)$panDtRow['fee_amount'] : 107.00;
-            $distCommission = ($panDtRow && isset($panDtRow['distributor_commission'])) ? (float)$panDtRow['distributor_commission'] : 5.00;
-            $panDataTypeId = $panDtRow ? (int)$panDtRow['id'] : $this->getPanDataTypeId();
 
-            $label = $correction ? 'PAN Correction' : 'New Pan Card';
+            $panFee = (float)$cfg['fee'];
+            $details = [];
+            $correctionCommission = null;
             if ($correction) {
                 [$pricing, $details] = \App\Services\PanCorrection::quote($_POST);
                 $panFee = (float)$pricing['fee'];
+                $correctionCommission = (float)$pricing['commission'];
             }
 
-            // 1. Sanitize text fields
-            $fullName = trim((string)($_POST['full_name'] ?? ''));
-            $gender = trim((string)($_POST['gender'] ?? ''));
-            $dob = trim((string)($_POST['dob'] ?? ''));
-            $state = trim((string)($_POST['state'] ?? ''));
-            $aadhaarNo = preg_replace('/\D/', '', (string)($_POST['aadhaar_no'] ?? ''));
-            $mobileNo = preg_replace('/\D/', '', (string)($_POST['mobile_no'] ?? ''));
-            $emailId = strtolower(trim((string)($_POST['email_id'] ?? '')));
-            $fatherName = trim((string)($_POST['father_name'] ?? ''));
-            $motherName = trim((string)($_POST['mother_name'] ?? ''));
-            $husbandName = trim((string)($_POST['husband_name'] ?? ''));
-            $village = trim((string)($_POST['village'] ?? ''));
-            $postOffice = trim((string)($_POST['post_office'] ?? ''));
-            $blockName = trim((string)($_POST['block_name'] ?? ''));
-            $districtName = trim((string)($_POST['district_name'] ?? ''));
-            $pincode = preg_replace('/\D/', '', (string)($_POST['pincode'] ?? ''));
-            $minorGuardianType = strtoupper(trim((string)($_POST['minor_guardian_type'] ?? 'FATHER')));
-            if (!in_array($minorGuardianType, ['FATHER', 'MOTHER'], true)) {
-                $minorGuardianType = 'FATHER';
-            }
-            $fatherAadhaarNo = preg_replace('/\D/', '', (string)($_POST['father_aadhaar_no'] ?? ''));
-            $ageAtApply = $this->calculateAgeAtApplyDate($dob);
-            $isMinorApplicant = ($ageAtApply !== null && $ageAtApply < 18);
-
-            // 2. Validate mandatory fields
-            if (mb_strlen($fullName) < 2) {
-                throw new Exception('FULL NAME is required (minimum 2 characters).');
-            }
-            if (!in_array($gender, ['Male', 'Female', 'Transgender'], true)) {
-                throw new Exception('Please select a valid GENDER (Male, Female, or Transgender).');
-            }
-            if (empty($dob)) {
-                throw new Exception('DATE OF BIRTH is required.');
-            }
-            if (empty($state)) {
-                throw new Exception('Please select STATE.');
-            }
-            if (strlen($aadhaarNo) !== 12) {
-                throw new Exception('AADHAAR NO must be exactly 12 digits.');
-            }
-            if (strlen($mobileNo) !== 10) {
-                throw new Exception('MOBILE NO must be exactly 10 digits.');
-            }
-            if (empty($emailId) || !filter_var($emailId, FILTER_VALIDATE_EMAIL)) {
-                throw new Exception('Valid EMAIL ID is required to deliver E-Pan Card.');
-            }
-            if (mb_strlen($fatherName) < 2) {
-                throw new Exception('FATHER NAME is required.');
-            }
-            if (mb_strlen($motherName) < 2) {
-                throw new Exception('MOTHER NAME is required.');
-            }
-            if (empty($village)) {
-                throw new Exception('VILLAGE is required.');
-            }
-            if (empty($postOffice)) {
-                throw new Exception('POST OFFICE is required.');
-            }
-            if (empty($blockName)) {
-                throw new Exception('BLOCK NAME is required.');
-            }
-            if (empty($districtName)) {
-                throw new Exception('DISTRICT NAME is required.');
-            }
-            if (strlen($pincode) !== 6) {
-                throw new Exception('PINCODE must be exactly 6 digits.');
-            }
-            if ($isMinorApplicant && strlen($fatherAadhaarNo) !== 12) {
-                $guardianLabel = ($minorGuardianType === 'MOTHER') ? 'MOTHER' : 'FATHER';
-                throw new Exception("Minor Case (Age under 18): {$guardianLabel} AADHAAR NO must be exactly 12 digits.");
-            }
-
-            // 3. Process File Uploads (Photo, Signature, Aadhar Card, Date Of Birth Proof [Optional])
-            $trackedFiles = [];
+            // Validate and store uploads (Photo, Signature, Aadhar Card, optional DOB Proof & Old PAN)
             $photoPath = $this->saveUploadedDocument('photo', 'Photo', ['jpg', 'jpeg', 'png'], 2, $trackedFiles);
             $sigPath = $this->saveUploadedDocument('signature', 'Signature', ['jpg', 'jpeg', 'png'], 2, $trackedFiles);
             $aadharPath = $this->saveUploadedDocument('aadhar_card', 'Aadhar Card', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
@@ -417,7 +334,6 @@ class PanCardController
             if (empty($photoPath)) throw new Exception('PHOTO is required (JPG, PNG max 2MB).');
             if (empty($sigPath)) throw new Exception('SIGNATURE is required (JPG, PNG max 2MB).');
             if (empty($aadharPath)) throw new Exception('AADHAR CARD is required (PDF, JPG, PNG max 2MB).');
-            // Date of birth proof / PAN Form is optional (defaults to standard format in auto-pilot if omitted)
 
             if ($correction) {
                 $error = $_FILES['old_pan']['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -425,232 +341,46 @@ class PanCardController
                     throw new Exception('Old PAN upload failed. Please select a file up to 2 MB.');
                 }
                 if ($error === UPLOAD_ERR_OK) {
-                    $oldPan = $this->saveUploadedDocument('old_pan', 'Old PAN Card', ['pdf','jpg','jpeg','png'], 2, $trackedFiles);
+                    $oldPan = $this->saveUploadedDocument('old_pan', 'Old PAN Card', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
                     if ($oldPan) {
                         $details['old_pan'] = $oldPan;
                     }
                 }
             }
 
-            // 4. Wallet Balance Verification
+            $norm = PanCardApiService::validateAndNormalizePayload($_POST, $photoPath, $sigPath, $aadharPath, $panFormPath);
             $isAdmin = in_array($user['role'] ?? '', ['ADMIN', 'SUPER_ADMIN'], true);
-            $currentBalance = WalletService::getBalance($userId);
-            if (!$isAdmin && $currentBalance < $panFee) {
-                throw new Exception("Insufficient wallet balance (Available: ₹" . number_format($currentBalance, 2) . ", Required: ₹" . number_format($panFee, 2) . "). Please recharge your wallet first.");
-            }
 
-            // 5. Begin DB Transaction
-            $this->db->beginTransaction();
-
-            $this->checkDuplicate($panDataTypeId, $aadhaarNo, $correction ? $details['existing_pan'] : null);
-            $appRef = ($correction ? 'WB-COR-' : 'WB-') . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
-            $parentDistributorId = !empty($user['parent_distributor_id']) ? (int)$user['parent_distributor_id'] : null;
-
-            if ($user['role'] === 'DISTRIBUTOR') {
-                $parentDistributorId = $userId;
-                $distCommission = 5.00;
-            } elseif ($parentDistributorId) {
-                $rate = $this->db->prepare("SELECT r.amount FROM users u LEFT JOIN distributor_rates r ON r.user_id=u.id
-                    WHERE u.id=? AND u.role='DISTRIBUTOR' AND u.status='ACTIVE'");
-                $rate->execute([$parentDistributorId]);
-                $partner = $rate->fetch(PDO::FETCH_ASSOC);
-                if (!$partner || $isAdmin || $parentDistributorId === (int)$userId) $parentDistributorId = null;
-                $distCommission = (float)($partner['amount'] ?? $distCommission);
-            }
-
-            if ($correction) $distCommission = (float)$pricing['commission'];
-
-            // Debit Wallet (Admins test for free without wallet deduction)
-            if (!$isAdmin) {
-                $debitRes = WalletService::debit(
-                    $userId,
-                    $panFee,
-                    'APPLICATION_FEE_DEBIT',
-                    'APPLICATION',
-                    $appRef,
-                    'PANCARD_DEBIT_' . $appRef . '_' . time(),
-                    "{$label} Application Fee (Ref: {$appRef})",
-                    "{$label} आवेदन शुल्क (Ref: {$appRef})",
-                    "Pan card application for {$fullName} ({$aadhaarNo})",
-                    $userId
-                );
-            }
-
-            // Resolve district_id and block_id (required by applications schema)
-            $resolvedDistId = null;
-            if (!empty($districtName)) {
-                $dStmt = $this->db->prepare("SELECT id FROM districts WHERE name LIKE ? OR name_hi LIKE ? LIMIT 1");
-                $dStmt->execute(['%' . $districtName . '%', '%' . $districtName . '%']);
-                $resolvedDistId = $dStmt->fetchColumn() ?: null;
-            }
-            if (!$resolvedDistId && !empty($user['profile_district_id'])) {
-                $resolvedDistId = (int)$user['profile_district_id'];
-            }
-            if (!$resolvedDistId) {
-                $resolvedDistId = (int)($this->db->query("SELECT id FROM districts LIMIT 1")->fetchColumn() ?: 1);
-            }
-
-            $resolvedBlockId = null;
-            if (!empty($blockName) && $resolvedDistId) {
-                $bStmt = $this->db->prepare("SELECT id FROM blocks WHERE district_id = ? AND (name LIKE ? OR name_hi LIKE ?) LIMIT 1");
-                $bStmt->execute([$resolvedDistId, '%' . $blockName . '%', '%' . $blockName . '%']);
-                $resolvedBlockId = $bStmt->fetchColumn() ?: null;
-            }
-            if (!$resolvedBlockId && !empty($blockName)) {
-                $bAnyStmt = $this->db->prepare("SELECT id, district_id FROM blocks WHERE name LIKE ? OR name_hi LIKE ? LIMIT 1");
-                $bAnyStmt->execute(['%' . $blockName . '%', '%' . $blockName . '%']);
-                $bRow = $bAnyStmt->fetch(PDO::FETCH_ASSOC);
-                if ($bRow) {
-                    $resolvedBlockId = (int)$bRow['id'];
-                    $resolvedDistId = (int)$bRow['district_id'];
-                }
-            }
-            if (!$resolvedBlockId && !empty($user['profile_block_id'])) {
-                $resolvedBlockId = (int)$user['profile_block_id'];
-            }
-            if (!$resolvedBlockId) {
-                $bFallback = $this->db->prepare("SELECT id FROM blocks WHERE district_id = ? LIMIT 1");
-                $bFallback->execute([$resolvedDistId]);
-                $resolvedBlockId = (int)($bFallback->fetchColumn() ?: 1);
-            }
-
-            // Resolve assigned operator via StaffRoutingService
-            $assignedOperatorId = \App\Services\StaffRoutingService::resolveOperatorForApplication(
-                $resolvedDistId,
-                $resolvedBlockId,
-                'PAN_CARD',
-                $this->db
-            );
-            $assignmentMethod = $assignedOperatorId ? 'AUTO' : 'UNASSIGNED';
-
-            // Insert into applications table
-            $insApp = $this->db->prepare("
-                INSERT INTO applications (
-                    app_ref, user_id, distributor_id, data_type_id, application_code,
-                    assigned_operator_id, assigned_at, assignment_method,
-                    district_id, block_id, applicant_name, applicant_mobile, applicant_identifier,
-                    fee_debited, commission_credited, status, remarks, is_locked, created_at, updated_at
-                ) VALUES (
-                    ?, ?, ?, ?, 'PAN_CARD',
-                    ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?, 'PENDING', ?, 1, NOW(), NOW()
-                )
-            ");
-            $insApp->execute([
-                $appRef,
-                $userId,
-                $parentDistributorId,
-                $panDataTypeId,
-                $assignedOperatorId,
-                $assignedOperatorId ? date('Y-m-d H:i:s') : null,
-                $assignmentMethod,
-                $resolvedDistId,
-                $resolvedBlockId,
-                $fullName,
-                $mobileNo,
-                $aadhaarNo,
-                $panFee,
-                $parentDistributorId ? $distCommission : 0.00,
-                "{$label} - Village: {$village}, PO: {$postOffice}, Block: {$blockName}, Dist: {$districtName}, PIN: {$pincode}"
+            $saved = PanCardApiService::persistApplication($this->db, $norm, $user, [
+                'data_type_id'          => (int)$cfg['data_type_id'],
+                'fee'                   => $panFee,
+                'dist_commission'       => (float)$cfg['distributor_commission'],
+                'skip_wallet_debit'     => $isAdmin,
+                'correction'            => $correction,
+                'extra_fields'          => $details,
+                'correction_commission' => $correctionCommission,
             ]);
-            $appId = (int)$this->db->lastInsertId();
 
-            if ($assignedOperatorId) {
-                \App\Services\StaffRoutingService::recordAssignment(
-                    $appId,
-                    $assignedOperatorId,
-                    'PAN_CARD',
-                    'AUTO',
-                    $userId,
-                    "Automatic staff routing for {$label}",
-                    $this->db
-                );
-            }
-
-            // Prepare all 19 field values to insert
-            $fieldData = [
-                'full_name' => $fullName,
-                'gender' => $gender,
-                'dob' => $dob,
-                'state' => $state,
-                'aadhaar_no' => $aadhaarNo,
-                'mobile_no' => $mobileNo,
-                'email_id' => $emailId,
-                'father_name' => $fatherName,
-                'mother_name' => $motherName,
-                'husband_name' => $husbandName,
-                'village' => $village,
-                'post_office' => $postOffice,
-                'block_name' => $blockName,
-                'district_name' => $districtName,
-                'pincode' => $pincode,
-                'photo' => $photoPath,
-                'signature' => $sigPath,
-                'aadhar_card' => $aadharPath,
-                'pan_form' => $panFormPath,
-                'is_minor' => $isMinorApplicant ? '1' : '0',
-                'minor_guardian_type' => $isMinorApplicant ? $minorGuardianType : '',
-                'father_aadhaar_no' => $isMinorApplicant ? $fatherAadhaarNo : ''
-            ];
-
-            if ($correction) $fieldData += $details;
-
-            // Fetch code_field_ids for PAN_CARD
-            $cfStmt = $this->db->prepare("
-                SELECT id, field_name FROM application_code_fields
-                WHERE application_code = 'PAN_CARD'
-            ");
-            $cfStmt->execute();
-            $codeFieldMap = $cfStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
-
-            $insFv = $this->db->prepare("
-                INSERT INTO application_field_values (application_id, field_id, code_field_id, field_name, field_value, created_at)
-                VALUES (?, NULL, ?, ?, ?, NOW())
-            ");
-
-            foreach ($fieldData as $fKey => $fVal) {
-                $cfId = $codeFieldMap[$fKey] ?? null;
-                $insFv->execute([$appId, $cfId, $fKey, (string)$fVal]);
-            }
-
-            // Insert initial status history
-            $this->db->prepare("
-                INSERT INTO application_status_history (
-                    application_id, from_status, to_status, actor_user_id, actor_name, actor_role, remarks, created_at
-                ) VALUES (
-                    ?, 'NONE', 'PENDING', ?, ?, ?, '{$label} submitted. Pending operator verification.', NOW()
-                )
-            ")->execute([$appId, $userId, $user['name'] ?? 'User', $user['role'] ?? 'USER']);
-
-            // Audit
-            AuditService::log('PANCARD_APPLICATION_SUBMITTED', 'APPLICATION', (string)$appId, [
-                'app_ref' => $appRef,
-                'applicant_name' => $fullName,
-                'aadhaar_no' => $aadhaarNo,
-                'mobile_no' => $mobileNo,
-                'fee_debited' => $panFee
-            ], $userId, $user['role']);
-
-            $this->db->commit();
-
-            $newBal = WalletService::getBalance($userId);
+            $appId = (int)$saved['id'];
+            $appRef = (string)$saved['app_ref'];
+            $newBal = (float)$saved['wallet_balance'];
+            $chargedFee = (float)$saved['fee_charged'];
 
             if ($isJson) {
                 header('Content-Type: application/json');
                 echo json_encode([
-                    'success' => true,
-                    'app_id' => $appId,
-                    'app_ref' => $appRef,
-                    'new_balance' => $newBal,
+                    'success'      => true,
+                    'app_id'       => $appId,
+                    'app_ref'      => $appRef,
+                    'new_balance'  => $newBal,
                     'redirect_url' => self::listUrl($correction),
-                    'message' => "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($panFee, 2) . " debited from wallet."
+                    'message'      => "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($chargedFee, 2) . " debited from wallet."
                 ]);
                 exit;
             }
 
-            $_SESSION['flash_success'] = "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($panFee, 2) . " debited from wallet.";
-            header('Location: '.self::listUrl($correction));
+            $_SESSION['flash_success'] = "Pan Card application #{$appRef} submitted successfully! ₹" . number_format($chargedFee, 2) . " debited from wallet.";
+            header('Location: ' . self::listUrl($correction));
             exit;
 
         } catch (\Throwable $e) {
@@ -658,7 +388,6 @@ class PanCardController
                 $this->db->rollBack();
             }
 
-            // Clean up stored files if any
             if (!empty($trackedFiles)) {
                 ApplicationCodeFieldService::cleanupTrackedFiles($trackedFiles);
             }
@@ -684,29 +413,7 @@ class PanCardController
      */
     private function validateFileMimeAndExt(string $binaryOrPath, bool $isPath, string $ext, array $allowedExts, string $label): void
     {
-        if (!in_array($ext, $allowedExts, true)) {
-            throw new Exception("Invalid file extension '.{$ext}' for {$label}. Allowed: " . implode(', ', $allowedExts));
-        }
-
-        $allowedMimeMap = [
-            'pdf'  => ['application/pdf'],
-            'jpg'  => ['image/jpeg'],
-            'jpeg' => ['image/jpeg'],
-            'png'  => ['image/png'],
-            'webp' => ['image/webp'],
-        ];
-
-        if (function_exists('finfo_open')) {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $detectedMime = $finfo ? ($isPath ? finfo_file($finfo, $binaryOrPath) : finfo_buffer($finfo, $binaryOrPath)) : false;
-            if ($finfo) {
-                finfo_close($finfo);
-            }
-            $expectedMimes = $allowedMimeMap[$ext] ?? [];
-            if ($detectedMime !== false && !empty($expectedMimes) && !in_array(strtolower((string)$detectedMime), $expectedMimes, true)) {
-                throw new Exception("File content for {$label} does not match '.{$ext}' format (detected: {$detectedMime}).");
-            }
-        }
+        PartnerApiHelper::validateBinaryMime($binaryOrPath, $isPath, $ext, $allowedExts, $label);
     }
 
     /**
@@ -1578,6 +1285,8 @@ class PanCardController
         } catch (\Throwable $e) {
             error_log('PAN attach-receipt field upsert error: ' . $e->getMessage());
         }
+
+        PanCardApiService::dispatchPartnerWebhook($this->db, $appId, 'pan_card.receipt_attached');
 
         echo json_encode([
             'success' => true,

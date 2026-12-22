@@ -116,6 +116,13 @@ trait PanReviewTrait
                 VALUES(?,?,?,?,?,?,?)")->execute([$id,$app['status'],$next,$uid,$user['name'],$user['role'],$note]);
             NotificationService::create($recipient,$title,$app['app_ref'].' · '.$title,'INFO',$url.'?search='.urlencode($app['app_ref']));
             $db->commit();
+            if (!$correction) {
+                \App\Services\PanCardApiService::dispatchPartnerWebhook(
+                    $db,
+                    $id,
+                    $next === 'UNDER_REVIEW' ? 'pan_card.objection' : 'pan_card.resubmitted'
+                );
+            }
             return $url;
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();

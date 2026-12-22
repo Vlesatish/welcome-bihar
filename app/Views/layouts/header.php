@@ -156,6 +156,10 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <span>Aadhaar to PAN</span>
                     <span class="wb-new-blink"><span class="wb-new-blink-dot"></span>NEW</span>
                 </a>
+                <a class="wb-sidebar-link <?= strpos($currentUri, '/admin/pan-card-api') === 0 ? 'active' : '' ?>" href="/admin/pan-card-api">
+                    <i class="bi bi-plug-fill text-info"></i>
+                    <span>PAN Partner API</span>
+                </a>
                 <div class="wb-nav-header">Ration Card</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/services/ration-card' ? 'active' : '' ?>" href="/services/ration-card">
                     <i class="bi bi-card-heading text-info"></i>

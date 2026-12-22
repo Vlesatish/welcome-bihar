@@ -446,6 +446,11 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php if ($isAdmin): ?>
+                <?php if (!$correction): ?>
+                    <a href="/admin/pan-card-api" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-bold shadow-2xs">
+                        <i class="bi bi-plug-fill me-1"></i> Partner API &amp; Docs
+                    </a>
+                <?php endif; ?>
                 <a href="/services/pan-processor" class="btn btn-sm btn-dark rounded-pill px-3 fw-bold shadow-2xs">
                     <i class="bi bi-file-earmark-pdf-fill text-warning me-1"></i> PAN Form Processor
                 </a>
@@ -556,7 +561,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                         $statusBorderClass = 'status-rejected';
                     }
                 ?>
-                <div class="req-card <?= $statusBorderClass ?>" id="row-app-<?= (int)$req['id'] ?>" data-app="<?= htmlspecialchars(json_encode($req), ENT_QUOTES, 'UTF-8') ?>" data-ref="<?= e($req['app_ref']) ?>" data-name="<?= e(strtolower($req['applicant_name'] ?? '')) ?>" data-pan="<?= e($req['fields']['existing_pan'] ?? '') ?>" data-aadhar="<?= e($req['applicant_identifier'] ?? '') ?>">
+                <div class="req-card <?= $statusBorderClass ?>" id="row-app-<?= (int)$req['id'] ?>" data-app="<?= htmlspecialchars(json_encode($req), ENT_QUOTES, 'UTF-8') ?>" data-ref="<?= e($req['app_ref']) ?>" data-name="<?= e(strtolower($req['applicant_name'] ?? '')) ?>" data-pan="<?= e($req['fields']['existing_pan'] ?? '') ?>" data-aadhar="<?= e($req['applicant_identifier'] ?? '') ?>" data-extref="<?= e(strtolower($req['external_ref'] ?? '')) ?>" data-partner="<?= e(strtolower($req['api_partner_name'] ?? '')) ?>">
                     <!-- Card Header (matching Image 1) -->
                     <div class="req-card-header bg-white d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -576,6 +581,16 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             <span class="badge bg-secondary-subtle text-secondary border px-2 py-0.5" style="font-size: 0.70rem;">
                                 PAN
                             </span>
+                            <?php if (!empty($req['api_partner_name'])): ?>
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-0.5" style="font-size: 0.70rem;">
+                                    <i class="bi bi-plug-fill me-1"></i>API: <?= e($req['api_partner_name']) ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($req['external_ref'])): ?>
+                                <span class="badge bg-light text-dark border font-monospace px-2 py-0.5" style="font-size: 0.70rem;">
+                                    Ext: <?= e($req['external_ref']) ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <?php if (!empty($resultFile)): ?>
@@ -1142,7 +1157,9 @@ function handleFilterSearch(query) {
         const ref = (card.getAttribute('data-ref') || '').toLowerCase();
         const name = (card.getAttribute('data-name') || '').toLowerCase();
         const aadhar = (card.getAttribute('data-aadhar') || '').toLowerCase();
-        if (query === '' || ref.includes(query) || name.includes(query) || (card.dataset.pan || '').toLowerCase().includes(query) || aadhar.includes(query)) {
+        const extref = (card.getAttribute('data-extref') || '').toLowerCase();
+        const partner = (card.getAttribute('data-partner') || '').toLowerCase();
+        if (query === '' || ref.includes(query) || name.includes(query) || (card.dataset.pan || '').toLowerCase().includes(query) || aadhar.includes(query) || extref.includes(query) || partner.includes(query)) {
             card.style.display = 'block';
         } else {
             card.style.display = 'none';

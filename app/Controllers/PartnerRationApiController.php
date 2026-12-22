@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Config\Config;
 use App\Config\Database;
-use App\Services\AuditService;
 use App\Services\AuthService;
+use App\Services\PartnerApiHelper;
 use App\Services\RationCardApiService;
 use App\Services\WalletService;
 use Exception;
@@ -18,6 +17,9 @@ use PDO;
  */
 class PartnerRationApiController
 {
+    private const PARTNER_TABLE = 'ration_card_api_partners';
+    private const ADMIN_ROUTE = '/admin/ration-card-api';
+
     private PDO $db;
 
     public function __construct()
@@ -25,169 +27,46 @@ class PartnerRationApiController
         $this->db = Database::getConnection();
     }
 
-    /**
-     * Send CORS headers for API endpoints and handle preflight OPTIONS cleanly.
-     */
     private function sendCors(string $methods = 'GET, POST, OPTIONS'): void
     {
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: ' . $methods);
-        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Api-Key, Accept');
-        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
-            http_response_code(204);
-            exit;
-        }
+        PartnerApiHelper::sendCors($methods);
     }
 
     /**
-     * Emit a JSON response and halt execution.
-     *
      * @param array<string, mixed> $payload
      */
     private function json(array $payload, int $code = 200): void
     {
-        http_response_code($code);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($payload, JSON_UNESCAPED_UNICODE);
-        exit;
+        PartnerApiHelper::jsonResponse($payload, $code);
     }
 
     /**
-     * Extract Partner API Key from X-Api-Key header, Bearer token, query param, or parsed body.
-     *
-     * @param array<string, mixed> $bodyInput
-     */
-    private function extractApiKey(array $bodyInput = []): string
-    {
-        $candidates = [
-            $_SERVER['HTTP_X_API_KEY'] ?? '',
-            $_SERVER['REDIRECT_HTTP_X_API_KEY'] ?? '',
-        ];
-
-        $authHdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-        if ($authHdr === '' && function_exists('getallheaders')) {
-            foreach ((getallheaders() ?: []) as $hk => $hv) {
-                if (strcasecmp((string)$hk, 'X-Api-Key') === 0) {
-                    $candidates[] = (string)$hv;
-                } elseif (strcasecmp((string)$hk, 'Authorization') === 0) {
-                    $authHdr = (string)$hv;
-                }
-            }
-        }
-        if (preg_match('/^\s*Bearer\s+(.+)$/i', $authHdr, $m)) {
-            $candidates[] = $m[1];
-        }
-        $candidates[] = $_GET['api_key'] ?? '';
-        $candidates[] = $bodyInput['api_key'] ?? '';
-
-        foreach ($candidates as $c) {
-            $trimmed = trim((string)$c);
-            if ($trimmed !== '') {
-                return $trimmed;
-            }
-        }
-        return '';
-    }
-
-    /**
-     * Authenticate external partner API request and resolve effective wallet user & fee.
-     *
      * @param array<string, mixed> $bodyInput
      * @return array<string, mixed>
      */
     private function authenticatePartner(array $bodyInput = []): array
     {
-        $apiKey = $this->extractApiKey($bodyInput);
-        if ($apiKey === '') {
-            $this->json(['success' => false, 'message' => 'Missing API key. Send X-Api-Key header or Authorization: Bearer <key>.'], 401);
-        }
-
-        $stmt = $this->db->prepare("
-            SELECT p.*, u.role AS linked_role, u.status AS linked_status, u.name AS linked_name
-            FROM ration_card_api_partners p
-            LEFT JOIN users u ON u.id = p.user_id
-            WHERE p.api_key = ?
-            LIMIT 1
-        ");
-        $stmt->execute([$apiKey]);
-        $partner = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$partner || (int)$partner['is_active'] !== 1) {
-            $this->json(['success' => false, 'message' => 'Invalid or disabled Partner API key.'], 401);
-        }
-
-        $resolvedUserId = (int)($partner['user_id'] ?? 0);
-        $resolvedRole = (string)($partner['linked_role'] ?? '');
-        if ($resolvedUserId > 0) {
-            if (strtoupper((string)$partner['linked_status']) !== 'ACTIVE') {
-                $this->json(['success' => false, 'message' => 'Linked Welcome Bihar user account is inactive or suspended.'], 403);
-            }
-        } else {
-            $adminRow = $this->db->query("SELECT id, role FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-            if (!$adminRow) {
-                $this->json(['success' => false, 'message' => 'No active system admin account available.'], 500);
-            }
-            $resolvedUserId = (int)$adminRow['id'];
-            $resolvedRole = (string)$adminRow['role'];
-        }
-
         $cfg = RationCardApiService::getSettings($this->db);
-        if ($partner['custom_fee'] !== null && is_numeric($partner['custom_fee'])) {
-            $effectiveFee = max(0.00, round((float)$partner['custom_fee'], 2));
-        } elseif ($resolvedRole === 'ADMIN') {
-            $effectiveFee = 0.00;
-        } else {
-            $effectiveFee = $cfg['fee'];
-        }
-
-        $partner['resolved_user_id'] = $resolvedUserId;
-        $partner['resolved_role'] = $resolvedRole ?: 'USER';
-        $partner['effective_fee'] = $effectiveFee;
-        $partner['service_enabled'] = $cfg['enabled'];
-
-        return $partner;
+        return PartnerApiHelper::authenticatePartner(
+            $this->db,
+            self::PARTNER_TABLE,
+            (float)$cfg['fee'],
+            (bool)$cfg['enabled'],
+            $bodyInput
+        );
     }
 
-    /**
-     * Build the current portal base URL cleanly.
-     */
     private function currentBaseUrl(): string
     {
-        $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if ($host === '') {
-            return rtrim(Config::baseUrl(), '/');
-        }
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
-        return ($isHttps ? 'https://' : 'http://') . $host;
+        return PartnerApiHelper::currentBaseUrl();
     }
 
     /**
-     * Read JSON body or multipart $_POST cleanly, decoding JSON strings inside multipart fields.
-     *
      * @return array<string, mixed>
      */
     private function parseRequestBody(): array
     {
-        $raw = (string)file_get_contents('php://input');
-        $contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
-        if ($raw !== '' && str_contains($contentType, 'application/json')) {
-            $decoded = json_decode($raw, true);
-            if (is_array($decoded)) {
-                return $decoded;
-            }
-        }
-
-        $data = $_POST;
-        foreach (['hof', 'address', 'common', 'members'] as $jsonKey) {
-            if (isset($data[$jsonKey]) && is_string($data[$jsonKey])) {
-                $parsed = json_decode($data[$jsonKey], true);
-                if (is_array($parsed)) {
-                    $data[$jsonKey] = $parsed;
-                }
-            }
-        }
-        return $data;
+        return PartnerApiHelper::parseRequestBody(['hof', 'address', 'common', 'members']);
     }
 
     // ==================== EXTERNAL PARTNER REST API v1 ====================
@@ -501,67 +380,20 @@ class PartnerRationApiController
         $stmt->execute([(int)$partner['id'], $appRef]);
         $relPath = trim((string)($stmt->fetchColumn() ?: ''));
 
-        if ($relPath === '' || str_contains($relPath, '..')) {
-            $this->json(['success' => false, 'message' => 'Receipt not uploaded yet.'], 404);
-        }
-
-        $storBase = realpath(dirname(__DIR__, 2) . '/storage/uploads');
-        $subPath = ltrim(preg_replace('#^/?uploads/#i', '', $relPath), '/');
-        $absFile = $storBase !== false ? realpath($storBase . DIRECTORY_SEPARATOR . $subPath) : false;
-
-        if ($storBase === false || $absFile === false || !str_starts_with($absFile, $storBase . DIRECTORY_SEPARATOR) || !is_file($absFile)) {
-            $this->json(['success' => false, 'message' => 'Receipt file not found on disk.'], 404);
-        }
-
-        $ext = strtolower(pathinfo($absFile, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'pdf' => 'application/pdf',
-            'jpg', 'jpeg' => 'image/jpeg',
-            'png' => 'image/png',
-            default => 'application/octet-stream',
-        };
-        header('Content-Type: ' . $mime);
-        header('Content-Length: ' . filesize($absFile));
-        header('Content-Disposition: inline; filename="' . basename($absFile) . '"');
-        readfile($absFile);
-        exit;
+        PartnerApiHelper::streamUploadFile($relPath, 'Receipt not uploaded yet.');
     }
 
     // ==================== ADMIN KEY & DOCS MANAGEMENT ====================
-
-    private function requireAdmin(): void
-    {
-        if (!AuthService::check() || !AuthService::isAdmin()) {
-            header('Location: /login');
-            exit;
-        }
-    }
 
     /**
      * GET /admin/ration-card-api
      */
     public function adminIndex(): void
     {
-        $this->requireAdmin();
-
-        $partners = $this->db->query("
-            SELECT p.*, u.name AS user_name, u.mobile AS user_mobile, u.role AS user_role,
-                   COALESCE(w.balance, 0) AS wallet_balance
-            FROM ration_card_api_partners p
-            LEFT JOIN users u ON u.id = p.user_id
-            LEFT JOIN wallets w ON w.user_id = p.user_id
-            ORDER BY p.id DESC
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $users = $this->db->query("
-            SELECT u.id, u.name, u.mobile, u.role, COALESCE(w.balance, 0) AS balance
-            FROM users u
-            LEFT JOIN wallets w ON w.user_id = u.id
-            WHERE u.status = 'ACTIVE' AND u.role IN ('USER', 'DISTRIBUTOR', 'ADMIN')
-            ORDER BY FIELD(u.role, 'USER', 'DISTRIBUTOR', 'ADMIN'), u.name ASC
-            LIMIT 300
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
+        PartnerApiHelper::requireAdminSession();
+        $data = PartnerApiHelper::loadAdminKeyManagerData($this->db, self::PARTNER_TABLE);
+        $partners = $data['partners'];
+        $users = $data['users'];
         $cfg = RationCardApiService::getSettings($this->db);
         $baseUrl = $this->currentBaseUrl();
         $csrfToken = AuthService::generateCsrfToken();
@@ -574,53 +406,13 @@ class PartnerRationApiController
      */
     public function adminCreate(): void
     {
-        $this->requireAdmin();
-        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $_SESSION['flash_error'] = 'Invalid CSRF token.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-
-        $partnerName = trim((string)($_POST['partner_name'] ?? ''));
-        $userId = (int)($_POST['user_id'] ?? 0);
-        $customFeeRaw = trim((string)($_POST['custom_fee'] ?? ''));
-        $webhookUrl = trim((string)($_POST['webhook_url'] ?? ''));
-
-        if ($partnerName === '') {
-            $_SESSION['flash_error'] = 'Partner / Website name is required.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-        if ($customFeeRaw !== '' && (!is_numeric($customFeeRaw) || (float)$customFeeRaw < 0)) {
-            $_SESSION['flash_error'] = 'Custom fee must be 0 or greater.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-        if ($webhookUrl !== '' && !RationCardApiService::isSafeWebhookUrl($webhookUrl)) {
-            $_SESSION['flash_error'] = 'Webhook URL must be a valid public HTTP/HTTPS URL.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-
-        $customFee = $customFeeRaw !== '' ? number_format(max(0.0, (float)$customFeeRaw), 2, '.', '') : null;
-        $linkedUserId = $userId > 0 ? $userId : null;
-        $apiKey = 'wb_rc_live_' . bin2hex(random_bytes(16));
-
-        $stmt = $this->db->prepare("
-            INSERT INTO ration_card_api_partners (partner_name, api_key, user_id, custom_fee, webhook_url, is_active, created_at)
-            VALUES (?, ?, ?, ?, ?, 1, NOW())
-        ");
-        $stmt->execute([$partnerName, $apiKey, $linkedUserId, $customFee, $webhookUrl !== '' ? $webhookUrl : null]);
-
-        AuditService::log('PARTNER_API_KEY_CREATED', 'RATION_CARD_API', (string)$this->db->lastInsertId(), [
-            'partner_name' => $partnerName,
-            'user_id'      => $linkedUserId,
-            'custom_fee'   => $customFee,
-        ], AuthService::id(), 'ADMIN');
-
-        $_SESSION['flash_success'] = "API Key created for '{$partnerName}'! Copy key & docs below.";
-        header('Location: /admin/ration-card-api');
-        exit;
+        PartnerApiHelper::handleAdminCreateKey(
+            $this->db,
+            self::PARTNER_TABLE,
+            'wb_rc_live_',
+            'RATION_CARD_API',
+            self::ADMIN_ROUTE
+        );
     }
 
     /**
@@ -628,20 +420,7 @@ class PartnerRationApiController
      */
     public function adminToggle(): void
     {
-        $this->requireAdmin();
-        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $_SESSION['flash_error'] = 'Invalid CSRF token.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $this->db->prepare("UPDATE ration_card_api_partners SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?")->execute([$id]);
-            $_SESSION['flash_success'] = 'Partner API Key status updated.';
-        }
-        header('Location: /admin/ration-card-api');
-        exit;
+        PartnerApiHelper::handleAdminToggleKey($this->db, self::PARTNER_TABLE, self::ADMIN_ROUTE);
     }
 
     /**
@@ -649,19 +428,6 @@ class PartnerRationApiController
      */
     public function adminDelete(): void
     {
-        $this->requireAdmin();
-        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $_SESSION['flash_error'] = 'Invalid CSRF token.';
-            header('Location: /admin/ration-card-api');
-            exit;
-        }
-
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $this->db->prepare("DELETE FROM ration_card_api_partners WHERE id = ?")->execute([$id]);
-            $_SESSION['flash_success'] = 'Partner API Key deleted.';
-        }
-        header('Location: /admin/ration-card-api');
-        exit;
+        PartnerApiHelper::handleAdminDeleteKey($this->db, self::PARTNER_TABLE, self::ADMIN_ROUTE);
     }
 }

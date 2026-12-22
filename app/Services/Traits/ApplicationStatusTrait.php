@@ -378,6 +378,19 @@ trait ApplicationStatusTrait
                 $db->commit();
             }
 
+            if ($app['service_code'] === 'pan_card' && !$db->inTransaction()) {
+                $eventMap = [
+                    'PENDING'      => 'pan_card.pending',
+                    'IN_PROCESS'   => 'pan_card.in_process',
+                    'UNDER_REVIEW' => 'pan_card.under_review',
+                    'APPROVED'     => 'pan_card.approved',
+                    'COMPLETED'    => 'pan_card.completed',
+                    'REJECTED'     => 'pan_card.rejected',
+                ];
+                $evt = $eventMap[$newStatus] ?? 'pan_card.updated';
+                \App\Services\PanCardApiService::dispatchPartnerWebhook($db, $appId, $evt);
+            }
+
             return [
                 'success' => true,
                 'status' => $newStatus,

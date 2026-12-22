@@ -889,6 +889,50 @@ try {
             (new \App\Controllers\PartnerRationApiController())->adminDelete();
             break;
 
+        // External Partner Website REST API v1 (New PAN Card Queue + Status + Receipt)
+        case '/api/v1/pan-card/meta':
+            (new \App\Controllers\PartnerPanApiController())->meta();
+            break;
+
+        case '/api/v1/pan-card/balance':
+            (new \App\Controllers\PartnerPanApiController())->balance();
+            break;
+
+        case '/api/v1/pan-card/apply':
+            (new \App\Controllers\PartnerPanApiController())->apply();
+            break;
+
+        case '/api/v1/pan-card/status':
+            (new \App\Controllers\PartnerPanApiController())->status();
+            break;
+
+        case '/api/v1/pan-card/list':
+            (new \App\Controllers\PartnerPanApiController())->listApplications();
+            break;
+
+        case '/api/v1/pan-card/receipt':
+            (new \App\Controllers\PartnerPanApiController())->receipt();
+            break;
+
+        case '/admin/pan-card-api':
+            (new \App\Controllers\PartnerPanApiController())->adminIndex();
+            break;
+
+        case '/admin/pan-card-api/create':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerPanApiController())->adminCreate();
+            break;
+
+        case '/admin/pan-card-api/toggle':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerPanApiController())->adminToggle();
+            break;
+
+        case '/admin/pan-card-api/delete':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerPanApiController())->adminDelete();
+            break;
+
         case '/api/uti-crop':
             $ctrl = new \App\Controllers\PanCardController();
             $ctrl->utiCrop();

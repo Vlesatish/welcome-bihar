@@ -7,7 +7,7 @@ use Exception;
 
 class SystemUpdateService
 {
-    private const SCHEMA_VERSION = '2026_12_22_v1';
+    private const SCHEMA_VERSION = '2026_12_22_v2';
     private static bool $schemaChecked = false;
 
     /**
@@ -99,15 +99,33 @@ class SystemUpdateService
                 $db->exec("ALTER TABLE `applications` ADD COLUMN `is_commission_paid` TINYINT(1) NOT NULL DEFAULT 0");
             }
 
-            // Ensure required composite indexes for operator filtering and staff routing
+            if (!in_array('external_ref', $appCols, true)) {
+                $db->exec("ALTER TABLE `applications` ADD COLUMN `external_ref` VARCHAR(100) NULL AFTER `app_ref`");
+            }
+
+            if (!in_array('partner_id', $appCols, true)) {
+                $db->exec("ALTER TABLE `applications` ADD COLUMN `partner_id` INT NULL AFTER `user_id`");
+            }
+
+            if (!in_array('callback_url', $appCols, true)) {
+                $db->exec("ALTER TABLE `applications` ADD COLUMN `callback_url` VARCHAR(500) NULL AFTER `remarks`");
+            }
+
+            // Ensure required composite indexes for operator filtering, staff routing, and partner APIs
             try {
                 $existingIndexes = $db->query("SHOW INDEX FROM `applications`")->fetchAll(PDO::FETCH_ASSOC);
-                $indexNames = array_column($existingIndexes, 'Key_name');
+                $indexNames = array_map('strtolower', array_column($existingIndexes, 'Key_name'));
                 if (!in_array('idx_dist_blk_app_code', $indexNames, true)) {
                     $db->exec("ALTER TABLE `applications` ADD INDEX `idx_dist_blk_app_code` (`district_id`, `block_id`, `application_code`)");
                 }
                 if (!in_array('idx_status_assigned_op', $indexNames, true)) {
                     $db->exec("ALTER TABLE `applications` ADD INDEX `idx_status_assigned_op` (`status`, `assigned_operator_id`)");
+                }
+                if (!in_array('idx_apps_partner', $indexNames, true)) {
+                    $db->exec("ALTER TABLE `applications` ADD INDEX `idx_apps_partner` (`partner_id`)");
+                }
+                if (!in_array('idx_apps_partner_extref', $indexNames, true)) {
+                    $db->exec("ALTER TABLE `applications` ADD INDEX `idx_apps_partner_extref` (`partner_id`, `external_ref`)");
                 }
             } catch (\Throwable $e) {}
 
@@ -679,6 +697,26 @@ class SystemUpdateService
                         INDEX `idx_rcap_key` (`api_key`),
                         INDEX `idx_rcap_user` (`user_id`),
                         INDEX `idx_rcap_active` (`is_active`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            }
+
+            if (!in_array('pan_card_api_partners', $tables, true)) {
+                $db->exec("
+                    CREATE TABLE IF NOT EXISTS `pan_card_api_partners` (
+                        `id` INT AUTO_INCREMENT PRIMARY KEY,
+                        `partner_name` VARCHAR(120) NOT NULL,
+                        `api_key` VARCHAR(100) NOT NULL UNIQUE,
+                        `user_id` INT NULL,
+                        `custom_fee` DECIMAL(10,2) NULL,
+                        `webhook_url` VARCHAR(500) NULL,
+                        `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+                        `requests_count` INT NOT NULL DEFAULT 0,
+                        `last_used_at` DATETIME NULL,
+                        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX `idx_pcap_key` (`api_key`),
+                        INDEX `idx_pcap_user` (`user_id`),
+                        INDEX `idx_pcap_active` (`is_active`)
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
                 ");
             }

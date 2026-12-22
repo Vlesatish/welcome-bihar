@@ -745,35 +745,7 @@ class RationCardApiService
      */
     public static function isSafeWebhookUrl(string $url): bool
     {
-        $clean = trim($url);
-        if ($clean === '') {
-            return false;
-        }
-        $parts = parse_url($clean);
-        if (!$parts) {
-            return false;
-        }
-        $scheme = strtolower((string)($parts['scheme'] ?? ''));
-        $host = strtolower((string)($parts['host'] ?? ''));
-        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return false;
-        }
-
-        $isLocalEnv = strtolower((string)Config::get('APP_ENV', 'production')) !== 'production';
-        if ($isLocalEnv && in_array($host, ['localhost', '127.0.0.1'], true)) {
-            return true;
-        }
-
-        $ips = @gethostbynamel($host);
-        if (!$ips) {
-            return false;
-        }
-        foreach ($ips as $ip) {
-            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return false;
-            }
-        }
-        return true;
+        return PartnerApiHelper::isSafeWebhookUrl($url);
     }
 
     /**
@@ -800,11 +772,11 @@ class RationCardApiService
             if ($targetUrl === '') {
                 $targetUrl = trim((string)($row['partner_webhook_url'] ?? ''));
             }
-            if ($targetUrl === '' || !self::isSafeWebhookUrl($targetUrl)) {
+            if ($targetUrl === '') {
                 return;
             }
 
-            $payload = json_encode([
+            PartnerApiHelper::postWebhookJson($targetUrl, $event, [
                 'event'           => $event,
                 'id'              => (int)$row['id'],
                 'app_ref'         => $row['app_ref'],
@@ -818,25 +790,7 @@ class RationCardApiService
                 'fee_charged'     => (float)($row['fee_charged'] ?? 0),
                 'completed_at'    => $row['completed_at'],
                 'updated_at'      => $row['updated_at'],
-            ], JSON_UNESCAPED_UNICODE);
-
-            if (function_exists('curl_init') && $payload !== false) {
-                $ch = curl_init($targetUrl);
-                curl_setopt_array($ch, [
-                    CURLOPT_POST           => true,
-                    CURLOPT_POSTFIELDS     => $payload,
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_TIMEOUT        => 4,
-                    CURLOPT_CONNECTTIMEOUT => 3,
-                    CURLOPT_HTTPHEADER     => [
-                        'Content-Type: application/json',
-                        'X-WelcomeBihar-Event: ' . $event,
-                        'User-Agent: WelcomeBihar-Webhook/1.0',
-                    ],
-                ]);
-                @curl_exec($ch);
-                curl_close($ch);
-            }
+            ]);
         } catch (\Throwable $e) {
             error_log('Partner webhook dispatch failed: ' . $e->getMessage());
         }
