@@ -845,6 +845,50 @@ try {
             (new \App\Controllers\RationCardController())->apiReject();
             break;
 
+        // External Partner Website REST API v1 (Ration Card Queue + Status + Meta)
+        case '/api/v1/ration-card/meta':
+            (new \App\Controllers\PartnerRationApiController())->meta();
+            break;
+
+        case '/api/v1/ration-card/balance':
+            (new \App\Controllers\PartnerRationApiController())->balance();
+            break;
+
+        case '/api/v1/ration-card/apply':
+            (new \App\Controllers\PartnerRationApiController())->apply();
+            break;
+
+        case '/api/v1/ration-card/status':
+            (new \App\Controllers\PartnerRationApiController())->status();
+            break;
+
+        case '/api/v1/ration-card/list':
+            (new \App\Controllers\PartnerRationApiController())->listApplications();
+            break;
+
+        case '/api/v1/ration-card/receipt':
+            (new \App\Controllers\PartnerRationApiController())->receipt();
+            break;
+
+        case '/admin/ration-card-api':
+            (new \App\Controllers\PartnerRationApiController())->adminIndex();
+            break;
+
+        case '/admin/ration-card-api/create':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerRationApiController())->adminCreate();
+            break;
+
+        case '/admin/ration-card-api/toggle':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerRationApiController())->adminToggle();
+            break;
+
+        case '/admin/ration-card-api/delete':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerRationApiController())->adminDelete();
+            break;
+
         case '/api/uti-crop':
             $ctrl = new \App\Controllers\PanCardController();
             $ctrl->utiCrop();

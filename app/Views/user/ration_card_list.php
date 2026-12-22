@@ -18,6 +18,9 @@ $search = (string)($search ?? '');
         </h1>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php if ($isAdmin): ?>
+                <a href="/admin/ration-card-api" class="btn btn-sm btn-outline-dark fw-bold">
+                    <i class="bi bi-plug-fill text-primary me-1"></i>Partner API &amp; Docs
+                </a>
                 <a href="/services/ration-card/extension" class="btn btn-sm btn-warning fw-bold">
                     <i class="bi bi-download me-1"></i>Download SmartPDS Extension
                 </a>
@@ -101,6 +104,8 @@ $search = (string)($search ?? '');
                                 $modalPayload = [
                                     'id'              => (int)$r['id'],
                                     'app_ref'         => $r['app_ref'],
+                                    'external_ref'    => $r['external_ref'] ?? null,
+                                    'partner_name'    => $r['partner_name'] ?? null,
                                     'status'          => $st,
                                     'smartpds_app_no' => $r['smartpds_app_no'],
                                     'remarks'         => $r['remarks'],
@@ -115,12 +120,20 @@ $search = (string)($search ?? '');
                             <tr>
                                 <td class="ps-3 text-nowrap">
                                     <div class="fw-bold font-monospace text-primary"><?= e((string)$r['app_ref']) ?></div>
+                                    <?php if (!empty($r['external_ref'])): ?>
+                                        <div class="text-indigo font-monospace" style="font-size: 0.68rem;">Ext: <?= e((string)$r['external_ref']) ?></div>
+                                    <?php endif; ?>
                                     <div class="text-muted" style="font-size: 0.72rem;"><?= date('d M, h:i A', strtotime((string)$r['created_at'])) ?></div>
                                 </td>
                                 <?php if ($isAdmin): ?>
                                     <td>
                                         <div class="fw-semibold text-dark"><?= e((string)($r['submitter_name'] ?: ('User #' . $r['user_id']))) ?></div>
-                                        <div class="text-muted" style="font-size: 0.7rem;"><?= e((string)$r['user_role']) ?></div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">
+                                            <?= e((string)$r['user_role']) ?>
+                                            <?php if (!empty($r['partner_name'])): ?>
+                                                · <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.64rem;">API: <?= e((string)$r['partner_name']) ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 <?php endif; ?>
                                 <td>

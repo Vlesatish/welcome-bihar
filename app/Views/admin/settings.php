@@ -498,6 +498,9 @@
                         <span class="badge <?= $rcEnabled ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
                             <?= $rcEnabled ? 'Active' : 'Disabled' ?>
                         </span>
+                        <a href="/admin/ration-card-api" class="btn btn-sm btn-outline-dark fw-semibold py-0 px-2" style="font-size: 0.75rem;">
+                            <i class="bi bi-plug-fill text-primary me-1"></i>Partner API &amp; Docs
+                        </a>
                         <a href="/services/ration-card/extension" class="btn btn-sm btn-outline-warning text-dark fw-semibold py-0 px-2" style="font-size: 0.75rem;">
                             <i class="bi bi-download me-1"></i>Extension ZIP
                         </a>

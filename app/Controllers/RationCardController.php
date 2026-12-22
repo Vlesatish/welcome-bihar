@@ -8,6 +8,7 @@ use App\Config\Database;
 use App\Services\AuditService;
 use App\Services\AuthService;
 use App\Services\NotificationService;
+use App\Services\RationCardApiService;
 use App\Services\WalletService;
 use Exception;
 use PDO;
@@ -118,27 +119,7 @@ class RationCardController
 
     public static function getSettings(): array
     {
-        $enabled = true;
-        $fee = 0.00;
-        try {
-            $db = Database::getConnection();
-            $rows = $db->query("
-                SELECT setting_key, setting_value
-                FROM settings
-                WHERE setting_key IN ('ration_card_enabled', 'ration_card_fee')
-            ")->fetchAll(PDO::FETCH_KEY_PAIR);
-
-            if (isset($rows['ration_card_enabled'])) {
-                $enabled = ((int)$rows['ration_card_enabled'] === 1);
-            }
-            if (isset($rows['ration_card_fee']) && is_numeric($rows['ration_card_fee'])) {
-                $fee = max(0.00, round((float)$rows['ration_card_fee'], 2));
-            }
-        } catch (\Throwable $e) {
-            error_log('RationCardController::getSettings warning: ' . $e->getMessage());
-        }
-
-        return ['enabled' => $enabled, 'fee' => $fee];
+        return RationCardApiService::getSettings(Database::getConnection());
     }
 
     private function requireAllowedUser(): array
@@ -236,60 +217,7 @@ class RationCardController
 
     private function saveSingleUpload(array $fileInfo, string $prefix, array $allowedExts, int $maxMb, array &$trackedFiles): ?string
     {
-        $err = $fileInfo['error'] ?? UPLOAD_ERR_NO_FILE;
-        if ($err === UPLOAD_ERR_NO_FILE) {
-            return null;
-        }
-        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
-            throw new Exception("File size zyada hai! Kripya {$maxMb} MB se kam size ki file upload karein.");
-        }
-        if ($err !== UPLOAD_ERR_OK) {
-            throw new Exception("File upload failed for {$prefix} (code {$err}).");
-        }
-
-        $tmpPath = (string)($fileInfo['tmp_name'] ?? '');
-        $origName = (string)($fileInfo['name'] ?? '');
-        $size = (int)($fileInfo['size'] ?? 0);
-
-        if ($size <= 0 || $size > $maxMb * 1024 * 1024) {
-            $mbText = $size > 0 ? number_format($size / (1024 * 1024), 2) . ' MB' : 'empty';
-            throw new Exception("File size ({$mbText}) 2 MB limit se zyada hai! Kripya {$prefix} ka size {$maxMb} MB se kam karke upload karein.");
-        }
-
-        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        if (!in_array($ext, $allowedExts, true)) {
-            throw new Exception("{$prefix} must be " . strtoupper(implode(', ', $allowedExts)) . '.');
-        }
-
-        $relDir = 'uploads/rationcard/' . date('Y/m');
-        $absDir = dirname(__DIR__, 2) . '/storage/' . $relDir;
-        if (!is_dir($absDir)) {
-            @mkdir($absDir, 0755, true);
-        }
-
-        $fileName = $prefix . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
-        $destAbs = $absDir . '/' . $fileName;
-
-        if (!move_uploaded_file($tmpPath, $destAbs)) {
-            throw new Exception("Could not save {$prefix} file.");
-        }
-
-        $trackedFiles[] = $destAbs;
-        return '/' . $relDir . '/' . $fileName;
-    }
-
-    private function extractNestedUpload(string $fieldName, int $index): array
-    {
-        if (!isset($_FILES[$fieldName]['name'][$index])) {
-            return ['error' => UPLOAD_ERR_NO_FILE];
-        }
-        return [
-            'name'     => $_FILES[$fieldName]['name'][$index] ?? '',
-            'type'     => $_FILES[$fieldName]['type'][$index] ?? '',
-            'tmp_name' => $_FILES[$fieldName]['tmp_name'][$index] ?? '',
-            'error'    => $_FILES[$fieldName]['error'][$index] ?? UPLOAD_ERR_NO_FILE,
-            'size'     => $_FILES[$fieldName]['size'][$index] ?? 0,
-        ];
+        return RationCardApiService::saveSingleUpload($fileInfo, $prefix, $allowedExts, $maxMb, $trackedFiles);
     }
 
     /**
@@ -334,114 +262,14 @@ class RationCardController
         $trackedFiles = [];
 
         try {
-            // 1. Step 1: HOF Details
-            $hofName = trim((string)($_POST['hof_name'] ?? ''));
-            $hofFather = trim((string)($_POST['hof_father_name'] ?? ''));
-            $hofMother = trim((string)($_POST['hof_mother_name'] ?? ''));
-            $hofGender = strtoupper(trim((string)($_POST['hof_gender'] ?? 'F')));
-            $hofDob = trim((string)($_POST['hof_dob'] ?? ''));
-            $hofMarital = trim((string)($_POST['hof_marital_status'] ?? 'Married'));
-            $hofSpouse = trim((string)($_POST['hof_spouse_name'] ?? ''));
-            $hofAadhaar = preg_replace('/\D/', '', (string)($_POST['hof_aadhaar'] ?? ''));
-            $hofEmail = trim((string)($_POST['hof_email'] ?? ''));
-            $hofNationality = trim((string)($_POST['hof_nationality'] ?? 'Indian')) ?: 'Indian';
-            $hofMobile = preg_replace('/\D/', '', (string)($_POST['hof_mobile'] ?? ''));
-
-            $hofOccupation = trim((string)($_POST['hof_occupation'] ?? 'HOUSE WIFE'));
-            $hofQualification = trim((string)($_POST['hof_qualification'] ?? '8th Pass'));
-            $hofAnnualIncome = preg_replace('/[^\d.]/', '', (string)($_POST['hof_annual_income'] ?? ''));
-            $hofIncomeCert = preg_replace('/\D/', '', trim((string)($_POST['hof_income_cert_id'] ?? '')));
-            $hofPanAvail = (($_POST['hof_pan_available'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
-            $hofPanNo = strtoupper(trim((string)($_POST['hof_pan_no'] ?? '')));
-
-            $hofMgnrega = (($_POST['hof_mgnrega'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
-            $hofMgnregaId = trim((string)($_POST['hof_mgnrega_id'] ?? ''));
-            $hofEpic = strtoupper(trim((string)($_POST['hof_epic_no'] ?? '')));
-            $hofCasteCategory = trim((string)($_POST['hof_caste_category'] ?? ''));
-            $isGeneralCaste = str_starts_with($hofCasteCategory, '6-')
-                || str_contains($hofCasteCategory, 'सामान्य')
-                || stripos($hofCasteCategory, 'general') !== false;
-            $hofCasteCert = $isGeneralCaste ? '' : preg_replace('/\D/', '', trim((string)($_POST['hof_caste_cert_no'] ?? '')));
-
-            $hofIllness = (($_POST['hof_critical_illness'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
-            $hofDisability = (($_POST['hof_disability'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
-            $singleMemberType = trim((string)($_POST['single_member_type'] ?? 'Non-single Member Family'));
-
-            if ($hofName === '' || $hofFather === '' || $hofMother === '') {
-                throw new Exception('HOF Name, Father Name, and Mother Name are required.');
-            }
-            if (strlen($hofAadhaar) !== 12) {
-                throw new Exception('Valid 12-digit HOF Aadhaar Number is required.');
-            }
-            if (strlen($hofMobile) !== 10) {
-                throw new Exception('Valid 10-digit Phone Number is required.');
-            }
-            if ($hofDob === '') {
-                throw new Exception('HOF Date of Birth is required.');
-            }
-            if ($hofIncomeCert === '') {
-                throw new Exception('Valid numeric Income Certificate ID (digits only) is required.');
-            }
-            if ($hofCasteCategory === '') {
-                throw new Exception('Caste Category Type is required.');
-            }
-            if (!$isGeneralCaste && $hofCasteCert === '') {
-                throw new Exception('Valid numeric Caste Certificate Number (digits only) is required for non-General categories.');
-            }
-
-            // 2. Step 2: Address Details
-            $addrType = (($_POST['address_type'] ?? 'Rural') === 'Urban') ? 'Urban' : 'Rural';
-            $houseNo = trim((string)($_POST['house_no'] ?? '0'));
-            if ($houseNo === '') {
-                $houseNo = '0';
-            }
-            $street = trim((string)($_POST['street'] ?? ''));
-            $landmark = trim((string)($_POST['landmark'] ?? ''));
-            $wardNo = trim((string)($_POST['ward_no'] ?? ''));
-            $area = trim((string)($_POST['area'] ?? ''));
-            $postOffice = trim((string)($_POST['post_office'] ?? ''));
-            $pincode = preg_replace('/\D/', '', (string)($_POST['pincode'] ?? ''));
-            $state = trim((string)($_POST['state'] ?? 'Bihar')) ?: 'Bihar';
-            $district = trim((string)($_POST['district'] ?? ''));
-            $subDistrict = trim((string)($_POST['sub_district'] ?? ''));
-            $village = trim((string)($_POST['village'] ?? ''));
-            $gramPanchayat = trim((string)($_POST['gram_panchayat'] ?? ''));
-            $sameAsPresent = !empty($_POST['same_as_present']);
-
-            if ($district === '' || $subDistrict === '' || $village === '' || $postOffice === '' || strlen($pincode) !== 6) {
-                throw new Exception('Complete Address (District, Sub-district/Block, Village, Post Office, 6-digit PIN) is required.');
-            }
-
-            // 3. Step 4: Common Details
-            $common = [
-                'gas_status'        => (($_POST['gas_status'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'gas_consumer_no'   => trim((string)($_POST['gas_consumer_no'] ?? '')),
-                'gas_company'       => trim((string)($_POST['gas_company'] ?? '')),
-                'gas_agency'        => trim((string)($_POST['gas_agency'] ?? '')),
-                'gas_cylinders'     => trim((string)($_POST['gas_cylinders'] ?? '')),
-                'bank_add'          => (($_POST['bank_add'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'bank_name'         => trim((string)($_POST['bank_name'] ?? '')),
-                'branch_name'       => trim((string)($_POST['branch_name'] ?? '')),
-                'account_no'        => trim((string)($_POST['account_no'] ?? '')),
-                'ifsc'              => strtoupper(trim((string)($_POST['ifsc'] ?? ''))),
-                'nominee_add'       => (($_POST['nominee_add'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'fps_1'             => trim((string)($_POST['fps_1'] ?? '')),
-                'fps_2'             => trim((string)($_POST['fps_2'] ?? '')),
-                'nfsa_four_wheeler' => (($_POST['nfsa_four_wheeler'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'nfsa_ac_tv'        => (($_POST['nfsa_ac_tv'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'nfsa_plot_100'     => (($_POST['nfsa_plot_100'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-                'nfsa_kutcha_room'  => (($_POST['nfsa_kutcha_room'] ?? 'No') === 'Yes') ? 'Yes' : 'No',
-            ];
-
-            // 4. Process Main Uploads
-            // - Single Group/Family Photo powers HOF Photo, All Members Photo & Family Photo
-            // - Single Merged Documents PDF/Image powers Caste Doc (non-General), Member Aadhaar/Birth & Address Proof
             $uploadedHofPhoto = $this->saveSingleUpload($_FILES['hof_photo'] ?? [], 'hof_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
             $uploadedFamilyPhoto = $this->saveSingleUpload($_FILES['family_photo_doc'] ?? [], 'family_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
             $groupPhoto = $uploadedFamilyPhoto ?: $uploadedHofPhoto;
 
             $uploadedMergedDoc = $this->saveSingleUpload($_FILES['merged_docs_file'] ?? [], 'merged_docs', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
             $uploadedAddrDoc = $this->saveSingleUpload($_FILES['address_proof_doc'] ?? [], 'addr_proof', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
+            $casteCategoryRaw = RationCardApiService::normalizeCasteCategory((string)($_POST['hof_caste_category'] ?? ''));
+            $isGeneralCaste = RationCardApiService::isGeneralCaste($casteCategoryRaw);
             $uploadedCasteDoc = $isGeneralCaste ? null : $this->saveSingleUpload($_FILES['hof_caste_doc'] ?? [], 'caste_doc', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
             $masterDoc = $uploadedMergedDoc ?: $uploadedAddrDoc;
 
@@ -452,183 +280,20 @@ class RationCardController
                 throw new Exception('All Merged Documents (Aadhaar + Caste + Awasiya + Income PDF/JPG · Max 2 MB) is required.');
             }
 
-            $docs = [
-                'hof_photo'        => $groupPhoto,
-                'family_photo'     => $groupPhoto,
-                'merged_doc'       => $masterDoc,
-                'hof_caste_doc'    => $isGeneralCaste ? null : ($uploadedCasteDoc ?: $masterDoc),
-                'address_proof'    => $uploadedAddrDoc ?: $masterDoc,
-                'other_doc'        => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles),
+            $extraDocs = [
+                'address_proof' => $uploadedAddrDoc,
+                'hof_caste_doc' => $uploadedCasteDoc,
+                'other_doc'     => $this->saveSingleUpload($_FILES['other_doc'] ?? [], 'other_doc', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles),
             ];
 
-            // 5. Process Family Members (auto-reuse HOF mobile, Group Photo, and Merged Documents)
-            $members = [];
-            $mNames = $_POST['member_name'] ?? [];
-            if (is_array($mNames)) {
-                foreach ($mNames as $idx => $mNameRaw) {
-                    $mName = trim((string)$mNameRaw);
-                    if ($mName === '') {
-                        continue;
-                    }
-                    $mAadhaar = preg_replace('/\D/', '', (string)($_POST['member_aadhaar'][$idx] ?? ''));
-                    if (strlen($mAadhaar) !== 12) {
-                        throw new Exception("Member '{$mName}' requires a valid 12-digit Aadhaar Number.");
-                    }
-                    $mMobile = preg_replace('/\D/', '', (string)($_POST['member_mobile'][$idx] ?? ''));
-                    if (strlen($mMobile) !== 10) {
-                        $mMobile = $hofMobile;
-                    }
-
-                    $mPhoto = $this->saveSingleUpload($this->extractNestedUpload('member_photo', (int)$idx), 'm' . ($idx + 1) . '_photo', ['jpg', 'jpeg', 'png'], 5, $trackedFiles);
-                    $mAadhaarDoc = $this->saveSingleUpload($this->extractNestedUpload('member_aadhaar_doc', (int)$idx), 'm' . ($idx + 1) . '_aadhaar', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
-                    $mBirthDoc = $this->saveSingleUpload($this->extractNestedUpload('member_birth_cert', (int)$idx), 'm' . ($idx + 1) . '_birth', ['pdf', 'jpg', 'jpeg', 'png'], 2, $trackedFiles);
-                    $memberDoc = $mAadhaarDoc ?: $masterDoc;
-
-                    $members[] = [
-                        'full_name'       => $mName,
-                        'father_name'     => trim((string)($_POST['member_father'][$idx] ?? '')),
-                        'mother_name'     => trim((string)($_POST['member_mother'][$idx] ?? 'Na')) ?: 'Na',
-                        'gender'          => strtoupper(trim((string)($_POST['member_gender'][$idx] ?? 'M'))),
-                        'relationship'    => strtoupper(trim((string)($_POST['member_relationship'][$idx] ?? 'SON'))),
-                        'dob'             => trim((string)($_POST['member_dob'][$idx] ?? '')),
-                        'marital_status'  => trim((string)($_POST['member_marital'][$idx] ?? '')) ?: 'Unmarried',
-                        'spouse_name'     => trim((string)($_POST['member_spouse'][$idx] ?? '')),
-                        'aadhaar_no'      => $mAadhaar,
-                        'nationality'     => 'Indian',
-                        'phone_no'        => $mMobile,
-                        'occupation'      => trim((string)($_POST['member_occupation'][$idx] ?? '')) ?: 'UNEMPLOYED',
-                        'qualification'   => trim((string)($_POST['member_qualification'][$idx] ?? '')) ?: '8th Pass',
-                        'annual_income'   => preg_replace('/[^\d.]/', '', (string)($_POST['member_income'][$idx] ?? '')),
-                        'pan_available'   => 'No',
-                        'mgnrega'         => 'No',
-                        'critical_illness'=> 'No',
-                        'disability'      => 'No',
-                        'photo'           => $mPhoto ?: $groupPhoto,
-                        'aadhaar_doc'     => $memberDoc,
-                        'birth_cert_doc'  => $mBirthDoc ?: $memberDoc,
-                    ];
-                }
-            }
-
-            if (empty($members) && $singleMemberType === '') {
-                $singleMemberType = 'Single member Family';
-            }
-
-            // 6. Wallet Check & Atomic Debit
+            $norm = RationCardApiService::validateAndNormalizePayload($_POST, $groupPhoto, $masterDoc, $extraDocs, $trackedFiles);
             $fee = $isAdmin ? 0.00 : max(0.00, (float)$cfg['fee']);
-            $appRef = 'WB-RC-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+            $saved = RationCardApiService::persistApplication($this->db, $norm, $userId, $userRole, $fee);
 
-            if ($fee > 0) {
-                $bal = WalletService::getBalance($userId);
-                if ($bal < $fee) {
-                    throw new Exception('Insufficient wallet balance (Required: ₹' . number_format($fee, 2) . ').');
-                }
-            }
-
-            $formPayload = [
-                'hof' => [
-                    'full_name'        => $hofName,
-                    'father_name'      => $hofFather,
-                    'mother_name'      => $hofMother,
-                    'gender'           => $hofGender,
-                    'dob'              => $hofDob,
-                    'marital_status'   => $hofMarital,
-                    'spouse_name'      => $hofSpouse,
-                    'aadhaar_no'       => $hofAadhaar,
-                    'email'            => $hofEmail,
-                    'nationality'      => $hofNationality,
-                    'phone_no'         => $hofMobile,
-                    'occupation'       => $hofOccupation,
-                    'qualification'    => $hofQualification,
-                    'annual_income'    => $hofAnnualIncome,
-                    'income_cert_id'   => $hofIncomeCert,
-                    'pan_available'    => $hofPanAvail,
-                    'pan_no'           => $hofPanNo,
-                    'mgnrega'          => $hofMgnrega,
-                    'mgnrega_id'       => $hofMgnregaId,
-                    'epic_no'          => $hofEpic,
-                    'caste_category'   => $hofCasteCategory,
-                    'caste_cert_no'    => $hofCasteCert,
-                    'critical_illness' => $hofIllness,
-                    'disability'       => $hofDisability,
-                    'single_member_type' => $singleMemberType,
-                ],
-                'address' => [
-                    'address_type'    => $addrType,
-                    'house_no'        => $houseNo,
-                    'street'          => $street !== '' ? $street : $village,
-                    'landmark'        => $landmark,
-                    'ward_no'         => $wardNo,
-                    'area'            => $area !== '' ? $area : $subDistrict,
-                    'post_office'     => $postOffice,
-                    'pincode'         => $pincode,
-                    'state'           => $state,
-                    'district'        => $district,
-                    'sub_district'    => $subDistrict,
-                    'village'         => $village,
-                    'gram_panchayat'  => $gramPanchayat !== '' ? $gramPanchayat : $village,
-                    'same_as_present' => $sameAsPresent,
-                ],
-                'common' => $common,
-            ];
-
-            $this->db->beginTransaction();
-
-            if ($fee > 0) {
-                WalletService::debit(
-                    $userId,
-                    $fee,
-                    'APPLICATION_FEE_DEBIT',
-                    'RATION_CARD',
-                    $appRef,
-                    'RC_DEBIT_' . $appRef,
-                    'New Ration Card Application (' . $hofName . ')',
-                    'नया राशन कार्ड आवेदन (' . $hofName . ')',
-                    'Smart PDS 2.0 New Ration Card Application',
-                    $userId
-                );
-            }
-
-            $ins = $this->db->prepare("
-                INSERT INTO ration_card_applications (
-                    app_ref, user_id, user_role, hof_name, hof_aadhaar, hof_mobile,
-                    district, sub_district, village, members_count,
-                    form_json, members_json, documents_json,
-                    fee_charged, status, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', NOW(), NOW())
-            ");
-            $ins->execute([
-                $appRef,
-                $userId,
-                $userRole,
-                $hofName,
-                $hofAadhaar,
-                $hofMobile,
-                $district,
-                $subDistrict,
-                $village,
-                count($members),
-                json_encode($formPayload, JSON_UNESCAPED_UNICODE),
-                json_encode($members, JSON_UNESCAPED_UNICODE),
-                json_encode($docs, JSON_UNESCAPED_UNICODE),
-                $fee,
-            ]);
-
-            $this->db->commit();
-
-            AuditService::log('RATION_CARD_SUBMITTED', 'RATION_CARD', $appRef, [
-                'hof_name' => $hofName,
-                'members'  => count($members),
-                'fee'      => $fee,
-            ]);
-
-            $_SESSION['flash_success'] = "Ration Card application submitted ({$appRef}). Ready for Smart PDS Auto-Pilot!";
+            $_SESSION['flash_success'] = "Ration Card application submitted ({$saved['app_ref']}). Ready for Smart PDS Auto-Pilot!";
             header('Location: /services/ration-card/list');
             exit;
         } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
             foreach ($trackedFiles as $f) {
                 @unlink($f);
             }
@@ -666,8 +331,8 @@ class RationCardController
         }
         if ($search !== '') {
             $like = '%' . $search . '%';
-            $where[] = '(r.app_ref LIKE ? OR r.hof_name LIKE ? OR r.hof_aadhaar LIKE ? OR r.hof_mobile LIKE ? OR r.smartpds_app_no LIKE ?)';
-            array_push($params, $like, $like, $like, $like, $like);
+            $where[] = '(r.app_ref LIKE ? OR r.external_ref LIKE ? OR r.hof_name LIKE ? OR r.hof_aadhaar LIKE ? OR r.hof_mobile LIKE ? OR r.smartpds_app_no LIKE ? OR p.partner_name LIKE ?)';
+            array_push($params, $like, $like, $like, $like, $like, $like, $like);
         }
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
@@ -693,9 +358,10 @@ class RationCardController
             }
 
             $stmt = $this->db->prepare("
-                SELECT r.*, u.name AS submitter_name, u.mobile AS submitter_mobile
+                SELECT r.*, u.name AS submitter_name, u.mobile AS submitter_mobile, p.partner_name
                 FROM ration_card_applications r
                 LEFT JOIN users u ON u.id = r.user_id
+                LEFT JOIN ration_card_api_partners p ON p.id = r.partner_id
                 {$whereSql}
                 ORDER BY r.id DESC
                 LIMIT 100
@@ -839,6 +505,8 @@ class RationCardController
                 '/services/ration-card/list'
             );
         } catch (\Throwable $e) {}
+
+        RationCardApiService::dispatchPartnerWebhook($this->db, $id, 'ration_card.completed');
     }
 
     private function rejectRecord(int $id, string $reason, ?int $actorId): void
@@ -893,6 +561,8 @@ class RationCardController
                     '/services/ration-card/list'
                 );
             } catch (\Throwable $e) {}
+
+            RationCardApiService::dispatchPartnerWebhook($this->db, $id, 'ration_card.rejected');
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -1033,11 +703,14 @@ class RationCardController
 
         $upd = $this->db->prepare("
             UPDATE ration_card_applications
-            SET status = CASE WHEN status = 'PENDING' THEN 'IN_PROCESS' ELSE status END,
+            SET status = 'IN_PROCESS',
                 updated_at = NOW()
-            WHERE id = ?
+            WHERE id = ? AND status = 'PENDING'
         ");
         $upd->execute([$id]);
+        if ($upd->rowCount() > 0) {
+            RationCardApiService::dispatchPartnerWebhook($this->db, $id, 'ration_card.in_process');
+        }
         $this->json(['success' => true]);
     }
 

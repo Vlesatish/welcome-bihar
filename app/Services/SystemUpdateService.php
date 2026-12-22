@@ -7,7 +7,7 @@ use Exception;
 
 class SystemUpdateService
 {
-    private const SCHEMA_VERSION = '2026_12_20_v1';
+    private const SCHEMA_VERSION = '2026_12_22_v1';
     private static bool $schemaChecked = false;
 
     /**
@@ -614,7 +614,9 @@ class SystemUpdateService
                     CREATE TABLE IF NOT EXISTS `ration_card_applications` (
                         `id` INT AUTO_INCREMENT PRIMARY KEY,
                         `app_ref` VARCHAR(64) NOT NULL UNIQUE,
+                        `external_ref` VARCHAR(100) NULL,
                         `user_id` INT NOT NULL,
+                        `partner_id` INT NULL,
                         `user_role` VARCHAR(32) NOT NULL DEFAULT 'USER',
                         `hof_name` VARCHAR(150) NOT NULL,
                         `hof_aadhaar` VARCHAR(12) NOT NULL,
@@ -632,14 +634,51 @@ class SystemUpdateService
                         `smartpds_app_no` VARCHAR(64) NULL,
                         `receipt_file` VARCHAR(255) NULL,
                         `remarks` TEXT NULL,
+                        `callback_url` VARCHAR(500) NULL,
                         `processed_by` INT NULL,
                         `completed_at` DATETIME NULL,
                         `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                         INDEX `idx_rc_user` (`user_id`),
+                        INDEX `idx_rc_partner` (`partner_id`),
+                        INDEX `idx_rc_partner_extref` (`partner_id`, `external_ref`),
                         INDEX `idx_rc_status` (`status`),
                         INDEX `idx_rc_aadhaar` (`hof_aadhaar`),
                         INDEX `idx_rc_smartpds` (`smartpds_app_no`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            } else {
+                $rcCols = $db->query("SHOW COLUMNS FROM `ration_card_applications`")->fetchAll(PDO::FETCH_COLUMN);
+                $rcCols = array_map('strtolower', $rcCols);
+                if (!in_array('external_ref', $rcCols, true)) {
+                    $db->exec("ALTER TABLE `ration_card_applications` ADD COLUMN `external_ref` VARCHAR(100) NULL AFTER `app_ref`");
+                }
+                if (!in_array('partner_id', $rcCols, true)) {
+                    $db->exec("ALTER TABLE `ration_card_applications` ADD COLUMN `partner_id` INT NULL AFTER `user_id`");
+                    $db->exec("ALTER TABLE `ration_card_applications` ADD INDEX `idx_rc_partner` (`partner_id`)");
+                    $db->exec("ALTER TABLE `ration_card_applications` ADD INDEX `idx_rc_partner_extref` (`partner_id`, `external_ref`)");
+                }
+                if (!in_array('callback_url', $rcCols, true)) {
+                    $db->exec("ALTER TABLE `ration_card_applications` ADD COLUMN `callback_url` VARCHAR(500) NULL AFTER `remarks`");
+                }
+            }
+
+            if (!in_array('ration_card_api_partners', $tables, true)) {
+                $db->exec("
+                    CREATE TABLE IF NOT EXISTS `ration_card_api_partners` (
+                        `id` INT AUTO_INCREMENT PRIMARY KEY,
+                        `partner_name` VARCHAR(120) NOT NULL,
+                        `api_key` VARCHAR(100) NOT NULL UNIQUE,
+                        `user_id` INT NULL,
+                        `custom_fee` DECIMAL(10,2) NULL,
+                        `webhook_url` VARCHAR(500) NULL,
+                        `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+                        `requests_count` INT NOT NULL DEFAULT 0,
+                        `last_used_at` DATETIME NULL,
+                        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX `idx_rcap_key` (`api_key`),
+                        INDEX `idx_rcap_user` (`user_id`),
+                        INDEX `idx_rcap_active` (`is_active`)
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
                 ");
             }

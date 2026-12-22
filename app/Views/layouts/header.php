@@ -166,6 +166,10 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-list-check"></i>
                     <span>Ration Card List</span>
                 </a>
+                <a class="wb-sidebar-link <?= strpos($currentUri, '/admin/ration-card-api') === 0 ? 'active' : '' ?>" href="/admin/ration-card-api">
+                    <i class="bi bi-plug-fill text-warning"></i>
+                    <span>Partner API &amp; Docs</span>
+                </a>
                 <div class="wb-nav-header">Finance</div>
                 <a class="wb-sidebar-link <?= $currentUri === '/admin/profit' ? 'active' : '' ?>" href="/admin/profit">
                     <i class="bi bi-graph-up-arrow"></i><span>Profit &amp; Loss</span>
