@@ -233,6 +233,8 @@ $shortStatusText = static function (string $status): string {
     </div>
 </div>
 
+<?php require dirname(__DIR__) . '/partials/partner_dashboard_banner.php'; ?>
+
 <!-- 2. Equal-Height KPI Cards -->
 <div class="row g-3 mb-3">
     <div class="col-6 col-xl-3">

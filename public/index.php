@@ -933,6 +933,19 @@ try {
             (new \App\Controllers\PartnerPanApiController())->adminDelete();
             break;
 
+        case '/admin/partner-api/search-users':
+            (new \App\Controllers\PartnerApiPortalController())->adminSearchUsers();
+            break;
+
+        case '/partner/api-docs':
+            (new \App\Controllers\PartnerApiPortalController())->apiDocs();
+            break;
+
+        case '/partner/api-docs/webhook':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
+            (new \App\Controllers\PartnerApiPortalController())->updateWebhook();
+            break;
+
         case '/api/uti-crop':
             $ctrl = new \App\Controllers\PanCardController();
             $ctrl->utiCrop();

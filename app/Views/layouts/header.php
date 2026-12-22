@@ -22,6 +22,9 @@ $walletBalance = $currentUser ? WalletService::getBalance($currentUser['id']) : 
 $unreadNotifsCount = $currentUser ? NotificationService::getUnreadCount($currentUser['id']) : 0;
 $recentNotifs = $currentUser ? NotificationService::getRecent($currentUser['id'], 5) : [];
 $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
+$headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUTOR'], true))
+    ? \App\Services\PartnerApiHelper::getUserPartnerKeys(\App\Config\Database::getConnection(), (int)$currentUser['id'])
+    : ['pan_keys' => [], 'ration_keys' => [], 'has_any' => false, 'has_active' => false];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -280,6 +283,14 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <i class="bi bi-folder2-open"></i>
                     <span>Team Applications</span>
                 </a>
+                <?php if (!empty($headerPartnerKeys['has_any'])): ?>
+                <div class="wb-nav-header">Developer API</div>
+                <a class="wb-sidebar-link <?= strpos($currentUri, '/partner/api-docs') === 0 ? 'active' : '' ?>" href="/partner/api-docs">
+                    <i class="bi bi-code-square text-warning"></i>
+                    <span>My API &amp; Docs</span>
+                    <span class="badge bg-warning text-dark ms-auto" style="font-size: 0.65rem;">API</span>
+                </a>
+                <?php endif; ?>
 
             <?php elseif ($currentRole === 'OPERATOR' || ($isDualRole && $activeMode === 'OPERATOR')): ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/admin/dashboard' ? 'active' : '' ?>" href="/admin/dashboard">
@@ -387,6 +398,13 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
                     <span>Top Up Wallet</span>
                 </a>
                 <div class="wb-nav-header">Account</div>
+                <?php if (!empty($headerPartnerKeys['has_any'])): ?>
+                <a class="wb-sidebar-link <?= strpos($currentUri, '/partner/api-docs') === 0 ? 'active' : '' ?>" href="/partner/api-docs">
+                    <i class="bi bi-code-square text-warning"></i>
+                    <span>My API &amp; Docs</span>
+                    <span class="badge bg-warning text-dark ms-auto" style="font-size: 0.65rem;">API</span>
+                </a>
+                <?php endif; ?>
                 <a class="wb-sidebar-link <?= $currentUri === '/user/profile' ? 'active' : '' ?>" href="/user/profile">
                     <i class="bi bi-person-gear"></i>
                     <span>Profile</span>

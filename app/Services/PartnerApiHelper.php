@@ -519,16 +519,154 @@ class PartnerApiHelper
             ORDER BY p.id DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        $users = $db->query("
-            SELECT u.id, u.name, u.mobile, u.role, COALESCE(w.balance, 0) AS balance
+        return [
+            'partners' => $partners,
+            'users'    => self::searchUsersForPicker($db, '', 300),
+        ];
+    }
+
+    /**
+     * Search active portal users (Retailers, Distributors, Admins) by name, mobile, email, center name, or ID.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function searchUsersForPicker(PDO $db, string $query = '', int $limit = 100): array
+    {
+        $limit = max(1, min(500, $limit));
+        $q = trim($query);
+
+        $where = ["u.status = 'ACTIVE'", "u.role IN ('USER', 'DISTRIBUTOR', 'ADMIN')"];
+        $params = [];
+
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            $orParts = [
+                'u.name LIKE ?',
+                'u.mobile LIKE ?',
+                'u.email LIKE ?',
+                'u.center_name LIKE ?',
+            ];
+            $params = [$like, $like, $like, $like];
+            if (ctype_digit($q)) {
+                $orParts[] = 'u.id = ?';
+                $params[] = (int)$q;
+            }
+            $where[] = '(' . implode(' OR ', $orParts) . ')';
+        }
+
+        $whereSql = implode(' AND ', $where);
+        $stmt = $db->prepare("
+            SELECT u.id, u.name, u.mobile, u.email, u.center_name, u.role, COALESCE(w.balance, 0) AS balance
             FROM users u
             LEFT JOIN wallets w ON w.user_id = u.id
-            WHERE u.status = 'ACTIVE' AND u.role IN ('USER', 'DISTRIBUTOR', 'ADMIN')
+            WHERE {$whereSql}
             ORDER BY FIELD(u.role, 'USER', 'DISTRIBUTOR', 'ADMIN'), u.name ASC
-            LIMIT 300
-        ")->fetchAll(PDO::FETCH_ASSOC);
+            LIMIT {$limit}
+        ");
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
 
-        return ['partners' => $partners, 'users' => $users];
+    /**
+     * Admin JSON endpoint to search linked wallet user accounts asynchronously.
+     */
+    public static function handleAdminSearchUsers(PDO $db): void
+    {
+        if (!AuthService::check() || !AuthService::isAdmin()) {
+            self::jsonResponse(['success' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        $q = trim((string)($_GET['q'] ?? ''));
+        $users = self::searchUsersForPicker($db, $q, 100);
+        self::jsonResponse([
+            'success' => true,
+            'count'   => count($users),
+            'users'   => $users,
+        ]);
+    }
+
+    /**
+     * Fetch PAN and Ration Card Partner API keys linked to a specific logged-in user ID.
+     *
+     * @return array{pan_keys: list<array<string, mixed>>, ration_keys: list<array<string, mixed>>, has_any: bool, has_active: bool}
+     */
+    public static function getUserPartnerKeys(PDO $db, int $userId): array
+    {
+        $result = [
+            'pan_keys'    => [],
+            'ration_keys' => [],
+            'has_any'     => false,
+            'has_active'  => false,
+        ];
+        if ($userId <= 0) {
+            return $result;
+        }
+
+        foreach ([
+            'pan_keys'    => 'pan_card_api_partners',
+            'ration_keys' => 'ration_card_api_partners',
+        ] as $bucket => $table) {
+            try {
+                $stmt = $db->prepare("
+                    SELECT id, partner_name, api_key, user_id, custom_fee, webhook_url, is_active, requests_count, last_used_at, created_at
+                    FROM `{$table}`
+                    WHERE user_id = ?
+                    ORDER BY is_active DESC, id DESC
+                ");
+                $stmt->execute([$userId]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $result[$bucket] = $rows;
+                foreach ($rows as $r) {
+                    $result['has_any'] = true;
+                    if ((int)($r['is_active'] ?? 0) === 1) {
+                        $result['has_active'] = true;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Table may not exist yet before System Update runs
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Fast check indicating whether a logged-in user has at least one linked Partner API key.
+     */
+    public static function hasPartnerApiAccess(PDO $db, int $userId): bool
+    {
+        return self::getUserPartnerKeys($db, $userId)['has_any'];
+    }
+
+    /**
+     * Allow a linked Partner user to update webhook_url on their own linked API key safely.
+     *
+     * @throws Exception On invalid table, unsafe URL, or ownership mismatch.
+     */
+    public static function updatePartnerWebhookByOwner(
+        PDO $db,
+        string $partnerTable,
+        int $keyId,
+        int $ownerUserId,
+        string $webhookUrl
+    ): void {
+        if (!in_array($partnerTable, self::ALLOWED_PARTNER_TABLES, true) || $keyId <= 0 || $ownerUserId <= 0) {
+            throw new Exception('Invalid partner key request.');
+        }
+
+        $cleanUrl = trim($webhookUrl);
+        if ($cleanUrl !== '' && !self::isSafeWebhookUrl($cleanUrl)) {
+            throw new Exception('Webhook URL must be a valid public HTTP/HTTPS URL.');
+        }
+
+        $chk = $db->prepare("SELECT id FROM `{$partnerTable}` WHERE id = ? AND user_id = ? LIMIT 1");
+        $chk->execute([$keyId, $ownerUserId]);
+        if (!$chk->fetchColumn()) {
+            throw new Exception('Partner API key not found for your account.');
+        }
+
+        $upd = $db->prepare("UPDATE `{$partnerTable}` SET webhook_url = ? WHERE id = ? AND user_id = ?");
+        $upd->execute([$cleanUrl !== '' ? $cleanUrl : null, $keyId, $ownerUserId]);
     }
 
     /**

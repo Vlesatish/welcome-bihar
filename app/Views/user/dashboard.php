@@ -125,6 +125,8 @@ window.filterByStatus = function (st) {
     </div>
 </div>
 
+<?php require dirname(__DIR__) . '/partials/partner_dashboard_banner.php'; ?>
+
 <!-- 1. Executive Clickable Status Cards (Exact match to Admin & Operator Dashboard) -->
 <div class="row g-3 mb-3" id="statusCardsRow">
 
