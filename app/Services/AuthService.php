@@ -778,6 +778,74 @@ class AuthService
     }
 
     /**
+     * Extract normalized lowercase host[:port] from a URL or Host header.
+     */
+    private static function normalizeAuthority(string $raw): string
+    {
+        $val = strtolower(trim($raw));
+        if ($val === '' || $val === 'null') {
+            return '';
+        }
+        if (str_contains($val, ',')) {
+            $val = trim(explode(',', $val)[0]);
+        }
+        $toParse = preg_match('#^https?://#i', $val) ? $val : ('http://' . $val);
+        $parts = parse_url($toParse);
+        if (!$parts || empty($parts['host'])) {
+            return '';
+        }
+        $host = strtolower((string)$parts['host']);
+        $port = isset($parts['port']) ? (int)$parts['port'] : null;
+        if ($port !== null && !in_array($port, [80, 443], true)) {
+            return $host . ':' . $port;
+        }
+        return $host;
+    }
+
+    /**
+     * Verify browser same-origin proof headers (`Sec-Fetch-Site` + `Origin` / `Referer`).
+     */
+    public static function isSameOriginRequest(): bool
+    {
+        $secFetchSite = strtolower(trim((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')));
+        if ($secFetchSite !== '' && $secFetchSite !== 'same-origin') {
+            return false;
+        }
+
+        $reqHost = self::normalizeAuthority((string)($_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? ''));
+        if ($reqHost === '') {
+            return false;
+        }
+
+        $originRaw = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+        $sourceRaw = ($originRaw !== '' && strtolower($originRaw) !== 'null')
+            ? $originRaw
+            : trim((string)($_SERVER['HTTP_REFERER'] ?? ''));
+
+        $sourceHost = self::normalizeAuthority($sourceRaw);
+        return $sourceHost !== '' && hash_equals($reqHost, $sourceHost);
+    }
+
+    /**
+     * Validate CSRF on unauthenticated Login/Register forms.
+     * Prevents false-positive "Invalid request token (CSRF)" failures from idle tabs, bfcache, or session timeout
+     * while blocking cross-site submissions via strict browser Same-Origin verification.
+     */
+    public static function validateAuthFormCsrf(?string $token): bool
+    {
+        if (self::validateCsrfToken($token)) {
+            return true;
+        }
+
+        if (self::check() || !self::isSameOriginRequest()) {
+            return false;
+        }
+
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        return true;
+    }
+
+    /**
      * Validate CSRF token from X-CSRF-Token header, POST body, or decoded JSON payload
      */
     public static function validateRequestCsrf(?array $jsonPayload = null): bool

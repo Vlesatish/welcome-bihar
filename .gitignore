@@ -9,6 +9,7 @@ storage/logs/.schema_version
 storage/uploads/*
 storage/backups/*
 storage/locks/*
+storage/sessions/*
 storage/*.txt
 public/uploads/*
 !public/uploads/.htaccess
@@ -16,6 +17,7 @@ public/uploads/*
 !storage/logs/.gitkeep
 !storage/backups/.gitkeep
 !storage/locks/.gitkeep
+!storage/sessions/.gitkeep
 
 # Operating System & IDE Artifacts
 .DS_Store

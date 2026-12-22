@@ -9,8 +9,24 @@ use App\Services\AuditService;
 
 class AuthController
 {
+    private function sendNoCacheHeaders(): void
+    {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
+
+    public function csrfToken(): void
+    {
+        $this->sendNoCacheHeaders();
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['csrf_token' => AuthService::generateCsrfToken()]);
+        exit;
+    }
+
     public function showLogin(): void
     {
+        $this->sendNoCacheHeaders();
         if (AuthService::check()) {
             $this->redirectBasedOnRole();
             return;
@@ -21,7 +37,7 @@ class AuthController
 
     public function login(): void
     {
-        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        if (!AuthService::validateAuthFormCsrf($_POST['csrf_token'] ?? '')) {
             $_SESSION['flash_error'] = 'Invalid request token (CSRF). Please try again.';
             header('Location: /login');
             exit;
@@ -49,6 +65,7 @@ class AuthController
 
     public function showRegister(): void
     {
+        $this->sendNoCacheHeaders();
         if (AuthService::check()) {
             $this->redirectBasedOnRole();
             return;
@@ -64,7 +81,7 @@ class AuthController
 
     public function register(): void
     {
-        if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        if (!AuthService::validateAuthFormCsrf($_POST['csrf_token'] ?? '')) {
             $_SESSION['flash_error'] = 'Invalid CSRF token.';
             header('Location: /register');
             exit;

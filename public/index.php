@@ -80,9 +80,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: geolocation=(), camera=(self), microphone=()');
 
-$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
-    || str_starts_with((string)\App\Config\Config::get('APP_URL', ''), 'https://');
+$isHttps = \App\Config\Config::isHttpsRequest();
 
 if ($isHttps && $isProduction) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
@@ -241,6 +239,10 @@ try {
         case '/logout':
             $ctrl = new \App\Controllers\AuthController();
             $ctrl->logout();
+            break;
+
+        case '/auth/csrf-token':
+            (new \App\Controllers\AuthController())->csrfToken();
             break;
 
 

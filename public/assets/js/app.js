@@ -543,3 +543,45 @@ document.addEventListener('click', function (e) {
         window.openDetailsModal(Number(appId));
     }
 });
+
+// ========================================================
+// AUTH FORM CSRF AUTO-SYNC (BFCACHE / IDLE TAB / LOGOUT TAB)
+// ========================================================
+(function () {
+    const authForms = document.querySelectorAll('form[action="/login"], form[action="/register"]');
+    if (!authForms.length) return;
+
+    let lastSyncAt = Date.now();
+    const syncAuthCsrf = () => {
+        fetch('/auth/csrf-token', {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
+        })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+            if (!data || !data.csrf_token) return;
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.setAttribute('content', data.csrf_token);
+            authForms.forEach((f) => {
+                const inp = f.querySelector('input[name="csrf_token"]');
+                if (inp) inp.value = data.csrf_token;
+            });
+            lastSyncAt = Date.now();
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener('pageshow', function (evt) {
+        if (evt.persisted) {
+            syncAuthCsrf();
+        }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && (Date.now() - lastSyncAt) > 120000) {
+            syncAuthCsrf();
+        }
+    });
+})();

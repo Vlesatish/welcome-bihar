@@ -20,19 +20,23 @@ class Config
 
         // Session settings
         if (session_status() === PHP_SESSION_NONE) {
+            $sessionLifetime = max(7200, (int)($_ENV['SESSION_LIFETIME'] ?? 7200));
+            $sessionDir = dirname(__DIR__, 2) . '/storage/sessions';
+            if (!is_dir($sessionDir)) {
+                @mkdir($sessionDir, 0700, true);
+            }
+            if (is_dir($sessionDir) && is_writable($sessionDir)) {
+                session_save_path($sessionDir);
+            }
+
             ini_set('session.cookie_httponly', '1');
+            ini_set('session.cookie_path', '/');
             ini_set('session.use_only_cookies', '1');
             ini_set('session.cookie_samesite', 'Lax');
-            ini_set('session.gc_maxlifetime', (string)($_ENV['SESSION_LIFETIME'] ?? 7200));
-
-            // Set secure session cookie if HTTPS or behind HTTPS reverse-proxy
-            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
-                || (str_starts_with($_ENV['APP_URL'] ?? '', 'https://'));
-
-            if ($isHttps) {
-                ini_set('session.cookie_secure', '1');
-            }
+            ini_set('session.cookie_secure', self::isHttpsRequest() ? '1' : '0');
+            ini_set('session.gc_maxlifetime', (string)$sessionLifetime);
+            ini_set('session.gc_probability', '1');
+            ini_set('session.gc_divisor', '1000');
 
             session_start();
         }
@@ -41,6 +45,27 @@ class Config
         if (!isset($_SESSION['lang'])) {
             $_SESSION['lang'] = $_ENV['APP_DEFAULT_LANG'] ?? 'en';
         }
+    }
+
+    /**
+     * Detect whether the current incoming request actually arrived over HTTPS (including proxies/Cloudflare).
+     */
+    public static function isHttpsRequest(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+            return true;
+        }
+        if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+            return true;
+        }
+        if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on') {
+            return true;
+        }
+        $cfVisitor = strtolower((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''));
+        if ($cfVisitor !== '' && str_contains($cfVisitor, '"https"')) {
+            return true;
+        }
+        return (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
     }
 
     public static function get(string $key, mixed $default = null): mixed
@@ -55,9 +80,7 @@ class Config
             return rtrim($appUrl, '/');
         }
 
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
-        $protocol = $isHttps ? 'https://' : 'http://';
+        $protocol = self::isHttpsRequest() ? 'https://' : 'http://';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost:8080';
         return $protocol . $host;
     }
