@@ -6,6 +6,7 @@ use App\Services\AuthService;
 use App\Services\TranslationService;
 use App\Services\WalletService;
 use App\Services\AuditService;
+use App\Services\WhatsAppNotificationService;
 
 class AuthController
 {
@@ -329,6 +330,214 @@ class AuthController
         } else {
             header('Location: /user/dashboard');
         }
+        exit;
+    }
+
+    public function showForgotPassword(): void
+    {
+        $this->sendNoCacheHeaders();
+        if (AuthService::check()) {
+            $this->redirectBasedOnRole();
+            return;
+        }
+
+        if (isset($_GET['restart'])) {
+            unset($_SESSION['fp_step'], $_SESSION['fp_user_id'], $_SESSION['fp_mobile_masked']);
+        }
+
+        $waAvailable = WhatsAppNotificationService::isOtpReady();
+        $step = (($_SESSION['fp_step'] ?? 'request') === 'verify' && !empty($_SESSION['fp_user_id']))
+            ? 'verify'
+            : 'request';
+        $maskedMobile = (string)($_SESSION['fp_mobile_masked'] ?? '');
+
+        require dirname(__DIR__) . '/Views/auth/forgot_password.php';
+    }
+
+    public function sendForgotOtp(): void
+    {
+        if (!AuthService::validateAuthFormCsrf($_POST['csrf_token'] ?? '')) {
+            $_SESSION['flash_error'] = 'Invalid request token (CSRF). Please try again.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $identifier = trim((string)($_POST['identifier'] ?? ''));
+        if ($identifier === '') {
+            $_SESSION['flash_error'] = 'Apna registered Mobile Number ya Email darj karein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        if (!WhatsAppNotificationService::isOtpReady()) {
+            $_SESSION['flash_error'] = 'WhatsApp OTP service abhi configured nahi hai. Kripya Admin se Users & Operators panel se password reset karwayein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $digits = preg_replace('/\D/', '', $identifier);
+        $mobile10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
+
+        $stmt = $db->prepare("
+            SELECT id, name, role, mobile, email, status
+            FROM users
+            WHERE status = 'ACTIVE' AND (LOWER(email) = LOWER(?) OR mobile = ? OR mobile = ?)
+            LIMIT 1
+        ");
+        $stmt->execute([$identifier, $identifier, $mobile10 !== '' ? $mobile10 : $identifier]);
+        $user = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$user || empty($user['mobile'])) {
+            $_SESSION['flash_error'] = 'Is Mobile/Email par koi Active account nahi mila. Agar account band hai to Admin se sampark karein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $uid = (int)$user['id'];
+        $ip = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+
+        $rateStmt = $db->prepare("
+            SELECT COUNT(*) FROM password_reset_otps
+            WHERE (user_id = ? OR request_ip = ?) AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+        ");
+        $rateStmt->execute([$uid, $ip]);
+        if ((int)$rateStmt->fetchColumn() >= 3) {
+            $_SESSION['flash_error'] = 'Aapne thodi der me kai OTP request bheji hain. Kripya 15 minute baad dobara koshish karein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otpHash = password_hash($otp, PASSWORD_BCRYPT);
+
+        // Invalidate previous unused OTPs for this user
+        $db->prepare("UPDATE password_reset_otps SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL")->execute([$uid]);
+
+        $ins = $db->prepare("
+            INSERT INTO password_reset_otps (user_id, mobile, otp_hash, attempts, expires_at, request_ip, created_at)
+            VALUES (?, ?, ?, 0, DATE_ADD(NOW(), INTERVAL 10 MINUTE), ?, NOW())
+        ");
+        $ins->execute([$uid, (string)$user['mobile'], $otpHash, $ip]);
+        $otpRowId = (int)$db->lastInsertId();
+
+        $appName = (string)\App\Config\Config::get('APP_NAME', 'Welcome Bihar');
+        $msg = "🔐 *{$appName} Password Reset OTP*\n\n"
+             . "Namaste {$user['name']},\n"
+             . "Aapka password reset OTP hai: *{$otp}*\n\n"
+             . "⏳ Yeh OTP 10 minute tak valid hai. Kisi ke saath share na karein.";
+
+        $sendRes = WhatsAppNotificationService::sendDirectText((string)$user['mobile'], $msg, 'PASSWORD_RESET_OTP', $uid, true);
+        if (empty($sendRes['success'])) {
+            $db->prepare("UPDATE password_reset_otps SET used_at = NOW() WHERE id = ?")->execute([$otpRowId]);
+            $_SESSION['flash_error'] = 'WhatsApp par OTP bhejne me dikkaat aayi: ' . ($sendRes['error'] ?? 'Unknown error') . '. Kripya Admin se password reset karwayein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $_SESSION['fp_user_id'] = $uid;
+        $_SESSION['fp_mobile_masked'] = WhatsAppNotificationService::maskPhone((string)$user['mobile']);
+        $_SESSION['fp_step'] = 'verify';
+
+        AuditService::log('PASSWORD_RESET_OTP_SENT', 'USER', (string)$uid, [
+            'mobile' => WhatsAppNotificationService::maskPhone((string)$user['mobile']),
+        ], $uid, (string)$user['role']);
+
+        $_SESSION['flash_success'] = 'Aapke registered WhatsApp number (' . $_SESSION['fp_mobile_masked'] . ') par 6-digit OTP bhej diya gaya hai.';
+        header('Location: /forgot-password');
+        exit;
+    }
+
+    public function verifyForgotOtpAndReset(): void
+    {
+        if (!AuthService::validateAuthFormCsrf($_POST['csrf_token'] ?? '')) {
+            $_SESSION['flash_error'] = 'Invalid request token (CSRF). Please try again.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $uid = (int)($_SESSION['fp_user_id'] ?? 0);
+        if ($uid <= 0) {
+            $_SESSION['flash_error'] = 'Session expired. Kripya dubara Mobile/Email daal kar OTP mangwayein.';
+            unset($_SESSION['fp_step'], $_SESSION['fp_user_id'], $_SESSION['fp_mobile_masked']);
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $otp = preg_replace('/\D/', '', (string)($_POST['otp'] ?? ''));
+        $newPassword = (string)($_POST['new_password'] ?? '');
+        $confirmPassword = (string)($_POST['confirm_password'] ?? '');
+
+        if (strlen($otp) !== 6) {
+            $_SESSION['flash_error'] = 'Valid 6-digit WhatsApp OTP darj karein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+        if (strlen($newPassword) < 6) {
+            $_SESSION['flash_error'] = 'Naya password kam se kam 6 characters ka hona chahiye.';
+            header('Location: /forgot-password');
+            exit;
+        }
+        if ($newPassword !== $confirmPassword) {
+            $_SESSION['flash_error'] = 'Naya password aur Confirm password match nahi kar rahe.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare("
+            SELECT id, otp_hash, attempts, expires_at
+            FROM password_reset_otps
+            WHERE user_id = ? AND used_at IS NULL
+            ORDER BY id DESC
+            LIMIT 1
+        ");
+        $stmt->execute([$uid]);
+        $otpRow = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        if (!$otpRow || strtotime((string)$otpRow['expires_at']) < time()) {
+            unset($_SESSION['fp_step'], $_SESSION['fp_user_id'], $_SESSION['fp_mobile_masked']);
+            $_SESSION['flash_error'] = 'OTP expire ho chuka hai ya invalid hai. Kripya naya OTP mangwayein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        if ((int)$otpRow['attempts'] >= 5) {
+            $db->prepare("UPDATE password_reset_otps SET used_at = NOW() WHERE id = ?")->execute([(int)$otpRow['id']]);
+            unset($_SESSION['fp_step'], $_SESSION['fp_user_id'], $_SESSION['fp_mobile_masked']);
+            $_SESSION['flash_error'] = 'Kai baar galat OTP daalne ke kaaran yeh OTP cancel ho gaya. Kripya naya OTP bhejein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        if (!password_verify($otp, (string)$otpRow['otp_hash'])) {
+            $db->prepare("UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = ?")->execute([(int)$otpRow['id']]);
+            $left = max(0, 4 - (int)$otpRow['attempts']);
+            $_SESSION['flash_error'] = "Galat OTP! Bache huye attempts: {$left}.";
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        $hash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $db->beginTransaction();
+        try {
+            $db->prepare("UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?")->execute([$hash, $uid]);
+            $db->prepare("UPDATE password_reset_otps SET used_at = NOW() WHERE id = ?")->execute([(int)$otpRow['id']]);
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $_SESSION['flash_error'] = 'Password update karne me error aaya. Dobara try karein.';
+            header('Location: /forgot-password');
+            exit;
+        }
+
+        unset($_SESSION['fp_step'], $_SESSION['fp_user_id'], $_SESSION['fp_mobile_masked']);
+        AuditService::log('PASSWORD_RESET_OTP_SUCCESS', 'USER', (string)$uid, ['method' => 'whatsapp_otp'], $uid, 'USER');
+
+        $_SESSION['flash_success'] = 'Password successfully reset ho gaya! Ab aap naye password se login kar sakte hain.';
+        header('Location: /login');
         exit;
     }
 }

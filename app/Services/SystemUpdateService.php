@@ -7,7 +7,7 @@ use Exception;
 
 class SystemUpdateService
 {
-    private const SCHEMA_VERSION = '2026_12_22_v2';
+    private const SCHEMA_VERSION = '2026_12_23_v1';
     private static bool $schemaChecked = false;
 
     /**
@@ -717,6 +717,25 @@ class SystemUpdateService
                         INDEX `idx_pcap_key` (`api_key`),
                         INDEX `idx_pcap_user` (`user_id`),
                         INDEX `idx_pcap_active` (`is_active`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            }
+
+            if (!in_array('password_reset_otps', $tables, true)) {
+                $db->exec("
+                    CREATE TABLE IF NOT EXISTS `password_reset_otps` (
+                        `id` INT AUTO_INCREMENT PRIMARY KEY,
+                        `user_id` INT NOT NULL,
+                        `mobile` VARCHAR(20) NOT NULL,
+                        `otp_hash` VARCHAR(255) NOT NULL,
+                        `attempts` INT NOT NULL DEFAULT 0,
+                        `expires_at` DATETIME NOT NULL,
+                        `used_at` DATETIME NULL,
+                        `request_ip` VARCHAR(45) NULL,
+                        `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        INDEX `idx_pro_user` (`user_id`),
+                        INDEX `idx_pro_mobile` (`mobile`),
+                        INDEX `idx_pro_expires` (`expires_at`)
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
                 ");
             }

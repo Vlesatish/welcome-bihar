@@ -600,25 +600,37 @@ public function createOperator(): void
         exit;
     }
 
-public function resetOperatorPassword(): void
+    public function resetOperatorPassword(): void
     {
         if (!AuthService::isAdmin()) {
             http_response_code(403);
             exit;
         }
 
+        $userId = (int)($_POST['user_id'] ?? $_POST['operator_id'] ?? 0);
+        $redirectTo = trim((string)($_POST['redirect_to'] ?? 'users'));
+        $redirectUrl = ($redirectTo === 'detail' && $userId > 0)
+            ? '/admin/users/detail?id=' . $userId
+            : '/admin/users';
+
         if (!AuthService::validateCsrfToken($_POST['csrf_token'] ?? '')) {
             $_SESSION['flash_error'] = 'Invalid CSRF token.';
-            header('Location: /admin/users');
+            header('Location: ' . $redirectUrl);
             exit;
         }
 
-        $userId = (int)($_POST['operator_id'] ?? 0);
         $newPassword = (string)($_POST['new_password'] ?? '');
+        $confirmPassword = $_POST['confirm_password'] ?? null;
 
         if ($userId <= 0 || strlen($newPassword) < 6) {
             $_SESSION['flash_error'] = 'Password must be at least 6 characters.';
-            header('Location: /admin/users');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        if ($confirmPassword !== null && $newPassword !== (string)$confirmPassword) {
+            $_SESSION['flash_error'] = 'New password and confirm password do not match.';
+            header('Location: ' . $redirectUrl);
             exit;
         }
 
@@ -633,17 +645,24 @@ public function resetOperatorPassword(): void
             exit;
         }
 
+        if (strtoupper((string)$target['role']) === 'ADMIN' && $userId !== (int)AuthService::id()) {
+            $_SESSION['flash_error'] = 'Another Administrator password cannot be overwritten here.';
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
         $hash = password_hash($newPassword, PASSWORD_BCRYPT);
         $upd = $db->prepare("UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?");
         $upd->execute([$hash, $userId]);
 
-        AuditService::log('OPERATOR_PASSWORD_RESET', 'USER', (string)$userId, [
+        $auditAction = strtoupper((string)$target['role']) === 'OPERATOR' ? 'OPERATOR_PASSWORD_RESET' : 'USER_PASSWORD_RESET';
+        AuditService::log($auditAction, 'USER', (string)$userId, [
             'name' => $target['name'],
-            'role' => $target['role']
+            'role' => $target['role'],
         ], AuthService::id(), 'ADMIN');
 
         $_SESSION['flash_success'] = "Password reset successfully for '{$target['name']}'.";
-        header('Location: /admin/users');
+        header('Location: ' . $redirectUrl);
         exit;
     }
 

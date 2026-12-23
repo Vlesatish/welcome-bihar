@@ -372,13 +372,6 @@
                                                 <i class="bi bi-diagram-3"></i>
                                             </button>
 
-                                            <!-- Password Reset Button -->
-                                            <button type="button" class="btn btn-outline-danger btn-sm"
-                                                    onclick="openResetPasswordModal(<?= (int)$u['id'] ?>, '<?= htmlspecialchars($u['name'], ENT_QUOTES) ?>')"
-                                                    title="Reset Password">
-                                                <i class="bi bi-key-fill"></i>
-                                            </button>
-
                                         <?php elseif ($u['role'] === 'USER'): ?>
                                             <?php if ((int)($u['operator_access_active'] ?? 0) === 1): ?>
                                                 <button type="button" class="btn btn-outline-warning btn-sm"
@@ -387,6 +380,15 @@
                                                     <i class="bi bi-person-gear"></i> Op
                                                 </button>
                                             <?php endif; ?>
+                                        <?php endif; ?>
+
+                                        <?php if ($u['role'] !== 'ADMIN'): ?>
+                                            <!-- Password Reset Button (Retailer / Distributor / Operator) -->
+                                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                                    onclick='openResetPasswordModal(<?= (int)$u["id"] ?>, <?= htmlspecialchars(json_encode((string)$u["name"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8") ?>, <?= htmlspecialchars(json_encode((string)$u["role"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8") ?>)'
+                                                    title="Reset Password">
+                                                <i class="bi bi-key-fill"></i>
+                                            </button>
                                         <?php endif; ?>
 
                                         <!-- Full Details Button -->
@@ -656,18 +658,32 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="/admin/operators/reset-password">
+            <form method="POST" action="/admin/users/reset-password">
                 <?= csrf_field() ?>
                 <input type="hidden" name="operator_id" id="reset_operator_id">
+                <input type="hidden" name="redirect_to" value="users">
                 <div class="modal-body p-4">
-                    <div class="alert alert-light border mb-3">
-                        <div class="small text-muted">Operator:</div>
-                        <div class="fw-bold fs-6 text-dark" id="reset_operator_name">-</div>
+                    <div class="alert alert-light border mb-3 d-flex align-items-center justify-content-between gap-2">
+                        <div>
+                            <div class="small text-muted">User Account:</div>
+                            <div class="fw-bold fs-6 text-dark" id="reset_operator_name">-</div>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary border" id="reset_user_role_badge">USER</span>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold small">New Password (Min 6 chars) <span class="text-danger">*</span></label>
-                        <input type="password" name="new_password" minlength="6" class="form-control" placeholder="Enter new strong password" required>
+                        <div class="input-group">
+                            <input type="password" name="new_password" id="reset_new_password" minlength="6" class="form-control" placeholder="Enter new strong password" required>
+                            <button type="button" class="btn btn-outline-secondary" onclick="const i=document.getElementById('reset_new_password'); i.type=(i.type==='password'?'text':'password');" title="Show/Hide">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label fw-bold small">Confirm Password <span class="text-danger">*</span></label>
+                        <input type="password" name="confirm_password" id="reset_confirm_password" minlength="6" class="form-control" placeholder="Re-enter new password" required>
                     </div>
                 </div>
                 <div class="modal-footer bg-light px-4 py-3 rounded-bottom-4">
@@ -920,9 +936,18 @@ function openReassignModal(opId, opName, currentDistId, currentBlockId) {
     new bootstrap.Modal(document.getElementById('reassignOperatorModal')).show();
 }
 
-function openResetPasswordModal(opId, opName) {
+function openResetPasswordModal(opId, opName, userRole) {
     document.getElementById('reset_operator_id').value = opId;
     document.getElementById('reset_operator_name').textContent = opName;
+    const roleMap = { USER: 'Retailer', DISTRIBUTOR: 'Distributor', OPERATOR: 'Operator', ADMIN: 'Admin' };
+    const badge = document.getElementById('reset_user_role_badge');
+    if (badge) {
+        badge.textContent = roleMap[userRole] || userRole || 'User';
+    }
+    const np = document.getElementById('reset_new_password');
+    const cp = document.getElementById('reset_confirm_password');
+    if (np) { np.value = ''; np.type = 'password'; }
+    if (cp) { cp.value = ''; }
     new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
 }
 

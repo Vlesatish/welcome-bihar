@@ -245,6 +245,20 @@ try {
             (new \App\Controllers\AuthController())->csrfToken();
             break;
 
+        case '/forgot-password':
+            (new \App\Controllers\AuthController())->showForgotPassword();
+            break;
+
+        case '/forgot-password/send':
+            if ($requestMethod !== 'POST') { header('Location: /forgot-password'); exit; }
+            (new \App\Controllers\AuthController())->sendForgotOtp();
+            break;
+
+        case '/forgot-password/reset':
+            if ($requestMethod !== 'POST') { header('Location: /forgot-password'); exit; }
+            (new \App\Controllers\AuthController())->verifyForgotOtpAndReset();
+            break;
+
 
         // Dashboard alias & User Dashboard
         case '/dashboard':
@@ -453,7 +467,9 @@ try {
             $ctrl->createOperator();
             break;
 
+        case '/admin/users/reset-password':
         case '/admin/operators/reset-password':
+            if ($requestMethod !== 'POST') { http_response_code(405); break; }
             $ctrl = new \App\Controllers\AdminController();
             $ctrl->resetOperatorPassword();
             break;

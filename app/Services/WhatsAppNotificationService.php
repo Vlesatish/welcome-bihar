@@ -2086,4 +2086,117 @@ class WhatsAppNotificationService
             'result' => $dispatchSummary
         ];
     }
+
+    /**
+     * Check whether WhatsApp messaging is enabled, unblocked, and has credentials configured for live OTPs.
+     */
+    public static function isOtpReady(?array $settings = null): bool
+    {
+        if ($settings === null) {
+            $settings = self::getSettings();
+        }
+        $allowedCheck = self::isSendingAllowed($settings);
+        return !empty($allowedCheck['allowed'])
+            && trim((string)($settings['api_token'] ?? '')) !== ''
+            && trim((string)($settings['session_id'] ?? '')) !== '';
+    }
+
+    /**
+     * Send an immediate text WhatsApp message synchronously (used for Forgot Password OTPs).
+     * Records a redacted audit entry in audit_logs without persisting raw OTP secrets.
+     *
+     * @return array{success: bool, error: ?string, to?: string}
+     */
+    public static function sendDirectText(
+        string $mobile,
+        string $messageBody,
+        string $eventType = 'PASSWORD_RESET_OTP',
+        ?int $userId = null,
+        bool $redactBodyInLog = true
+    ): array {
+        $settings = self::getSettings();
+        $allowedCheck = self::isSendingAllowed($settings);
+        if (empty($allowedCheck['allowed'])) {
+            return [
+                'success' => false,
+                'error'   => (string)($allowedCheck['reason'] ?? 'WhatsApp service is disabled or not configured.'),
+            ];
+        }
+
+        $toMobile = self::normalizePhone($mobile, $settings['default_country_code']);
+        if (!$toMobile) {
+            return [
+                'success' => false,
+                'error'   => 'Valid 10-digit WhatsApp mobile number is required.',
+            ];
+        }
+
+        $baseUrl = rtrim($settings['api_base_url'] ?: self::DEFAULT_BASE_URL, '/');
+        $parsedUrl = parse_url($baseUrl);
+        $host = strtolower($parsedUrl['host'] ?? '');
+        $scheme = strtolower($parsedUrl['scheme'] ?? '');
+        if ($scheme !== 'https' || $host !== self::ALLOWED_API_HOST) {
+            return [
+                'success' => false,
+                'error'   => 'WhatsApp API host configuration is invalid.',
+            ];
+        }
+
+        $apiToken = $settings['api_token'];
+        $sessionId = $settings['session_id'];
+        if ($apiToken === '' || $sessionId === '') {
+            return [
+                'success' => false,
+                'error'   => 'WhatsApp API token or Session ID is not configured.',
+            ];
+        }
+
+        $endpointUrl = $baseUrl . self::SEND_ENDPOINT;
+        $headers = ['x-api-key: ' . $apiToken];
+        $postFields = [
+            'type'      => 'text',
+            'to'        => $toMobile,
+            'text'      => $messageBody,
+            'sessionId' => $sessionId,
+        ];
+
+        $response = self::executeHttpRequest($endpointUrl, $headers, $postFields);
+        $httpCode = (int)($response['http_code'] ?? 0);
+        $rawBody = (string)($response['body'] ?? '');
+        $curlError = (string)($response['error'] ?? '');
+
+        $json = $rawBody !== '' ? @json_decode($rawBody, true) : null;
+        $isSuccess = ($httpCode >= 200 && $httpCode < 300)
+            && is_array($json)
+            && isset($json['success'])
+            && ($json['success'] === true || $json['success'] === 'true' || $json['success'] === 1);
+
+        $errorMsg = null;
+        if (!$isSuccess) {
+            $errorMsg = is_array($json) && !empty($json['message'])
+                ? (string)$json['message']
+                : ($curlError !== '' ? $curlError : "WhatsApp API rejected OTP message (HTTP {$httpCode}).");
+        }
+
+        try {
+            $loggedBody = $redactBodyInLog ? '[Transactional OTP message - content redacted]' : $messageBody;
+            $providerId = is_array($json['data'] ?? null) ? (string)($json['data']['messageId'] ?? ($json['data']['id'] ?? '')) : '';
+            AuditService::log($isSuccess ? 'WHATSAPP_DIRECT_SENT' : 'WHATSAPP_DIRECT_FAILED', 'USER', (string)($userId ?? 0), [
+                'event_type'  => $eventType,
+                'to'          => self::maskPhone($toMobile),
+                'http_code'   => $httpCode,
+                'provider_id' => $providerId !== '' ? $providerId : null,
+                'body_log'    => $loggedBody,
+                'error'       => $errorMsg,
+            ], $userId);
+        } catch (\Throwable $e) {
+            error_log('WhatsApp sendDirectText audit log error: ' . $e->getMessage());
+        }
+
+        return [
+            'success' => $isSuccess,
+            'error'   => $errorMsg,
+            'to'      => $toMobile,
+        ];
+    }
 }

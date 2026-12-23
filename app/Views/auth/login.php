@@ -41,6 +41,9 @@
                         <label class="form-label small fw-semibold text-secondary mb-0" for="login_password">
                             Password
                         </label>
+                        <a href="/forgot-password" class="small text-primary text-decoration-none fw-semibold">
+                            Forgot Password?
+                        </a>
                     </div>
                     <div class="position-relative">
                         <input type="password" 

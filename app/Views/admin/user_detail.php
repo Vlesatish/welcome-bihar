@@ -207,6 +207,12 @@ $assignedCount = count($assignedBlockRows);
         <span class="text-muted">#<?= (int)$targetUser['id'] ?></span>
     </div>
     <div class="d-flex align-items-center gap-2">
+        <?php if ($roleCode !== 'ADMIN'): ?>
+            <button type="button" class="btn btn-sm btn-outline-danger ud-btn px-2.5 fw-semibold"
+                    onclick="switchUserDetailTab('tab-overview'); setTimeout(() => { const el=document.getElementById('detail_reset_new_password'); if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); } }, 150);">
+                <i class="bi bi-key-fill me-1"></i>Reset Password
+            </button>
+        <?php endif; ?>
         <?php if (!empty($cleanMobile)): ?>
             <a href="tel:<?= e($cleanMobile) ?>" class="btn btn-sm btn-outline-primary ud-btn px-2.5">
                 <i class="bi bi-telephone me-1"></i>Call
@@ -391,6 +397,31 @@ $assignedCount = count($assignedBlockRows);
                                 Save
                             </button>
                         </form>
+
+                        <?php if ($roleCode !== 'ADMIN'): ?>
+                        <hr class="my-3 text-muted opacity-25">
+                        <h3 class="small fw-bold text-danger mb-2">
+                            <i class="bi bi-key-fill me-1"></i>Reset Password (Admin Override)
+                        </h3>
+                        <form method="POST" action="/admin/users/reset-password" class="row g-2 align-items-end">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="user_id" value="<?= (int)$targetUser['id'] ?>">
+                            <input type="hidden" name="redirect_to" value="detail">
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold text-secondary mb-1" for="detail_reset_new_password">New Password (min 6)</label>
+                                <input type="password" name="new_password" id="detail_reset_new_password" minlength="6" class="form-control form-control-sm ud-btn" placeholder="New password" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-semibold text-secondary mb-1" for="detail_reset_confirm_password">Confirm Password</label>
+                                <input type="password" name="confirm_password" id="detail_reset_confirm_password" minlength="6" class="form-control form-control-sm ud-btn" placeholder="Confirm password" required>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-sm btn-outline-danger ud-btn fw-semibold px-3">
+                                    <i class="bi bi-shield-lock me-1"></i>Update User Password
+                                </button>
+                            </div>
+                        </form>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>

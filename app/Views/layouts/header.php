@@ -548,7 +548,7 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
             </div>
         </header>
 
-        <main class="<?= in_array($currentUri, ['/login', '/register'], true) ? 'p-0 flex-grow-1 d-flex flex-column w-100' : 'container-fluid px-3 px-lg-4 py-4 flex-grow-1' ?>">
+        <main class="<?= in_array($currentUri, ['/login', '/register', '/forgot-password'], true) ? 'p-0 flex-grow-1 d-flex flex-column w-100' : 'container-fluid px-3 px-lg-4 py-4 flex-grow-1' ?>">
 <?php endif; ?>
 
     <!-- Flash Alerts -->

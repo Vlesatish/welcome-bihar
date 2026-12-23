@@ -548,7 +548,7 @@ document.addEventListener('click', function (e) {
 // AUTH FORM CSRF AUTO-SYNC (BFCACHE / IDLE TAB / LOGOUT TAB)
 // ========================================================
 (function () {
-    const authForms = document.querySelectorAll('form[action="/login"], form[action="/register"]');
+    const authForms = document.querySelectorAll('form[action="/login"], form[action="/register"], form[action="/forgot-password/send"], form[action="/forgot-password/reset"]');
     if (!authForms.length) return;
 
     let lastSyncAt = Date.now();
