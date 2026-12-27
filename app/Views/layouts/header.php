@@ -79,9 +79,9 @@ try {
     <meta name="robots" content="<?= $isPrivateRoute ? 'noindex, nofollow' : 'index, follow' ?>">
     <meta name="theme-color" content="#050816">
     <link rel="canonical" href="<?= e($seoCanonical) ?>">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="shortcut icon" href="/favicon.svg">
-    <link rel="apple-touch-icon" href="/assets/img/supershop24-logo.svg">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/favicon.svg') ?: time() ?>">
+    <link rel="shortcut icon" href="/favicon.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/favicon.svg') ?: time() ?>">
+    <link rel="apple-touch-icon" href="/assets/img/supershop24-logo.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/img/supershop24-logo.svg') ?: time() ?>">
 
     <!-- OpenGraph / WhatsApp / Social Share Card -->
     <meta property="og:type" content="website">
@@ -194,7 +194,7 @@ try {
         <!-- Sidebar Brand -->
         <div class="wb-sidebar-brand">
             <a class="wb-brand ss24-brand-logo" href="/">
-                <img src="/assets/img/supershop24-logo.svg" alt="SuperShop24" class="wb-emblem ss24-logo-img">
+                <img src="/assets/img/supershop24-logo.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/img/supershop24-logo.svg') ?: time() ?>" alt="SuperShop24" class="wb-emblem ss24-logo-img">
                 <span class="ss24-brand-text">SuperShop<span class="ss24-accent-24">24</span><small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
             </a>
             <button class="d-lg-none" aria-label="Close navigation" id="wbSidebarClose" type="button"><i class="bi bi-x-lg"></i></button>
@@ -596,7 +596,7 @@ try {
     <div class="wb-main-wrapper no-sidebar" id="wbMainWrapper">
         <header class="wb-public-nav ss24-public-nav d-flex align-items-center justify-content-between px-3 px-md-4 py-2 border-bottom">
             <a class="wb-brand ss24-brand-logo d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <img src="/assets/img/supershop24-logo.svg" alt="SuperShop24" class="ss24-logo-img" style="width: 38px; height: 38px;">
+                <img src="/assets/img/supershop24-logo.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/img/supershop24-logo.svg') ?: time() ?>" alt="SuperShop24" class="ss24-logo-img" style="width: 38px; height: 38px;">
                 <span class="fs-5 fw-bold text-white tracking-tight">SuperShop<span class="ss24-accent-24">24</span></span>
             </a>
             <div class="d-flex align-items-center gap-2">

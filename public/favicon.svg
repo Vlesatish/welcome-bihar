@@ -1,15 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#050918"/>
-      <stop offset="100%" stop-color="#170d33"/>
+    <linearGradient id="fBg" x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00d2ff"/>
+      <stop offset="52%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#9333ea"/>
     </linearGradient>
-    <linearGradient id="neon" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00f0ff"/>
-      <stop offset="55%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#ec4899"/>
+    <linearGradient id="fShine" x1="32" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#bg)" stroke="url(#neon)" stroke-width="3.5"/>
-  <text x="32" y="40" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="-1" fill="#ffffff">S<tspan fill="url(#neon)">24</tspan></text>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#fBg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="15" stroke="#67e8f9" stroke-opacity="0.75" stroke-width="2"/>
+  <path d="M16 4H48C54.6 4 60 9.4 60 16V26C48 31 16 31 4 26V16C4 9.4 9.4 4 16 4Z" fill="url(#fShine)"/>
+  <text x="32" y="42" text-anchor="middle" font-family="Arial Black, Segoe UI, sans-serif" font-weight="900" font-size="25" letter-spacing="-1.2" fill="#ffffff">S<tspan fill="#fde047">24</tspan></text>
 </svg>

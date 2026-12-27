@@ -1,30 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="ss24Bg" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#060c1f"/>
-      <stop offset="55%" stop-color="#0d1738"/>
-      <stop offset="100%" stop-color="#190e38"/>
+    <linearGradient id="sBg" x1="6" y1="6" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00d2ff"/>
+      <stop offset="48%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#a21caf"/>
     </linearGradient>
-    <linearGradient id="ss24Neon" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00f0ff"/>
-      <stop offset="52%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#ec4899"/>
+    <linearGradient id="sTop" x1="64" y1="8" x2="64" y2="66" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="ss24Bolt" x1="64" y1="18" x2="64" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00f0ff"/>
-      <stop offset="100%" stop-color="#a855f7"/>
+    <linearGradient id="sGold" x1="68" y1="42" x2="110" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="55%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#f97316"/>
     </linearGradient>
-    <filter id="ss24Glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="3.2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#ss24Bg)" stroke="url(#ss24Neon)" stroke-width="5"/>
-  <rect x="14" y="14" width="100" height="100" rx="22" stroke="#00f0ff" stroke-opacity="0.22" stroke-width="1.5"/>
-  <path d="M72 22L42 66H62L55 106L88 58H67L72 22Z" fill="url(#ss24Bolt)" fill-opacity="0.24"/>
-  <text x="64" y="75" text-anchor="middle" font-family="Outfit, Segoe UI, Arial, sans-serif" font-weight="900" font-size="44" letter-spacing="-1.5" fill="#ffffff" filter="url(#ss24Glow)">S<tspan fill="url(#ss24Neon)">24</tspan></text>
-  <circle cx="98" cy="30" r="5" fill="#00f0ff" filter="url(#ss24Glow)"/>
+  <!-- Vibrant Neon Brand Squircle -->
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#sBg)"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="28" stroke="#67e8f9" stroke-opacity="0.82" stroke-width="3.5"/>
+  <!-- Crisp Glossy Top Highlight -->
+  <path d="M32 8H96C109.2 8 120 18.8 120 32V50C94 60 34 60 8 50V32C8 18.8 18.8 8 32 8Z" fill="url(#sTop)"/>
+  <!-- Subtle Shopping Bag Handle Icon Accent (SuperShop identity) -->
+  <path d="M47 36C47 26.6 54.6 19 64 19C73.4 19 81 26.6 81 36" stroke="#ffffff" stroke-opacity="0.85" stroke-width="6" stroke-linecap="round"/>
+  <!-- Bold Crisp S24 Wordmark (High-Contrast White + Electric Gold) -->
+  <text x="64" y="88" text-anchor="middle" font-family="Arial Black, Segoe UI, sans-serif" font-weight="900" font-size="48" letter-spacing="-2.5" fill="#ffffff">S<tspan fill="url(#sGold)">24</tspan></text>
+  <!-- Sharp Electric Spark Dot -->
+  <path d="M101 21L104 28L111 31L104 34L101 41L98 34L91 31L98 28L101 21Z" fill="#fef08a"/>
 </svg>
