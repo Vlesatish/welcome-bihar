@@ -218,10 +218,14 @@
 
 html.ss24-neon-dark body,
 html.ss24-neon-dark .wb-main-wrapper {
-    background-color: var(--ss24-bg-dark) !important;
+    background-color: #040714 !important;
     background-image:
-        radial-gradient(ellipse 65% 45% at 15% 0%, rgba(0, 240, 255, 0.08) 0%, transparent 65%),
-        radial-gradient(ellipse 60% 45% at 92% 100%, rgba(168, 85, 247, 0.09) 0%, transparent 65%) !important;
+        linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+        radial-gradient(circle at 12% 14%, rgba(0, 240, 255, 0.15) 0%, transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(236, 72, 153, 0.15) 0%, transparent 44%),
+        radial-gradient(circle at 52% 48%, rgba(99, 102, 241, 0.11) 0%, transparent 56%) !important;
+    background-size: 38px 38px, 38px 38px, 100% 100%, 100% 100%, 100% 100% !important;
     background-attachment: fixed;
     color: var(--ss24-text) !important;
 }
@@ -253,7 +257,7 @@ html.ss24-neon-dark .topbar-balance-text {
     text-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
 }
 
-/* Cards, Panels, Tiles & Modals */
+/* Cards, Panels, Tiles & Modals - Full Neon Cyber Glass across entire portal */
 html.ss24-neon-dark .card,
 html.ss24-neon-dark .wb-card,
 html.ss24-neon-dark .req-card,
@@ -262,19 +266,104 @@ html.ss24-neon-dark .qr-payment-box,
 html.ss24-neon-dark .modal-content,
 html.ss24-neon-dark .dropdown-menu,
 html.ss24-neon-dark .ret-quick-tile,
-html.ss24-neon-dark .dashboard-stat-card {
-    background: linear-gradient(160deg, rgba(13, 21, 44, 0.96) 0%, rgba(8, 14, 30, 0.98) 100%) !important;
-    border: 1px solid rgba(56, 189, 248, 0.22) !important;
+html.ss24-neon-dark .dashboard-stat-card,
+html.ss24-neon-dark .filter-card,
+html.ss24-neon-dark .admin-filter-bar,
+html.ss24-neon-dark .accordion-item {
+    background: linear-gradient(155deg, rgba(11, 18, 40, 0.92) 0%, rgba(7, 12, 28, 0.95) 100%) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(0, 240, 255, 0.28) !important;
     color: var(--ss24-text) !important;
-    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(0, 240, 255, 0.04) !important;
+    box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.45),
+        0 0 20px rgba(0, 240, 255, 0.09),
+        inset 0 1px 0 rgba(0, 240, 255, 0.22) !important;
 }
 
+html.ss24-neon-dark .card:hover,
 html.ss24-neon-dark .wb-card:hover,
 html.ss24-neon-dark .req-card:hover,
 html.ss24-neon-dark .ret-quick-tile:hover,
 html.ss24-neon-dark .dashboard-stat-card:hover {
-    border-color: rgba(0, 240, 255, 0.5) !important;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(0, 240, 255, 0.16) !important;
+    border-color: rgba(0, 240, 255, 0.62) !important;
+    box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.52),
+        0 0 26px rgba(0, 240, 255, 0.22),
+        0 0 42px rgba(168, 85, 247, 0.12) !important;
+}
+
+html.ss24-neon-dark .card > .card-header,
+html.ss24-neon-dark .wb-card > .wb-card-header {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.08) 0%, rgba(99, 102, 241, 0.08) 60%, rgba(236, 72, 153, 0.06) 100%) !important;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.22) !important;
+}
+
+html.ss24-neon-dark .ret-quick-tile {
+    border-radius: 12px !important;
+    position: relative;
+    overflow: hidden;
+}
+
+html.ss24-neon-dark .ret-quick-tile::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #00f0ff, #6366f1, #ec4899);
+    opacity: 0.75;
+}
+
+html.ss24-neon-dark .dashboard-stat-card .stat-card-count {
+    text-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
+}
+
+html.ss24-neon-dark .kpi-icon-pill {
+    background: rgba(0, 240, 255, 0.12) !important;
+    border: 1px solid rgba(0, 240, 255, 0.35) !important;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.22) !important;
+}
+
+html.ss24-neon-dark .nav-tabs,
+html.ss24-neon-dark .nav-pills {
+    border-color: rgba(0, 240, 255, 0.22) !important;
+}
+
+html.ss24-neon-dark .nav-tabs .nav-link,
+html.ss24-neon-dark .nav-pills .nav-link {
+    color: #cbd5e1 !important;
+}
+
+html.ss24-neon-dark .nav-tabs .nav-link.active,
+html.ss24-neon-dark .nav-pills .nav-link.active {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.28), rgba(99, 102, 241, 0.32)) !important;
+    border-color: rgba(0, 240, 255, 0.55) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+}
+
+html.ss24-neon-dark .accordion-button {
+    background: rgba(12, 20, 44, 0.92) !important;
+    color: #f8fafc !important;
+}
+
+html.ss24-neon-dark .accordion-button::after {
+    filter: invert(1);
+}
+
+html.ss24-neon-dark code {
+    color: #67e8f9 !important;
+    background: rgba(0, 240, 255, 0.1) !important;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+html.ss24-neon-dark pre {
+    background: #060b1a !important;
+    color: #e2e8f0 !important;
+    border: 1px solid rgba(0, 240, 255, 0.25) !important;
 }
 
 /* KPI Card Accent Glows */

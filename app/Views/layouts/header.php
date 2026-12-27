@@ -178,7 +178,7 @@ try {
             if (window.innerWidth >= 992 && localStorage.getItem('wb_sidebar_collapsed') === '1') {
                 document.documentElement.classList.add('sidebar-collapsed');
             }
-            const ss24Mode = localStorage.getItem('ss24_theme') || 'dark';
+            const ss24Mode = localStorage.getItem('ss24_theme_v2') || 'dark';
             document.documentElement.setAttribute('data-ss24-theme', ss24Mode);
             if (ss24Mode === 'dark') {
                 document.documentElement.classList.add('ss24-neon-dark');

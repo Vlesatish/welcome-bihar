@@ -41,13 +41,13 @@
     }
 
     let current = 'dark';
-    try { current = localStorage.getItem('ss24_theme') || 'dark'; } catch (e) {}
+    try { current = localStorage.getItem('ss24_theme_v2') || 'dark'; } catch (e) {}
     applyUi(current);
 
     if (btn) {
         btn.addEventListener('click', function () {
             const next = root.classList.contains('ss24-neon-dark') ? 'light' : 'dark';
-            try { localStorage.setItem('ss24_theme', next); } catch (e) {}
+            try { localStorage.setItem('ss24_theme_v2', next); } catch (e) {}
             applyUi(next);
         });
     }
