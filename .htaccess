@@ -1,5 +1,5 @@
 # ========================================================
-# WELCOME BIHAR - ROOT DIRECTORY SECURITY & ROUTING
+# SUPERSHOP24 - ROOT DIRECTORY SECURITY & ROUTING
 # Protects sensitive system files if DocumentRoot points to repository root
 # ========================================================
 
@@ -8,6 +8,12 @@
 
     # Deny direct HTTP access to sensitive code, config, database, and storage directories
     RewriteRule ^(\.env|\.git|app|cli|database|storage)(/.*)?$ - [F,L,NC]
+
+    # Gradual domain migration: redirect browser traffic bihargo.xyz -> supershop24.in
+    # Keep /api/ and /uploads/ accessible without 301 so POST webhooks, Partner APIs & older extensions never break
+    RewriteCond %{HTTP_HOST} ^(www\.)?bihargo\.xyz$ [NC]
+    RewriteCond %{REQUEST_URI} !^/(api|uploads)/ [NC]
+    RewriteRule ^ https://supershop24.in%{REQUEST_URI} [R=301,L,NE]
 
     # Forward all other requests to the public/ directory
     RewriteCond %{REQUEST_URI} !^/public/
