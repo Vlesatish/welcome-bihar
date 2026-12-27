@@ -81,51 +81,52 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 
 .pan-label {
     display: block;
-    font-size: 0.76rem;
+    font-size: 0.92rem;
     font-weight: 800;
-    letter-spacing: 0.03em;
-    color: #1e293b;
-    margin-bottom: 0.35rem;
+    letter-spacing: 0.025em;
+    color: #0f172a;
+    margin-bottom: 0.45rem;
     text-transform: uppercase;
 }
 
 .pan-label .req-star {
     color: #dc2626;
-    font-size: 0.85rem;
+    font-size: 0.98rem;
     margin-left: 2px;
 }
 
 .pan-input, .pan-select {
     width: 100%;
-    padding: 0.65rem 0.9rem;
-    font-size: 0.88rem;
-    font-weight: 500;
+    padding: 0.7rem 0.95rem;
+    font-size: 0.96rem;
+    font-weight: 700;
     color: #0f172a;
     background-color: #ffffff;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
+    border: 2px solid #475569;
+    border-radius: 9px;
     transition: all 0.2s ease;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .pan-input:focus, .pan-select:focus {
-    border-color: #2563eb;
+    border-color: #06b6d4;
     outline: none;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-    background-color: #fbfdff;
+    box-shadow: 0 0 0 3.5px rgba(6, 182, 212, 0.20), 0 0 14px rgba(6, 182, 212, 0.16);
+    background-color: #ffffff;
 }
 
 .pan-helper {
-    font-size: 0.72rem;
-    color: #64748b;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #475569;
     margin-top: 0.25rem;
 }
 
 /* Upload Dropzone Styles */
 .pan-upload-zone {
-    border: 2px dashed #cbd5e1;
+    border: 2px dashed #475569;
     background: #f8fafc;
-    border-radius: 10px;
+    border-radius: 12px;
     padding: 1.25rem 1rem;
     text-align: center;
     position: relative;
@@ -134,8 +135,9 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 }
 
 .pan-upload-zone:hover, .pan-upload-zone.dragover {
-    border-color: #2563eb;
+    border-color: #06b6d4;
     background: #eff6ff;
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.20);
 }
 
 .pan-upload-icon {
@@ -731,7 +733,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 1. FULL NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="full_name">FULL NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="full_name" name="full_name" placeholder="E.g. Ramesh Kumar" required>
+                    <input type="text" class="pan-input" id="full_name" name="full_name" required>
                 </div>
 
                 <!-- 2. GENDER -->
@@ -748,7 +750,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 3. DATE OF BIRTH -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="dob">DATE OF BIRTH <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="dob" inputmode="numeric" name="dob" placeholder="E.g. 01-01-2003" pattern="\d{2}-\d{2}-\d{4}" maxlength="10" autocomplete="off" required>
+                    <input type="text" class="pan-input" id="dob" inputmode="numeric" name="dob" pattern="\d{2}-\d{2}-\d{4}" maxlength="10" autocomplete="off" required>
                     <div class="pan-helper">DD-MM-YYYY</div>
                     <div id="dobMinorBadge" class="d-none mt-1">
                         <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.72rem;">
@@ -804,67 +806,67 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                 <!-- 5. AADHAAR NO -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="aadhaar_no">AADHAAR NO <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="aadhaar_no" inputmode="numeric" name="aadhaar_no" placeholder="E.g. XXXX XXXX 1234" maxlength="12" pattern="\d{12}" required>
+                    <input type="text" class="pan-input" id="aadhaar_no" inputmode="numeric" name="aadhaar_no" maxlength="12" pattern="\d{12}" required>
                 </div>
 
                 <!-- 6. MOBILE NO -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="mobile_no">MOBILE NO <span class="req-star">*</span></label>
-                    <input type="tel" class="pan-input" id="mobile_no" name="mobile_no" placeholder="E.g. 98XXXXXX10" maxlength="10" pattern="\d{10}" required>
+                    <input type="tel" class="pan-input" id="mobile_no" name="mobile_no" maxlength="10" pattern="\d{10}" required>
                 </div>
 
                 <!-- 7. EMAIL ID -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="email_id">EMAIL ID <span class="req-star">*</span></label>
-                    <input type="email" class="pan-input" id="email_id" name="email_id" placeholder="E.g. ramesh@example.com" required>
+                    <input type="email" class="pan-input" id="email_id" name="email_id" required>
                 </div>
 
                 <!-- 8. FATHER NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="father_name">FATHER NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="father_name" name="father_name" placeholder="E.g. Suresh Kumar" required>
+                    <input type="text" class="pan-input" id="father_name" name="father_name" required>
                 </div>
 
                 <!-- 9. MOTHER NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="mother_name">MOTHER NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="mother_name" name="mother_name" placeholder="E.g. Sunita Devi" required>
+                    <input type="text" class="pan-input" id="mother_name" name="mother_name" required>
                 </div>
 
                 <!-- 10. HUSBAND NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="husband_name">HUSBAND NAME</label>
-                    <input type="text" class="pan-input" id="husband_name" name="husband_name" placeholder="E.g. Amit Kumar">
+                    <input type="text" class="pan-input" id="husband_name" name="husband_name">
                 </div>
 
                 <!-- 11. VILLAGE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="village">VILLAGE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="village" name="village" placeholder="E.g. Rampur" required>
+                    <input type="text" class="pan-input" id="village" name="village" required>
                 </div>
 
                 <!-- 12. POST OFFICE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="post_office">POST OFFICE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="post_office" name="post_office" placeholder="E.g. Bihta" required>
+                    <input type="text" class="pan-input" id="post_office" name="post_office" required>
                 </div>
 
                 <!-- 13. BLOCK NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="block_name">BLOCK NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="block_name" name="block_name" placeholder="E.g. Bihta" required>
+                    <input type="text" class="pan-input" id="block_name" name="block_name" required>
                 </div>
 
                 <!-- 14. DISTRICT NAME -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="district_name">DISTRICT NAME <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="district_name" name="district_name" placeholder="E.g. Patna" required>
+                    <input type="text" class="pan-input" id="district_name" name="district_name" required>
                 </div>
 
                 <!-- 15. PINCODE -->
                 <div class="col-12 col-md-6 col-lg-4 pan-form-group">
                     <label class="pan-label" for="pincode">PINCODE <span class="req-star">*</span></label>
-                    <input type="text" class="pan-input" id="pincode" inputmode="numeric" name="pincode" placeholder="E.g. 801103" maxlength="6" pattern="\d{6}" required>
+                    <input type="text" class="pan-input" id="pincode" inputmode="numeric" name="pincode" maxlength="6" pattern="\d{6}" required>
                 </div>
 
                 <!-- MINOR CASE SECTION (Auto-shown only when applicant age < 18 at apply date) -->
@@ -888,7 +890,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
                             </div>
                             <div class="col-12 col-md-6 pan-form-group mb-0">
                                 <label class="pan-label" for="father_aadhaar_no" id="fatherAadhaarLabel">FATHER AADHAAR NO <span class="req-star">*</span></label>
-                                <input type="text" class="pan-input" id="father_aadhaar_no" name="father_aadhaar_no" placeholder="E.g. XXXX XXXX 5678" maxlength="12" pattern="\d{12}" inputmode="numeric" autocomplete="off">
+                                <input type="text" class="pan-input" id="father_aadhaar_no" name="father_aadhaar_no" maxlength="12" pattern="\d{12}" inputmode="numeric" autocomplete="off">
                                 <div class="pan-helper">Minor applicant (18 वर्ष से कम) के लिए पिता/माता का 12 अंकों का आधार नंबर अनिवार्य है।</div>
                             </div>
                         </div>
