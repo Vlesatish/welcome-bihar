@@ -409,7 +409,8 @@ html.ss24-neon-dark .input-group-text {
 }
 
 html.ss24-neon-dark .form-control::placeholder {
-    color: #64748b !important;
+    color: rgba(186, 210, 240, 0.55) !important;
+    opacity: 1 !important;
 }
 
 html.ss24-neon-dark .form-control:focus,
@@ -724,8 +725,13 @@ html.ss24-neon-light .ss24-theme-btn {
 .ss24-auth-card .form-control,
 .ss24-auth-card .form-select {
     background-color: rgba(6, 11, 26, 0.92) !important;
-    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    border: 1px solid rgba(56, 189, 248, 0.34) !important;
     color: #ffffff !important;
+}
+
+.ss24-auth-card .form-control::placeholder {
+    color: rgba(186, 210, 240, 0.58) !important;
+    opacity: 1 !important;
 }
 
 .ss24-auth-card .form-control:focus,
@@ -783,8 +789,8 @@ html.ss24-neon-light .ss24-theme-btn {
 
 .ss24-wa-float {
     position: fixed;
-    right: 22px;
-    bottom: 24px;
+    right: 20px;
+    bottom: 52px;
     z-index: 1055;
     display: inline-flex;
     align-items: center;

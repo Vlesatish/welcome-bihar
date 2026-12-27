@@ -55,7 +55,7 @@
                         <label class="form-label small fw-semibold text-secondary">
                             Email Address <span class="text-danger">*</span>
                         </label>
-                        <input type="email" name="email" class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3" placeholder="operator@gmail.com" required>
+                        <input type="email" name="email" class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3" placeholder="operator@gmail.com" autocomplete="off" required>
                     </div>
 
                     <!-- Center Name -->
@@ -118,7 +118,7 @@
                         <label class="form-label small fw-semibold text-secondary">
                             Account Password <span class="text-danger">*</span>
                         </label>
-                        <input type="password" name="password" minlength="6" class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3" placeholder="Minimum 6 characters" required>
+                        <input type="password" name="password" minlength="6" class="form-control form-control-lg fs-6 py-2 px-3 border rounded-3" placeholder="Minimum 6 characters" autocomplete="new-password" required>
                     </div>
                 </div>
 
