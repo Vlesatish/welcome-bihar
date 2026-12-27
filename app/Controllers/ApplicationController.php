@@ -1044,7 +1044,8 @@ public function adminApplications(): void
         $operatorBlockId = $isOperator ? (int)($user['assigned_block_id'] ?? 0) : 0;
         $assignedBlocks = $isOperator ? AuthService::getOperatorAssignedBlocks($userId) : [];
         $assignedCodes = $isOperator ? AuthService::getOperatorAssignedCodes($userId) : [];
-        $unassignedOperator = ($isOperator && (empty($assignedBlocks) || empty($assignedCodes)));
+        $hasDirectAssigned = $isOperator && (bool)$db->query("SELECT 1 FROM applications WHERE assigned_operator_id = {$userId} AND user_id != {$userId} LIMIT 1")->fetchColumn();
+        $unassignedOperator = ($isOperator && !$hasDirectAssigned && (empty($assignedBlocks) || empty($assignedCodes)));
 
         if ($unassignedOperator) {
             $tabCounts = ['ALL' => 0, 'PENDING' => 0, 'IN_PROCESS' => 0, 'APPROVED' => 0, 'REJECTED' => 0];

@@ -166,7 +166,7 @@ class AuthService
         if (!$uid) return false;
 
         $db = Database::getConnection();
-        $stmt = $db->prepare("SELECT role, status, assigned_district_id, assigned_block_id FROM users WHERE id = ? LIMIT 1");
+        $stmt = $db->prepare("SELECT role, status, assigned_district_id, assigned_block_id, assigned_all_districts FROM users WHERE id = ? LIMIT 1");
         $stmt->execute([$uid]);
         $u = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$u || $u['status'] !== 'ACTIVE') {
@@ -177,20 +177,22 @@ class AuthService
             return true;
         }
 
-        // Check if operator has active assignments in operator_block_assignments or legacy users table
-        $hasBlock = false;
-        try {
-            $chk = $db->prepare("SELECT 1 FROM operator_block_assignments WHERE operator_user_id = ? AND is_active = 1 LIMIT 1");
-            $chk->execute([$uid]);
-            if ($chk->fetchColumn()) {
-                $hasBlock = true;
-            } elseif (!empty($u['assigned_district_id']) && !empty($u['assigned_block_id'])) {
-                // Auto-sync legacy users table assignment
-                $insSync = $db->prepare("INSERT IGNORE INTO operator_block_assignments (operator_user_id, district_id, block_id, is_active, assigned_by, created_at, updated_at) VALUES (?, ?, ?, 1, 1, NOW(), NOW())");
-                $insSync->execute([$uid, (int)$u['assigned_district_id'], (int)$u['assigned_block_id']]);
-                $hasBlock = true;
-            }
-        } catch (\Throwable $e) {}
+        // Check if operator has active assignments in operator_block_assignments, global all-districts access, or legacy users table
+        $hasBlock = ((int)($u['assigned_all_districts'] ?? 0) === 1);
+        if (!$hasBlock) {
+            try {
+                $chk = $db->prepare("SELECT 1 FROM operator_block_assignments WHERE operator_user_id = ? AND is_active = 1 LIMIT 1");
+                $chk->execute([$uid]);
+                if ($chk->fetchColumn()) {
+                    $hasBlock = true;
+                } elseif (!empty($u['assigned_district_id']) && !empty($u['assigned_block_id'])) {
+                    // Auto-sync legacy users table assignment
+                    $insSync = $db->prepare("INSERT IGNORE INTO operator_block_assignments (operator_user_id, district_id, block_id, is_active, assigned_by, created_at, updated_at) VALUES (?, ?, ?, 1, 1, NOW(), NOW())");
+                    $insSync->execute([$uid, (int)$u['assigned_district_id'], (int)$u['assigned_block_id']]);
+                    $hasBlock = true;
+                }
+            } catch (\Throwable $e) {}
+        }
 
         if (!$hasBlock) {
             return false;
@@ -568,6 +570,22 @@ class AuthService
         }
 
         $db = Database::getConnection();
+
+        // Check global "All Districts" or direct user district/block assignment
+        $uChk = $db->prepare("
+            SELECT 1 FROM users
+            WHERE id = ? AND status = 'ACTIVE'
+              AND (
+                  assigned_all_districts = 1
+                  OR (assigned_district_id = ? AND assigned_block_id = ?)
+              )
+            LIMIT 1
+        ");
+        $uChk->execute([$operatorId, $districtId, $blockId]);
+        if ($uChk->fetchColumn()) {
+            return true;
+        }
+
         $chk = $db->prepare("
             SELECT 1 FROM operator_block_assignments
             WHERE operator_user_id = ? AND district_id = ? AND block_id = ? AND is_active = 1

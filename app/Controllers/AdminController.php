@@ -136,7 +136,8 @@ public function dashboard(): void
 
         $assignedBlocks = $isOperator ? AuthService::getOperatorAssignedBlocks($userId) : [];
         $assignedCodes = $isOperator ? AuthService::getOperatorAssignedCodes($userId) : [];
-        $unassignedOperator = ($isOperator && (empty($assignedBlocks) || empty($assignedCodes)));
+        $hasDirectAssigned = $isOperator && (bool)$db->query("SELECT 1 FROM applications WHERE assigned_operator_id = {$userId} AND user_id != {$userId} LIMIT 1")->fetchColumn();
+        $unassignedOperator = ($isOperator && !$hasDirectAssigned && (empty($assignedBlocks) || empty($assignedCodes)));
 
         // 1. Metric Counters for Top Cards
         if ($isOperator) {

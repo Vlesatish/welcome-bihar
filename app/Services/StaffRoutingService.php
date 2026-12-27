@@ -344,7 +344,8 @@ class StaffRoutingService
                 (int)$app['block_id'],
                 $waData,
                 $db,
-                $newOperatorId // Send only to this specific operator
+                $newOperatorId, // Send only to this specific operator
+                true // Force fresh WhatsApp delivery on Reassign
             );
 
             if ($managedTx && $db->inTransaction()) {

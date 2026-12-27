@@ -932,7 +932,8 @@ class WhatsAppNotificationService
         int $blockId,
         array $appData,
         PDO $db,
-        ?int $targetOperatorId = null
+        ?int $targetOperatorId = null,
+        bool $isReassign = false
     ): array {
         $settings = self::getSettings();
 
@@ -1145,7 +1146,9 @@ class WhatsAppNotificationService
             $rawMobile = (string)($op['mobile'] ?? '');
             $normalizedMobile = self::normalizePhone($rawMobile, $settings['default_country_code']);
 
-            $eventKey = "APPLICATION_SUBMITTED_OPERATOR:{$applicationId}:{$opId}";
+            $eventKey = $isReassign
+                ? "APPLICATION_REASSIGNED_OPERATOR:{$applicationId}:{$opId}:" . time()
+                : "APPLICATION_SUBMITTED_OPERATOR:{$applicationId}:{$opId}";
 
             if (!$normalizedMobile) {
                 // Operator exists but mobile is invalid
