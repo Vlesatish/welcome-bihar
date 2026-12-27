@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Disallow: /admin/
+Disallow: /api/
+Disallow: /user/
+Disallow: /distributor/
+Disallow: /wallet/
+Disallow: /uploads/
+
+Sitemap: https://supershop24.in/sitemap.xml

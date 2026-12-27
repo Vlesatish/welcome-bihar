@@ -49,6 +49,7 @@ class SettingsController
 
         $allowedKeys = [
             'portal_name', 'portal_tagline', 'default_language', 'support_phone', 'support_email',
+            'support_whatsapp_enabled', 'support_whatsapp_number', 'support_whatsapp_message',
             'distributor_review_required', 'refund_on_rejection',
             'gateway_auto_upi', 'gateway_merchant_name', 'gateway_upi_id',
             'allapi_mode', 'allapi_base_url', 'allapi_create_endpoint', 'allapi_status_endpoint',
@@ -58,6 +59,11 @@ class SettingsController
             'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee',
             'ration_card_enabled', 'ration_card_fee'
         ];
+
+        // Sanitize Floating WhatsApp Support number (digits only)
+        if (isset($_POST['support_whatsapp_number'])) {
+            $_POST['support_whatsapp_number'] = preg_replace('/\D+/', '', (string)$_POST['support_whatsapp_number']);
+        }
 
         // Validate Ration Card fee is non-negative numeric
         if (isset($_POST['ration_card_fee']) && trim((string)$_POST['ration_card_fee']) !== '') {
@@ -199,6 +205,9 @@ class SettingsController
         }
         if (!isset($_POST['ration_card_enabled'])) {
             $stmt->execute(['ration_card_enabled', '0']);
+        }
+        if (!isset($_POST['support_whatsapp_enabled'])) {
+            $stmt->execute(['support_whatsapp_enabled', '0']);
         }
 
         AuditService::log('SETTINGS_UPDATED', 'SETTINGS', 'SYSTEM', ['updated_keys' => $updatedCount]);

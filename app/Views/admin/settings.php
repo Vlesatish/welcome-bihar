@@ -537,6 +537,49 @@
                 </div>
             </div>
         </div>
+
+        <!-- 6. SUPERSHOP24 FLOATING WHATSAPP HELPDESK SETTINGS -->
+        <?php
+            $waHelpEnabled = ((int)($settings['support_whatsapp_enabled'] ?? 1) === 1);
+            $waHelpNum = trim((string)($settings['support_whatsapp_number'] ?? ($settings['support_phone'] ?? '')));
+            $waHelpMsg = trim((string)($settings['support_whatsapp_message'] ?? 'Hello SuperShop24 Support, mujhe portal help chahiye.'));
+        ?>
+        <div class="col-12" id="support-whatsapp-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-whatsapp text-success"></i>
+                        <span>Floating WhatsApp Support Button (SuperShop24 Helpdesk)</span>
+                    </h2>
+                    <span class="badge <?= ($waHelpEnabled && $waHelpNum !== '') ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
+                        <?= ($waHelpEnabled && $waHelpNum !== '') ? 'Live on Portal' : 'Set Number to Show' ?>
+                    </span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <div class="form-check form-switch p-2.5 bg-light rounded-3 border d-flex align-items-center justify-content-between m-0">
+                                <label class="form-check-label small fw-bold text-dark" for="support_whatsapp_enabled">
+                                    Show Floating WhatsApp Button
+                                </label>
+                                <input class="form-check-input ms-2" type="checkbox" role="switch" name="support_whatsapp_enabled" id="support_whatsapp_enabled" value="1"
+                                       <?= $waHelpEnabled ? 'checked' : '' ?>>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary mb-1">WhatsApp Support Number</label>
+                            <input type="text" name="support_whatsapp_number" class="form-control form-control-sm font-monospace"
+                                   value="<?= e($waHelpNum) ?>" placeholder="e.g. 919876543210 or 9876543210">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Default Greeting Message</label>
+                            <input type="text" name="support_whatsapp_message" class="form-control form-control-sm"
+                                   value="<?= e($waHelpMsg) ?>" placeholder="Hello SuperShop24 Support...">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">

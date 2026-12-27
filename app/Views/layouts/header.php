@@ -32,7 +32,38 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e(AuthService::generateCsrfToken()) ?>">
-    <title><?= e(__('app_name')) ?> - <?= e(__('app_tagline')) ?></title>
+    <?php
+        $seoBaseUrl = rtrim(\App\Config\Config::baseUrl(), '/');
+        $seoPath = $currentUri === '/' ? '' : $currentUri;
+        $seoCanonical = $seoBaseUrl . $seoPath;
+        $seoTitle = __('app_name') . ' - ' . __('app_tagline');
+        $seoDesc = 'SuperShop24 (supershop24.in) - Fast 24x7 Digital Seva & Citizen Services Portal for New PAN Card, PAN Correction, Bina OTP Ration Card, Aadhaar to PAN, Instant UPI Wallet & Partner API.';
+        $seoOgImg = $seoBaseUrl . '/assets/img/supershop24-og.png';
+        $isPrivateRoute = $currentUser || preg_match('#^/(admin|user|distributor|wallet|applications|services|partner|api)/?#', $currentUri);
+    ?>
+    <title><?= e($seoTitle) ?></title>
+    <meta name="description" content="<?= e($seoDesc) ?>">
+    <meta name="keywords" content="SuperShop24, supershop24.in, Digital Seva Portal, New PAN Card Apply, PAN Correction, Ration Card Apply, Aadhaar to PAN, CSC Portal, Retailer Portal">
+    <meta name="robots" content="<?= $isPrivateRoute ? 'noindex, nofollow' : 'index, follow' ?>">
+    <meta name="theme-color" content="#050816">
+    <link rel="canonical" href="<?= e($seoCanonical) ?>">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="shortcut icon" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/assets/img/supershop24-logo.svg">
+
+    <!-- OpenGraph / WhatsApp / Social Share Card -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="SuperShop24">
+    <meta property="og:title" content="<?= e($seoTitle) ?>">
+    <meta property="og:description" content="<?= e($seoDesc) ?>">
+    <meta property="og:url" content="<?= e($seoCanonical) ?>">
+    <meta property="og:image" content="<?= e($seoOgImg) ?>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= e($seoTitle) ?>">
+    <meta name="twitter:description" content="<?= e($seoDesc) ?>">
+    <meta name="twitter:image" content="<?= e($seoOgImg) ?>">
     <script>
         (function () {
             const origFetch = window.fetch;
@@ -140,7 +171,7 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
         <!-- Sidebar Brand -->
         <div class="wb-sidebar-brand">
             <a class="wb-brand ss24-brand-logo" href="/">
-                <span class="wb-emblem ss24-neon-emblem"><i class="bi bi-lightning-charge-fill"></i></span>
+                <img src="/assets/img/supershop24-logo.svg" alt="SuperShop24" class="wb-emblem ss24-logo-img">
                 <span class="ss24-brand-text">SuperShop<span class="ss24-accent-24">24</span><small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
             </a>
             <button class="d-lg-none" aria-label="Close navigation" id="wbSidebarClose" type="button"><i class="bi bi-x-lg"></i></button>
@@ -548,9 +579,7 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
     <div class="wb-main-wrapper no-sidebar" id="wbMainWrapper">
         <header class="wb-public-nav ss24-public-nav d-flex align-items-center justify-content-between px-3 px-md-4 py-2 border-bottom">
             <a class="wb-brand ss24-brand-logo d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <span class="ss24-neon-emblem d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 38px; height: 38px;">
-                    <i class="bi bi-lightning-charge-fill fs-5"></i>
-                </span>
+                <img src="/assets/img/supershop24-logo.svg" alt="SuperShop24" class="ss24-logo-img" style="width: 38px; height: 38px;">
                 <span class="fs-5 fw-bold text-white tracking-tight">SuperShop<span class="ss24-accent-24">24</span></span>
             </a>
             <div class="d-flex align-items-center gap-2">
