@@ -59,7 +59,7 @@ try {
 } catch (\Throwable $e) {}
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="ss24-neon-dark" data-ss24-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -178,16 +178,7 @@ try {
             if (window.innerWidth >= 992 && localStorage.getItem('wb_sidebar_collapsed') === '1') {
                 document.documentElement.classList.add('sidebar-collapsed');
             }
-            const ss24Mode = localStorage.getItem('ss24_theme_v2') || 'dark';
-            document.documentElement.setAttribute('data-ss24-theme', ss24Mode);
-            if (ss24Mode === 'dark') {
-                document.documentElement.classList.add('ss24-neon-dark');
-            } else {
-                document.documentElement.classList.add('ss24-neon-light');
-            }
-        } catch(e) {
-            document.documentElement.classList.add('ss24-neon-dark');
-        }
+        } catch(e) {}
     </script>
 </head>
 <body class="ss24-neon-body">
@@ -517,12 +508,6 @@ try {
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                <!-- Neon Dark / Light Mode Switcher -->
-                <button type="button" class="btn btn-sm ss24-theme-btn rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" id="ss24ThemeToggle" title="Switch Neon Dark / Light Mode" aria-label="Toggle Theme">
-                    <i class="bi bi-moon-stars-fill" id="ss24ThemeIcon"></i>
-                    <span class="d-none d-xl-inline small fw-semibold" id="ss24ThemeLabel">Neon</span>
-                </button>
-
                 <?php if ($isDualRole): ?>
                     <!-- Header Mode Switcher (POST + CSRF) -->
                     <form method="POST" action="/switch-mode" class="d-inline-flex align-items-center bg-white border rounded-pill p-1 shadow-2xs me-1">
@@ -621,9 +606,6 @@ try {
                         <span class="d-none d-sm-inline">Help &amp; Support</span>
                     </a>
                 <?php endif; ?>
-                <button type="button" class="btn btn-sm ss24-theme-btn rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" id="ss24ThemeToggle" title="Switch Neon Dark / Light Mode" aria-label="Toggle Theme">
-                    <i class="bi bi-moon-stars-fill" id="ss24ThemeIcon"></i>
-                </button>
                 <?php if ($currentUri === '/login'): ?>
                     <a href="/register" class="btn btn-sm ss24-neon-cta rounded-pill px-3 fw-bold shadow-sm">
                         <i class="bi bi-person-plus-fill me-1"></i> Register Here

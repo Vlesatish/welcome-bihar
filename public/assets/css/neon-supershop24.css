@@ -70,21 +70,6 @@
     box-shadow: 0 0 10px rgba(0, 240, 255, 0.22);
 }
 
-.ss24-theme-btn {
-    background: rgba(15, 23, 42, 0.72) !important;
-    border: 1px solid rgba(0, 240, 255, 0.38) !important;
-    color: #e2e8f0 !important;
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.16);
-    transition: all 0.2s ease;
-}
-
-.ss24-theme-btn:hover {
-    border-color: var(--ss24-cyan) !important;
-    box-shadow: 0 0 18px rgba(0, 240, 255, 0.38);
-    color: #ffffff !important;
-    transform: translateY(-1px);
-}
-
 .ss24-neon-cta {
     background: linear-gradient(135deg, #06b6d4 0%, #6366f1 55%, #ec4899 100%) !important;
     border: 1px solid rgba(0, 240, 255, 0.45) !important;
@@ -712,44 +697,7 @@ html.ss24-neon-dark footer.ss24-footer,
 }
 
 /* ==========================================================================
-   4. LIGHT NEON MODE (CRISP DAYLIGHT + NEON ACCENTS)
-   ========================================================================== */
-
-html.ss24-neon-light body,
-html.ss24-neon-light .wb-main-wrapper {
-    background-color: #f3f7ff !important;
-    background-image:
-        radial-gradient(ellipse 60% 40% at 10% 0%, rgba(6, 182, 212, 0.08) 0%, transparent 65%),
-        radial-gradient(ellipse 55% 40% at 95% 100%, rgba(168, 85, 247, 0.08) 0%, transparent 65%) !important;
-}
-
-html.ss24-neon-light .wb-topbar {
-    background: rgba(255, 255, 255, 0.92) !important;
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(6, 182, 212, 0.28) !important;
-    box-shadow: 0 2px 16px rgba(6, 182, 212, 0.08) !important;
-}
-
-html.ss24-neon-light .card,
-html.ss24-neon-light .wb-card,
-html.ss24-neon-light .ret-quick-tile,
-html.ss24-neon-light .dashboard-stat-card {
-    border: 1px solid rgba(99, 102, 241, 0.16) !important;
-}
-
-html.ss24-neon-light .ret-quick-tile:hover,
-html.ss24-neon-light .dashboard-stat-card:hover {
-    border-color: rgba(6, 182, 212, 0.55) !important;
-    box-shadow: 0 10px 24px -6px rgba(6, 182, 212, 0.24) !important;
-}
-
-html.ss24-neon-light .ss24-theme-btn {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-}
-
-/* ==========================================================================
-   5. FUTURISTIC NEON AUTH STAGE (LOGIN / REGISTER / FORGOT PASSWORD)
+   4. FUTURISTIC NEON AUTH STAGE (LOGIN / REGISTER / FORGOT PASSWORD)
    ========================================================================== */
 
 .ss24-auth-stage {

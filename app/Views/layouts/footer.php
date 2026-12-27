@@ -20,39 +20,6 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <!-- Custom Application JS -->
 <script src="/assets/js/app.js?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') ?: time() ?>"></script>
-<script>
-(function () {
-    const btn = document.getElementById('ss24ThemeToggle');
-    const icon = document.getElementById('ss24ThemeIcon');
-    const label = document.getElementById('ss24ThemeLabel');
-    const root = document.documentElement;
-
-    function applyUi(mode) {
-        const isDark = mode === 'dark';
-        root.setAttribute('data-ss24-theme', isDark ? 'dark' : 'light');
-        root.classList.toggle('ss24-neon-dark', isDark);
-        root.classList.toggle('ss24-neon-light', !isDark);
-        if (icon) {
-            icon.className = isDark ? 'bi bi-sun-fill text-warning' : 'bi bi-moon-stars-fill text-info';
-        }
-        if (label) {
-            label.textContent = isDark ? 'Light' : 'Neon';
-        }
-    }
-
-    let current = 'dark';
-    try { current = localStorage.getItem('ss24_theme_v2') || 'dark'; } catch (e) {}
-    applyUi(current);
-
-    if (btn) {
-        btn.addEventListener('click', function () {
-            const next = root.classList.contains('ss24-neon-dark') ? 'light' : 'dark';
-            try { localStorage.setItem('ss24_theme_v2', next); } catch (e) {}
-            applyUi(next);
-        });
-    }
-})();
-</script>
 <?php
     $footerUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
     $needsUtiCrop = \App\Services\AuthService::check() && (
