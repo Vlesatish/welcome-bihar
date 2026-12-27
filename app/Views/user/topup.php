@@ -4,7 +4,7 @@
     $balance = (float)($balance ?? 0);
     $recentOrders = isset($recentOrders) && is_array($recentOrders) ? $recentOrders : [];
     $autoUpiEnabled = isset($autoUpiEnabled) ? (bool)$autoUpiEnabled : true;
-    $merchantName = trim((string)($merchantName ?? 'Welcome Bihar'));
+    $merchantName = trim((string)($merchantName ?? 'SuperShop24'));
     $merchantUpiId = trim((string)($merchantUpiId ?? ''));
 
     $prefillAmtRaw = isset($_GET['amount']) && is_numeric($_GET['amount']) ? (float)$_GET['amount'] : 0;

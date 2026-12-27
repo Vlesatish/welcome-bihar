@@ -1,20 +1,25 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<!-- Ultra-Clean, Minimalist & Spacious Register Page -->
-<div class="flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
-    <div class="w-100" style="max-width: 540px;">
+<!-- SuperShop24 Neon Cyber Register Page -->
+<div class="ss24-auth-stage flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
+    <div class="w-100" style="max-width: 560px;">
         
-        <!-- Clean Centered Card -->
-        <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-sm-5">
+        <!-- Neon Frosted Auth Card -->
+        <div class="card ss24-auth-card border-0 p-4 p-sm-5">
             
-            <!-- Minimalist Brand Header -->
-            <div class="text-center mb-4 pb-2">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                     style="width: 56px; height: 56px; background-color: #fef3c7; color: #d97706;">
-                    <i class="bi bi-person-plus fs-3"></i>
+            <!-- Brand Header -->
+            <div class="text-center mb-4 pb-1">
+                <div class="ss24-auth-brand-chip mb-3">
+                    <i class="bi bi-lightning-charge-fill text-info"></i>
+                    <span>SuperShop<span class="ss24-accent-24">24</span></span>
                 </div>
-                <h1 class="h4 fw-bold text-dark mb-1"><?= e(__('register', 'Register Here')) ?></h1>
-                <p class="text-muted small mb-0">Create your CSC / Cyber Cafe Kiosk Account</p>
+                <div class="d-block">
+                    <div class="ss24-auth-icon-ring mb-3">
+                        <i class="bi bi-person-plus-fill fs-2"></i>
+                    </div>
+                </div>
+                <h1 class="h4 fw-bold text-white mb-1"><?= e(__('register', 'Register Here')) ?></h1>
+                <p class="text-muted small mb-0">Create your SuperShop24 CSC / Cyber Cafe Account</p>
             </div>
 
             <!-- Registration Form -->
@@ -119,8 +124,8 @@
 
                 <!-- Submit Button -->
                 <div class="mt-4 mb-3">
-                    <button type="submit" class="btn btn-warning btn-lg w-100 fw-semibold py-2 rounded-3 shadow-sm">
-                        Create Account
+                    <button type="submit" class="btn ss24-neon-cta btn-lg w-100 fw-bold py-2 rounded-3">
+                        <i class="bi bi-rocket-takeoff-fill me-1"></i> Create SuperShop24 Account
                     </button>
                 </div>
             </form>
@@ -128,7 +133,7 @@
             <!-- Clean Footer Link -->
             <div class="text-center pt-2">
                 <span class="text-muted small">Already have an account?</span>
-                <a href="/login" class="fw-semibold text-primary text-decoration-none small ms-1">
+                <a href="/login" class="fw-semibold text-info text-decoration-none small ms-1">
                     Sign In
                 </a>
             </div>

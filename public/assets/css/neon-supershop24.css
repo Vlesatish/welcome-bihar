@@ -1,0 +1,737 @@
+/* ==========================================================================
+   SUPERSHOP24 - NEON CYBER EDITION THEME
+   High-contrast Dark Neon (default) + Light Neon toggle + Print-safe receipts
+   ========================================================================== */
+
+:root {
+    --ss24-cyan: #00f0ff;
+    --ss24-cyan-mid: #06b6d4;
+    --ss24-indigo: #6366f1;
+    --ss24-violet: #a855f7;
+    --ss24-pink: #ec4899;
+    --ss24-emerald: #10b981;
+    --ss24-amber: #f59e0b;
+    --ss24-rose: #f43f5e;
+
+    --ss24-bg-dark: #050816;
+    --ss24-surface-1: #0b1226;
+    --ss24-surface-2: #111b36;
+    --ss24-surface-3: #162244;
+    --ss24-input-bg: #080e20;
+    --ss24-border: rgba(56, 189, 248, 0.22);
+    --ss24-border-strong: rgba(0, 240, 255, 0.52);
+    --ss24-text: #f1f5f9;
+    --ss24-text-muted: #94a3b8;
+}
+
+/* ==========================================================================
+   1. SIGNATURE SUPERSHOP24 NEON BRANDING
+   ========================================================================== */
+
+.ss24-accent-24 {
+    background: linear-gradient(90deg, #00f0ff 0%, #818cf8 55%, #ec4899 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+    filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.55));
+}
+
+.ss24-neon-emblem {
+    background: linear-gradient(135deg, #00f0ff 0%, #6366f1 55%, #ec4899 100%) !important;
+    color: #050816 !important;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.55), 0 0 32px rgba(168, 85, 247, 0.28), inset 0 1px 2px rgba(255, 255, 255, 0.65) !important;
+    position: relative;
+}
+
+.ss24-topbar-brand {
+    letter-spacing: -0.02em;
+}
+
+.ss24-topbar-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ss24-cyan);
+    box-shadow: 0 0 10px var(--ss24-cyan), 0 0 20px rgba(0, 240, 255, 0.65);
+    animation: ss24PulseGlow 2.2s ease-in-out infinite;
+    display: inline-block;
+}
+
+.ss24-neon-pill-badge {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: var(--ss24-cyan);
+    background: rgba(0, 240, 255, 0.1);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.22);
+}
+
+.ss24-theme-btn {
+    background: rgba(15, 23, 42, 0.72) !important;
+    border: 1px solid rgba(0, 240, 255, 0.38) !important;
+    color: #e2e8f0 !important;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.16);
+    transition: all 0.2s ease;
+}
+
+.ss24-theme-btn:hover {
+    border-color: var(--ss24-cyan) !important;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.38);
+    color: #ffffff !important;
+    transform: translateY(-1px);
+}
+
+.ss24-neon-cta {
+    background: linear-gradient(135deg, #06b6d4 0%, #6366f1 55%, #ec4899 100%) !important;
+    border: 1px solid rgba(0, 240, 255, 0.45) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.45), 0 4px 14px rgba(99, 102, 241, 0.35) !important;
+    transition: all 0.22s ease;
+}
+
+.ss24-neon-cta:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.65), 0 6px 20px rgba(236, 72, 153, 0.35) !important;
+    color: #ffffff !important;
+}
+
+.ss24-neon-outline {
+    background: rgba(0, 240, 255, 0.08) !important;
+    border: 1px solid rgba(0, 240, 255, 0.5) !important;
+    color: #e0f2fe !important;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.18);
+    transition: all 0.2s ease;
+}
+
+.ss24-neon-outline:hover {
+    background: rgba(0, 240, 255, 0.18) !important;
+    border-color: var(--ss24-cyan) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
+}
+
+@keyframes ss24PulseGlow {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.88); }
+}
+
+/* ==========================================================================
+   2. NEON SIDEBAR & PUBLIC NAV (ACTIVE IN BOTH DARK & LIGHT MODES)
+   ========================================================================== */
+
+#wbSidebar {
+    background:
+        radial-gradient(ellipse 120% 28% at 0% 0%, rgba(0, 240, 255, 0.14) 0%, transparent 70%),
+        radial-gradient(ellipse 100% 26% at 100% 100%, rgba(168, 85, 247, 0.14) 0%, transparent 70%),
+        linear-gradient(175deg, #060b1c 0%, #091128 55%, #050816 100%) !important;
+    border-right: 1px solid rgba(0, 240, 255, 0.22) !important;
+    box-shadow: 4px 0 28px rgba(0, 240, 255, 0.10) !important;
+}
+
+#wbSidebar .wb-sidebar-brand {
+    border-bottom: 1px solid rgba(0, 240, 255, 0.16) !important;
+}
+
+#wbSidebar .wb-brand small {
+    color: #67e8f9 !important;
+    letter-spacing: 1.5px;
+}
+
+#wbSidebar .wb-nav-header {
+    color: #7dd3fc !important;
+    opacity: 0.85;
+}
+
+#wbSidebar .wb-nav-header::after {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.3), transparent) !important;
+}
+
+#wbSidebar .wb-sidebar-link {
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+#wbSidebar .wb-sidebar-link:hover {
+    background: rgba(0, 240, 255, 0.09) !important;
+    border-color: rgba(0, 240, 255, 0.24);
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.12);
+}
+
+#wbSidebar .wb-sidebar-link:hover > i {
+    color: var(--ss24-cyan) !important;
+    filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.65));
+}
+
+#wbSidebar .wb-sidebar-link.active {
+    background: linear-gradient(100deg, rgba(6, 182, 212, 0.26) 0%, rgba(99, 102, 241, 0.30) 100%) !important;
+    border: 1px solid rgba(0, 240, 255, 0.48) !important;
+    box-shadow: inset 3px 0 0 var(--ss24-cyan), 0 0 18px rgba(0, 240, 255, 0.22) !important;
+    color: #ffffff !important;
+}
+
+#wbSidebar .wb-sidebar-link.active > i {
+    color: var(--ss24-cyan) !important;
+    filter: drop-shadow(0 0 7px rgba(0, 240, 255, 0.8));
+}
+
+#wbSidebar .wb-sidebar-submenu {
+    border-left: 2px solid rgba(0, 240, 255, 0.28) !important;
+}
+
+#wbSidebar .wb-submenu-link.active {
+    background: rgba(0, 240, 255, 0.16) !important;
+    color: #67e8f9 !important;
+    box-shadow: inset 2px 0 0 var(--ss24-cyan) !important;
+}
+
+#wbSidebar .wb-sidebar-footer {
+    background: rgba(4, 7, 18, 0.88) !important;
+    border-top: 1px solid rgba(0, 240, 255, 0.16) !important;
+}
+
+#wbSidebar .wb-avatar {
+    background: linear-gradient(135deg, #0891b2, #4f46e5) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(0, 240, 255, 0.6) !important;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.ss24-public-nav {
+    background: linear-gradient(90deg, rgba(5, 8, 22, 0.96) 0%, rgba(12, 20, 46, 0.96) 50%, rgba(16, 12, 42, 0.96) 100%) !important;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.26) !important;
+    box-shadow: 0 4px 24px rgba(0, 240, 255, 0.12) !important;
+    backdrop-filter: blur(14px);
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+/* ==========================================================================
+   3. DARK NEON MODE (DEFAULT FULL SUPERSHOP24 EXPERIENCE)
+   ========================================================================== */
+
+html.ss24-neon-dark body,
+html.ss24-neon-dark .wb-main-wrapper {
+    background-color: var(--ss24-bg-dark) !important;
+    background-image:
+        radial-gradient(ellipse 65% 45% at 15% 0%, rgba(0, 240, 255, 0.08) 0%, transparent 65%),
+        radial-gradient(ellipse 60% 45% at 92% 100%, rgba(168, 85, 247, 0.09) 0%, transparent 65%) !important;
+    background-attachment: fixed;
+    color: var(--ss24-text) !important;
+}
+
+/* Dark Neon Topbar */
+html.ss24-neon-dark .wb-topbar {
+    background: rgba(8, 14, 32, 0.88) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.24) !important;
+    box-shadow: 0 4px 24px rgba(0, 240, 255, 0.10) !important;
+    color: var(--ss24-text) !important;
+}
+
+html.ss24-neon-dark .wb-topbar-toggle {
+    background: rgba(15, 23, 42, 0.8);
+    border-color: rgba(0, 240, 255, 0.32);
+    color: #67e8f9;
+}
+
+html.ss24-neon-dark .wb-topbar-toggle:hover {
+    background: rgba(0, 240, 255, 0.14);
+    border-color: var(--ss24-cyan);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+html.ss24-neon-dark .topbar-balance-text {
+    color: #34d399 !important;
+    text-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
+}
+
+/* Cards, Panels, Tiles & Modals */
+html.ss24-neon-dark .card,
+html.ss24-neon-dark .wb-card,
+html.ss24-neon-dark .req-card,
+html.ss24-neon-dark .wr-header-card,
+html.ss24-neon-dark .qr-payment-box,
+html.ss24-neon-dark .modal-content,
+html.ss24-neon-dark .dropdown-menu,
+html.ss24-neon-dark .ret-quick-tile,
+html.ss24-neon-dark .dashboard-stat-card {
+    background: linear-gradient(160deg, rgba(13, 21, 44, 0.96) 0%, rgba(8, 14, 30, 0.98) 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.22) !important;
+    color: var(--ss24-text) !important;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(0, 240, 255, 0.04) !important;
+}
+
+html.ss24-neon-dark .wb-card:hover,
+html.ss24-neon-dark .req-card:hover,
+html.ss24-neon-dark .ret-quick-tile:hover,
+html.ss24-neon-dark .dashboard-stat-card:hover {
+    border-color: rgba(0, 240, 255, 0.5) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(0, 240, 255, 0.16) !important;
+}
+
+/* KPI Card Accent Glows */
+html.ss24-neon-dark .dashboard-stat-card.card-pending {
+    border-left: 4px solid #f59e0b !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-pending:hover,
+html.ss24-neon-dark .dashboard-stat-card.card-pending.active-card {
+    border-color: rgba(245, 158, 11, 0.65) !important;
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.26) !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-in-process {
+    border-left: 4px solid #00f0ff !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-in-process:hover,
+html.ss24-neon-dark .dashboard-stat-card.card-in-process.active-card {
+    border-color: rgba(0, 240, 255, 0.68) !important;
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.26) !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-approved {
+    border-left: 4px solid #10b981 !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-approved:hover,
+html.ss24-neon-dark .dashboard-stat-card.card-approved.active-card {
+    border-color: rgba(16, 185, 129, 0.68) !important;
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.26) !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-rejected {
+    border-left: 4px solid #f43f5e !important;
+}
+html.ss24-neon-dark .dashboard-stat-card.card-rejected:hover,
+html.ss24-neon-dark .dashboard-stat-card.card-rejected.active-card {
+    border-color: rgba(244, 63, 94, 0.68) !important;
+    box-shadow: 0 0 24px rgba(244, 63, 94, 0.26) !important;
+}
+
+html.ss24-neon-dark .ret-quick-title {
+    color: #f8fafc !important;
+}
+
+html.ss24-neon-dark .ret-quick-icon {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+}
+
+/* Surface & Utility Overrides for Bootstrap 5 Views */
+html.ss24-neon-dark .bg-white,
+html.ss24-neon-dark .bg-body {
+    background-color: var(--ss24-surface-1) !important;
+}
+
+html.ss24-neon-dark .bg-light,
+html.ss24-neon-dark .bg-body-tertiary,
+html.ss24-neon-dark .card-header,
+html.ss24-neon-dark .card-footer,
+html.ss24-neon-dark .wb-card-header,
+html.ss24-neon-dark .timeline-tracker,
+html.ss24-neon-dark .timeline-content,
+html.ss24-neon-dark .chat-window,
+html.ss24-neon-dark .list-group-item {
+    background-color: var(--ss24-surface-2) !important;
+    border-color: rgba(56, 189, 248, 0.18) !important;
+    color: var(--ss24-text) !important;
+}
+
+html.ss24-neon-dark .text-dark,
+html.ss24-neon-dark .text-body,
+html.ss24-neon-dark .wr-title,
+html.ss24-neon-dark h1,
+html.ss24-neon-dark h2,
+html.ss24-neon-dark h3,
+html.ss24-neon-dark h4,
+html.ss24-neon-dark h5,
+html.ss24-neon-dark h6 {
+    color: #f8fafc !important;
+}
+
+html.ss24-neon-dark .text-muted,
+html.ss24-neon-dark .text-secondary,
+html.ss24-neon-dark .stat-card-sub,
+html.ss24-neon-dark .form-text {
+    color: var(--ss24-text-muted) !important;
+}
+
+html.ss24-neon-dark .border,
+html.ss24-neon-dark .border-top,
+html.ss24-neon-dark .border-bottom,
+html.ss24-neon-dark .border-start,
+html.ss24-neon-dark .border-end {
+    border-color: rgba(56, 189, 248, 0.18) !important;
+}
+
+/* Tables */
+html.ss24-neon-dark .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #e2e8f0;
+    --bs-table-border-color: rgba(56, 189, 248, 0.14);
+    --bs-table-striped-bg: rgba(15, 23, 42, 0.45);
+    --bs-table-striped-color: #f1f5f9;
+    --bs-table-hover-bg: rgba(0, 240, 255, 0.08);
+    --bs-table-hover-color: #ffffff;
+    color: #e2e8f0 !important;
+}
+
+html.ss24-neon-dark .wb-main-wrapper .table thead th,
+html.ss24-neon-dark .table thead th,
+html.ss24-neon-dark .table-light th,
+html.ss24-neon-dark .table-light td {
+    background-color: #0e1833 !important;
+    color: #67e8f9 !important;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.26) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+html.ss24-neon-dark tr.app-clickable-row:hover td {
+    background-color: rgba(0, 240, 255, 0.08) !important;
+}
+
+/* Forms & Inputs */
+html.ss24-neon-dark .form-label,
+html.ss24-neon-dark label {
+    color: #cbd5e1;
+}
+
+html.ss24-neon-dark .form-control,
+html.ss24-neon-dark .form-select,
+html.ss24-neon-dark .input-group-text {
+    background-color: var(--ss24-input-bg) !important;
+    border-color: rgba(56, 189, 248, 0.28) !important;
+    color: #f8fafc !important;
+}
+
+html.ss24-neon-dark .form-control::placeholder {
+    color: #64748b !important;
+}
+
+html.ss24-neon-dark .form-control:focus,
+html.ss24-neon-dark .form-select:focus {
+    background-color: #091228 !important;
+    border-color: var(--ss24-cyan) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.22), 0 0 18px rgba(0, 240, 255, 0.18) !important;
+}
+
+html.ss24-neon-dark .form-select option {
+    background-color: #0b1226;
+    color: #f8fafc;
+}
+
+html.ss24-neon-dark .form-control:disabled,
+html.ss24-neon-dark .form-control[readonly],
+html.ss24-neon-dark .form-select:disabled {
+    background-color: rgba(15, 23, 42, 0.65) !important;
+    color: #94a3b8 !important;
+}
+
+/* Buttons */
+html.ss24-neon-dark .btn-primary {
+    background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.55) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.30);
+}
+
+html.ss24-neon-dark .btn-primary:hover {
+    filter: brightness(1.12);
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.52);
+}
+
+html.ss24-neon-dark .btn-success {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+    border: 1px solid rgba(52, 211, 153, 0.5) !important;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.30);
+}
+
+html.ss24-neon-dark .btn-warning {
+    background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%) !important;
+    border: 1px solid rgba(251, 191, 36, 0.6) !important;
+    color: #050816 !important;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+}
+
+html.ss24-neon-dark .btn-danger {
+    background: linear-gradient(135deg, #e11d48 0%, #ef4444 100%) !important;
+    border: 1px solid rgba(251, 113, 133, 0.55) !important;
+    box-shadow: 0 0 14px rgba(244, 63, 94, 0.32);
+}
+
+html.ss24-neon-dark .btn-light,
+html.ss24-neon-dark .btn-white {
+    background-color: rgba(15, 23, 42, 0.82) !important;
+    border-color: rgba(56, 189, 248, 0.28) !important;
+    color: #e2e8f0 !important;
+}
+
+html.ss24-neon-dark .btn-light:hover,
+html.ss24-neon-dark .btn-white:hover {
+    background-color: rgba(0, 240, 255, 0.14) !important;
+    border-color: var(--ss24-cyan) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+}
+
+/* Dropdowns, Modals, Pagination & Alerts */
+html.ss24-neon-dark .dropdown-item {
+    color: #e2e8f0 !important;
+}
+html.ss24-neon-dark .dropdown-item:hover {
+    background-color: rgba(0, 240, 255, 0.12) !important;
+    color: #ffffff !important;
+}
+html.ss24-neon-dark .dropdown-header {
+    color: #67e8f9 !important;
+}
+html.ss24-neon-dark .dropdown-divider {
+    border-color: rgba(56, 189, 248, 0.18);
+}
+
+html.ss24-neon-dark .btn-close {
+    filter: invert(1) grayscale(100%) brightness(180%);
+}
+
+html.ss24-neon-dark .page-link {
+    background-color: var(--ss24-surface-1);
+    border-color: rgba(56, 189, 248, 0.22);
+    color: #cbd5e1;
+}
+html.ss24-neon-dark .page-item.active .page-link {
+    background: linear-gradient(135deg, #06b6d4, #6366f1);
+    border-color: var(--ss24-cyan);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+html.ss24-neon-dark .alert-success {
+    background: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(52, 211, 153, 0.45) !important;
+    color: #a7f3d0 !important;
+}
+html.ss24-neon-dark .alert-danger {
+    background: rgba(244, 63, 94, 0.14) !important;
+    border-color: rgba(251, 113, 133, 0.45) !important;
+    color: #fecdd3 !important;
+}
+html.ss24-neon-dark .alert-warning {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(251, 191, 36, 0.45) !important;
+    color: #fde68a !important;
+}
+html.ss24-neon-dark .alert-info {
+    background: rgba(6, 182, 212, 0.14) !important;
+    border-color: rgba(0, 240, 255, 0.45) !important;
+    color: #cffafe !important;
+}
+
+/* Status Badges in Dark Neon */
+html.ss24-neon-dark .badge-pending,
+html.ss24-neon-dark .req-badge-pending {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fcd34d !important;
+    border: 1px solid rgba(251, 191, 36, 0.45) !important;
+}
+html.ss24-neon-dark .badge-in_process,
+html.ss24-neon-dark .badge-under_review,
+html.ss24-neon-dark .req-badge-in-process {
+    background: rgba(6, 182, 212, 0.18) !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(0, 240, 255, 0.45) !important;
+}
+html.ss24-neon-dark .badge-approved,
+html.ss24-neon-dark .badge-completed,
+html.ss24-neon-dark .badge-paid,
+html.ss24-neon-dark .req-badge-completed {
+    background: rgba(16, 185, 129, 0.18) !important;
+    color: #6ee7b7 !important;
+    border: 1px solid rgba(52, 211, 153, 0.45) !important;
+}
+html.ss24-neon-dark .badge-rejected,
+html.ss24-neon-dark .badge-failed,
+html.ss24-neon-dark .req-badge-rejected {
+    background: rgba(244, 63, 94, 0.18) !important;
+    color: #fda4af !important;
+    border: 1px solid rgba(251, 113, 133, 0.45) !important;
+}
+
+/* Dark Neon Footer */
+html.ss24-neon-dark footer.ss24-footer {
+    background: rgba(7, 12, 28, 0.94) !important;
+    border-top: 1px solid rgba(0, 240, 255, 0.2) !important;
+    color: #94a3b8 !important;
+}
+
+/* Mobile Responsive Card Feed in Dark Neon */
+@container (max-width: 1050px) {
+    html.ss24-neon-dark .wb-app-feed tbody {
+        background: transparent !important;
+    }
+    html.ss24-neon-dark .wb-app-feed tr.app-clickable-row {
+        background: var(--ss24-surface-1) !important;
+        border-color: rgba(56, 189, 248, 0.24) !important;
+    }
+}
+
+/* ==========================================================================
+   4. LIGHT NEON MODE (CRISP DAYLIGHT + NEON ACCENTS)
+   ========================================================================== */
+
+html.ss24-neon-light body,
+html.ss24-neon-light .wb-main-wrapper {
+    background-color: #f3f7ff !important;
+    background-image:
+        radial-gradient(ellipse 60% 40% at 10% 0%, rgba(6, 182, 212, 0.08) 0%, transparent 65%),
+        radial-gradient(ellipse 55% 40% at 95% 100%, rgba(168, 85, 247, 0.08) 0%, transparent 65%) !important;
+}
+
+html.ss24-neon-light .wb-topbar {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(6, 182, 212, 0.28) !important;
+    box-shadow: 0 2px 16px rgba(6, 182, 212, 0.08) !important;
+}
+
+html.ss24-neon-light .card,
+html.ss24-neon-light .wb-card,
+html.ss24-neon-light .ret-quick-tile,
+html.ss24-neon-light .dashboard-stat-card {
+    border: 1px solid rgba(99, 102, 241, 0.16) !important;
+}
+
+html.ss24-neon-light .ret-quick-tile:hover,
+html.ss24-neon-light .dashboard-stat-card:hover {
+    border-color: rgba(6, 182, 212, 0.55) !important;
+    box-shadow: 0 10px 24px -6px rgba(6, 182, 212, 0.24) !important;
+}
+
+html.ss24-neon-light .ss24-theme-btn {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+}
+
+/* ==========================================================================
+   5. FUTURISTIC NEON AUTH STAGE (LOGIN / REGISTER / FORGOT PASSWORD)
+   ========================================================================== */
+
+.ss24-auth-stage {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(0, 240, 255, 0.18) 0%, transparent 40%),
+        radial-gradient(circle at 82% 78%, rgba(236, 72, 153, 0.18) 0%, transparent 42%),
+        radial-gradient(circle at 52% 50%, rgba(99, 102, 241, 0.14) 0%, transparent 55%),
+        linear-gradient(150deg, #040714 0%, #090f26 55%, #0d0b24 100%);
+}
+
+.ss24-auth-stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+    background-size: 38px 38px;
+    pointer-events: none;
+}
+
+.ss24-auth-card {
+    position: relative;
+    z-index: 2;
+    background: rgba(10, 16, 36, 0.88) !important;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 240, 255, 0.34) !important;
+    border-radius: 18px !important;
+    box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.6),
+        0 0 32px rgba(0, 240, 255, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    overflow: hidden;
+    color: #f8fafc !important;
+}
+
+.ss24-auth-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #00f0ff 0%, #6366f1 50%, #ec4899 100%);
+    box-shadow: 0 0 14px rgba(0, 240, 255, 0.75);
+}
+
+.ss24-auth-card h1,
+.ss24-auth-card .text-dark {
+    color: #ffffff !important;
+}
+
+.ss24-auth-card .text-muted,
+.ss24-auth-card .text-secondary,
+.ss24-auth-card .form-label {
+    color: #cbd5e1 !important;
+}
+
+.ss24-auth-card .form-control,
+.ss24-auth-card .form-select {
+    background-color: rgba(6, 11, 26, 0.92) !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    color: #ffffff !important;
+}
+
+.ss24-auth-card .form-control:focus,
+.ss24-auth-card .form-select:focus {
+    border-color: var(--ss24-cyan) !important;
+    box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.24), 0 0 18px rgba(0, 240, 255, 0.22) !important;
+}
+
+.ss24-auth-icon-ring {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(168, 85, 247, 0.22));
+    border: 1px solid rgba(0, 240, 255, 0.55);
+    color: var(--ss24-cyan);
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.32), inset 0 0 14px rgba(168, 85, 247, 0.22);
+}
+
+.ss24-auth-brand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(0, 240, 255, 0.10);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: #e0f2fe;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* ==========================================================================
+   6. PRINT SAFETY (RECEIPTS ALWAYS PRINT CLEAN BLACK ON WHITE)
+   ========================================================================== */
+
+@media print {
+    html.ss24-neon-dark body,
+    #printReceiptArea,
+    #printReceiptArea * {
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+        border-color: #cbd5e1 !important;
+    }
+}

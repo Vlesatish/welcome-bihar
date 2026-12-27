@@ -5,8 +5,8 @@ class TranslationService
 {
     private static array $dictionary = [
         // App branding & navigation
-        'app_name' => 'Welcome Bihar',
-        'app_tagline' => 'Unified District & Block Citizen Services Data Portal',
+        'app_name' => 'SuperShop24',
+        'app_tagline' => 'Digital Seva & Citizen Services Portal',
         'dashboard' => 'Dashboard',
         'applications' => 'Applications',
         'new_application' => 'New Application',

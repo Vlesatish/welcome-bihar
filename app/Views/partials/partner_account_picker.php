@@ -21,7 +21,7 @@ $pickerInitialJson = json_encode(array_map(static function (array $u): array {
 <div class="mb-2.5">
     <div class="d-flex align-items-center justify-content-between mb-1">
         <label class="form-label small fw-semibold text-secondary mb-0" for="partnerAccountSelect">
-            Linked Welcome Bihar Account (Wallet)
+            Linked SuperShop24 Account (Wallet)
         </label>
         <span id="partnerAccountMatchBadge" class="badge bg-light text-secondary border" style="font-size: 0.68rem;">
             <?= count($pickerUsers) ?> loaded

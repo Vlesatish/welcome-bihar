@@ -553,7 +553,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="modal-body p-4" id="printReceiptArea">
                 <div class="text-center border-bottom pb-2 mb-3">
-                    <h5 class="fw-black mb-0">WELCOME BIHAR SERVICES</h5>
+                    <h5 class="fw-black mb-0">SUPERSHOP24 SERVICES</h5>
                     <div class="small text-muted">Bihar District & Block Citizen Service Portal</div>
                     <div class="badge bg-light text-dark border mt-1">CUSTOMER ACKNOWLEDGEMENT SLIP</div>
                 </div>
@@ -588,7 +588,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     </div>
                 </div>
                 <div class="alert alert-secondary py-1.5 px-2 text-center small mb-0" style="font-size: 0.68rem;">
-                    Electronically generated receipt from Welcome Bihar Portal. No physical signature required.
+                    Electronically generated receipt from SuperShop24 Portal. No physical signature required.
                 </div>
             </div>
             <div class="modal-footer border-top py-2 px-4 no-print">

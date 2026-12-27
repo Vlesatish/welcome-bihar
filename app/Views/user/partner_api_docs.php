@@ -96,7 +96,7 @@ $renderKeyCards = static function (
                 <i class="bi bi-plug-fill text-primary"></i>
                 <span>My Partner API Keys &amp; Integration Docs</span>
             </h1>
-            <div class="text-muted small">Apni website se seedha Welcome Bihar portal me applications submit karne ke liye apni API key aur ready-to-use PHP / JSON code yahan se copy karein.</div>
+            <div class="text-muted small">Apni website se seedha SuperShop24 portal me applications submit karne ke liye apni API key aur ready-to-use PHP / JSON code yahan se copy karein.</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 font-monospace" style="font-size: 0.8rem;">

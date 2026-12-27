@@ -1,14 +1,19 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<div class="flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
-    <div class="w-100" style="max-width: 440px;">
-        <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-sm-5">
-            <div class="text-center mb-4 pb-2">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                     style="width: 56px; height: 56px; background-color: #fef3c7; color: #d97706;">
-                    <i class="bi bi-key fs-3"></i>
+<div class="ss24-auth-stage flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
+    <div class="w-100" style="max-width: 450px;">
+        <div class="card ss24-auth-card border-0 p-4 p-sm-5">
+            <div class="text-center mb-4 pb-1">
+                <div class="ss24-auth-brand-chip mb-3">
+                    <i class="bi bi-lightning-charge-fill text-info"></i>
+                    <span>SuperShop<span class="ss24-accent-24">24</span></span>
                 </div>
-                <h1 class="h4 fw-bold text-dark mb-1">Forgot Password</h1>
+                <div class="d-block">
+                    <div class="ss24-auth-icon-ring mb-3">
+                        <i class="bi bi-key-fill fs-2"></i>
+                    </div>
+                </div>
+                <h1 class="h4 fw-bold text-white mb-1">Forgot Password</h1>
                 <p class="text-muted small mb-0">
                     <?= ($step ?? 'request') === 'verify'
                         ? 'WhatsApp OTP verify karke naya password set karein'
@@ -46,7 +51,7 @@
                                id="fp_confirm_pass" name="confirm_password" placeholder="••••••••" required>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold py-2 rounded-3 shadow-sm mb-3">
+                    <button type="submit" class="btn ss24-neon-cta btn-lg w-100 fw-bold py-2 rounded-3 mb-3">
                         Verify OTP &amp; Reset Password
                     </button>
                 </form>
@@ -76,7 +81,7 @@
                                placeholder="Enter 10-digit mobile or email" required autofocus>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold py-2 rounded-3 shadow-sm mb-3"
+                    <button type="submit" class="btn ss24-neon-cta btn-lg w-100 fw-bold py-2 rounded-3 mb-3"
                             <?= empty($waAvailable) ? 'disabled' : '' ?>>
                         <i class="bi bi-whatsapp me-1"></i> Send WhatsApp OTP
                     </button>
@@ -84,7 +89,7 @@
             <?php endif; ?>
 
             <div class="text-center pt-2 border-top mt-2">
-                <a href="/login" class="fw-semibold text-primary text-decoration-none small">
+                <a href="/login" class="fw-semibold text-info text-decoration-none small">
                     <i class="bi bi-arrow-left me-1"></i>Back to Login
                 </a>
             </div>

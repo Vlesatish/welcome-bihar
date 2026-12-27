@@ -1,20 +1,25 @@
 <?php require dirname(__DIR__) . '/layouts/header.php'; ?>
 
-<!-- Ultra-Clean, Minimalist & Spacious Login Page -->
-<div class="flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
-    <div class="w-100" style="max-width: 420px;">
+<!-- SuperShop24 Neon Cyber Login Page -->
+<div class="ss24-auth-stage flex-grow-1 d-flex align-items-center justify-content-center py-5 px-3">
+    <div class="w-100" style="max-width: 430px;">
         
-        <!-- Clean Centered Auth Card -->
-        <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-sm-5">
+        <!-- Neon Frosted Auth Card -->
+        <div class="card ss24-auth-card border-0 p-4 p-sm-5">
             
-            <!-- Minimalist Brand Header -->
-            <div class="text-center mb-4 pb-2">
-                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                     style="width: 56px; height: 56px; background-color: #eff6ff; color: #2563eb;">
-                    <i class="bi bi-shield-lock fs-3"></i>
+            <!-- Brand Header -->
+            <div class="text-center mb-4 pb-1">
+                <div class="ss24-auth-brand-chip mb-3">
+                    <i class="bi bi-lightning-charge-fill text-info"></i>
+                    <span>SuperShop<span class="ss24-accent-24">24</span></span>
                 </div>
-                <h1 class="h4 fw-bold text-dark mb-1">Login</h1>
-                <p class="text-muted small mb-0">Unified Citizen Services Portal</p>
+                <div class="d-block">
+                    <div class="ss24-auth-icon-ring mb-3">
+                        <i class="bi bi-shield-lock-fill fs-2"></i>
+                    </div>
+                </div>
+                <h1 class="h4 fw-bold text-white mb-1">Portal Login</h1>
+                <p class="text-muted small mb-0">Digital Seva &amp; Citizen Services Portal</p>
             </div>
 
             <!-- Login Form -->
@@ -41,7 +46,7 @@
                         <label class="form-label small fw-semibold text-secondary mb-0" for="login_password">
                             Password
                         </label>
-                        <a href="/forgot-password" class="small text-primary text-decoration-none fw-semibold">
+                        <a href="/forgot-password" class="small text-info text-decoration-none fw-semibold">
                             Forgot Password?
                         </a>
                     </div>
@@ -52,7 +57,7 @@
                                name="password"
                                placeholder="••••••••" 
                                required>
-                        <button class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-muted text-decoration-none pe-3" 
+                        <button class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-info text-decoration-none pe-3" 
                                 type="button" 
                                 id="togglePasswordBtn" 
                                 onclick="togglePasswordVisibility()" 
@@ -63,15 +68,15 @@
                 </div>
 
                 <!-- Submit Button -->
-                <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold py-2 rounded-3 shadow-sm mb-3">
-                    Sign In
+                <button type="submit" class="btn ss24-neon-cta btn-lg w-100 fw-bold py-2 rounded-3 mb-3">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to SuperShop24
                 </button>
             </form>
 
             <!-- Clean Footer Link -->
             <div class="text-center pt-2">
                 <span class="text-muted small">Don't have an account?</span>
-                <a href="/register" class="fw-semibold text-primary text-decoration-none small ms-1">
+                <a href="/register" class="fw-semibold text-info text-decoration-none small ms-1">
                     Register Here
                 </a>
             </div>

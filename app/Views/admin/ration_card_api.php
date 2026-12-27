@@ -43,7 +43,7 @@ foreach ($partners as $pRow) {
     <!-- Flow Banner -->
     <div class="alert alert-primary border-primary-subtle rounded-3 py-2.5 px-3 small mb-3 d-flex align-items-center flex-wrap gap-2">
         <i class="bi bi-diagram-3-fill fs-5 text-primary"></i>
-        <span><strong>Flow:</strong> Partner Website Form &rarr; <code>POST /api/v1/ration-card/apply</code> &rarr; Welcome Bihar Queue (<code>PENDING</code>) &rarr; Chrome Extension Auto-Pilot &rarr; <code>COMPLETED</code> (RC2026...) / <code>REJECTED</code> (+ Auto Refund &amp; Webhook)</span>
+        <span><strong>Flow:</strong> Partner Website Form &rarr; <code>POST /api/v1/ration-card/apply</code> &rarr; SuperShop24 Queue (<code>PENDING</code>) &rarr; Chrome Extension Auto-Pilot &rarr; <code>COMPLETED</code> (RC2026...) / <code>REJECTED</code> (+ Auto Refund &amp; Webhook)</span>
     </div>
 
     <div class="row g-3">

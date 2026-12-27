@@ -64,6 +64,8 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- Custom Stylesheet -->
     <link href="/assets/css/custom.css?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/css/custom.css') ?: time() ?>" rel="stylesheet">
+    <!-- SuperShop24 Neon Theme -->
+    <link href="/assets/css/neon-supershop24.css?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/assets/css/neon-supershop24.css') ?: time() ?>" rel="stylesheet">
     <style>
         .wb-sidebar-dropdown { position: relative; width: 100%; margin-bottom: 2px; }
         .wb-sidebar-dropdown-toggle { display: flex; align-items: center; width: 100%; cursor: pointer; user-select: none; }
@@ -113,10 +115,19 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
             if (window.innerWidth >= 992 && localStorage.getItem('wb_sidebar_collapsed') === '1') {
                 document.documentElement.classList.add('sidebar-collapsed');
             }
-        } catch(e) {}
+            const ss24Mode = localStorage.getItem('ss24_theme') || 'dark';
+            document.documentElement.setAttribute('data-ss24-theme', ss24Mode);
+            if (ss24Mode === 'dark') {
+                document.documentElement.classList.add('ss24-neon-dark');
+            } else {
+                document.documentElement.classList.add('ss24-neon-light');
+            }
+        } catch(e) {
+            document.documentElement.classList.add('ss24-neon-dark');
+        }
     </script>
 </head>
-<body>
+<body class="ss24-neon-body">
 
 <div class="wb-wrapper">
 
@@ -128,9 +139,9 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
     <aside class="wb-sidebar" id="wbSidebar">
         <!-- Sidebar Brand -->
         <div class="wb-sidebar-brand">
-            <a class="wb-brand" href="/">
-                <span class="wb-emblem"><i class="bi bi-shield-check"></i></span>
-                <span>Welcome Bihar<small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
+            <a class="wb-brand ss24-brand-logo" href="/">
+                <span class="wb-emblem ss24-neon-emblem"><i class="bi bi-lightning-charge-fill"></i></span>
+                <span class="ss24-brand-text">SuperShop<span class="ss24-accent-24">24</span><small><?= e($isDualRole ? ($activeMode === 'OPERATOR' ? 'Staff' : 'Retailer') : $profileBadge) ?> portal</small></span>
             </a>
             <button class="d-lg-none" aria-label="Close navigation" id="wbSidebarClose" type="button"><i class="bi bi-x-lg"></i></button>
         </div>
@@ -435,12 +446,19 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
                 <button class="wb-topbar-toggle" id="wbSidebarToggle" aria-controls="wbSidebar" type="button" aria-label="Toggle navigation" title="Toggle Sidebar">
                     <i class="bi bi-list fs-5"></i>
                 </button>
-                <div class="d-none d-md-block fw-bold text-dark fs-6">
-                    <span>Welcome Bihar</span>
+                <div class="d-none d-md-flex align-items-center gap-2 fw-bold fs-6 ss24-topbar-brand">
+                    <span class="ss24-topbar-dot"></span>
+                    <span>SuperShop<span class="ss24-accent-24">24</span></span>
+                    <span class="ss24-neon-pill-badge">LIVE</span>
                 </div>
             </div>
 
             <div class="d-flex align-items-center gap-2">
+                <!-- Neon Dark / Light Mode Switcher -->
+                <button type="button" class="btn btn-sm ss24-theme-btn rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" id="ss24ThemeToggle" title="Switch Neon Dark / Light Mode" aria-label="Toggle Theme">
+                    <i class="bi bi-moon-stars-fill" id="ss24ThemeIcon"></i>
+                    <span class="d-none d-xl-inline small fw-semibold" id="ss24ThemeLabel">Neon</span>
+                </button>
 
                 <?php if ($isDualRole): ?>
                     <!-- Header Mode Switcher (POST + CSRF) -->
@@ -528,20 +546,23 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
 <?php else: ?>
     <!-- Non-authenticated Layout (Login / Register) -->
     <div class="wb-main-wrapper no-sidebar" id="wbMainWrapper">
-        <header class="wb-public-nav d-flex align-items-center justify-content-between px-3 px-md-4 py-2 border-bottom">
-            <a class="wb-brand d-flex align-items-center gap-2 text-decoration-none" href="/">
-                <span class="d-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle" style="width: 38px; height: 38px;">
-                    <i class="bi bi-shield-check fs-5"></i>
+        <header class="wb-public-nav ss24-public-nav d-flex align-items-center justify-content-between px-3 px-md-4 py-2 border-bottom">
+            <a class="wb-brand ss24-brand-logo d-flex align-items-center gap-2 text-decoration-none" href="/">
+                <span class="ss24-neon-emblem d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 38px; height: 38px;">
+                    <i class="bi bi-lightning-charge-fill fs-5"></i>
                 </span>
-                <span class="fs-5 fw-bold text-white tracking-tight">Welcome Bihar</span>
+                <span class="fs-5 fw-bold text-white tracking-tight">SuperShop<span class="ss24-accent-24">24</span></span>
             </a>
             <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm ss24-theme-btn rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" id="ss24ThemeToggle" title="Switch Neon Dark / Light Mode" aria-label="Toggle Theme">
+                    <i class="bi bi-moon-stars-fill" id="ss24ThemeIcon"></i>
+                </button>
                 <?php if ($currentUri === '/login'): ?>
-                    <a href="/register" class="btn btn-sm btn-warning rounded-pill px-3 fw-bold shadow-sm">
+                    <a href="/register" class="btn btn-sm ss24-neon-cta rounded-pill px-3 fw-bold shadow-sm">
                         <i class="bi bi-person-plus-fill me-1"></i> Register Here
                     </a>
                 <?php else: ?>
-                    <a href="/login" class="btn btn-sm btn-outline-light rounded-pill px-3 fw-semibold">
+                    <a href="/login" class="btn btn-sm ss24-neon-outline rounded-pill px-3 fw-semibold">
                         <i class="bi bi-box-arrow-in-right me-1"></i> <?= e(__('login')) ?>
                     </a>
                 <?php endif; ?>

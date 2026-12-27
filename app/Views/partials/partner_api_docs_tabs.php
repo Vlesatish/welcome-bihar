@@ -191,7 +191,7 @@ print_r($response);</pre>
                 </div>
             </div>
 
-            <textarea id="<?= $pfx ?>Summary" class="d-none">Welcome Bihar - New PAN Card Partner API v1
+            <textarea id="<?= $pfx ?>Summary" class="d-none">SuperShop24 - New PAN Card Partner API v1
 Base URL: <?= e($apiBase) ?>
 
 Header: X-Api-Key: <?= e($sampleKey) ?>
@@ -200,7 +200,7 @@ Header: X-Api-Key: <?= e($sampleKey) ?>
 Endpoints:
 1) GET  <?= e($apiBase) ?>/meta                   (Fee, states, genders, upload limits <= 2MB, minor rules)
 2) GET  <?= e($apiBase) ?>/balance                (Linked wallet balance & fee)
-3) POST <?= e($apiBase) ?>/apply                  (Submit New PAN Card -> auto-queued for Welcome Bihar Portal & UTI Extension)
+3) POST <?= e($apiBase) ?>/apply                  (Submit New PAN Card -> auto-queued for SuperShop24 Portal & UTI Extension)
 4) GET  <?= e($apiBase) ?>/status?app_ref=WB-...  (Live status, UTI ref, remarks, objection, receipt URL)
 5) GET  <?= e($apiBase) ?>/receipt?app_ref=WB-... (Download receiving slip with X-Api-Key)
 6) GET  <?= e($apiBase) ?>/list                   (All partner PAN applications)</textarea>
@@ -385,7 +385,7 @@ print_r($response);</pre>
                 </div>
             </div>
 
-            <textarea id="<?= $pfx ?>Summary" class="d-none">Welcome Bihar - Ration Card Partner API v1
+            <textarea id="<?= $pfx ?>Summary" class="d-none">SuperShop24 - Ration Card Partner API v1
 Base URL: <?= e($apiBase) ?>
 
 Header: X-Api-Key: <?= e($sampleKey) ?>
