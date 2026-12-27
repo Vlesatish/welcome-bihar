@@ -26,42 +26,47 @@ class OperatorAuthorizationService
         return "{$alias}.assigned_operator_id = {$opId}
             AND {$alias}.user_id != {$opId}
             AND (
-                EXISTS (
-                    SELECT 1
-                    FROM operator_block_assignments oba
-                    WHERE oba.operator_user_id = {$opId}
-                      AND oba.district_id = {$alias}.district_id
-                      AND oba.block_id = {$alias}.block_id
-                      AND oba.is_active = 1
+                UPPER(COALESCE({$alias}.assignment_method, '')) IN ('REASSIGN', 'MANUAL')
+                OR (
+                    (
+                        EXISTS (
+                            SELECT 1
+                            FROM operator_block_assignments oba
+                            WHERE oba.operator_user_id = {$opId}
+                              AND oba.district_id = {$alias}.district_id
+                              AND oba.block_id = {$alias}.block_id
+                              AND oba.is_active = 1
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM users u_op
+                            WHERE u_op.id = {$opId}
+                              AND u_op.assigned_district_id = {$alias}.district_id
+                              AND u_op.assigned_block_id = {$alias}.block_id
+                              AND u_op.status = 'ACTIVE'
+                        )
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM operator_application_code_assignments oaca
+                        WHERE oaca.operator_user_id = {$opId}
+                          AND (
+                              (oaca.district_id = {$alias}.district_id AND oaca.block_id = {$alias}.block_id)
+                              OR (oaca.district_id = 0 AND oaca.block_id = 0)
+                          )
+                          AND (
+                              UPPER(TRIM(oaca.application_code)) = UPPER(TRIM(COALESCE({$alias}.application_code, '')))
+                              OR {$alias}.applicant_identifier LIKE CONCAT(UPPER(TRIM(oaca.application_code)), '/%')
+                              OR EXISTS (
+                                  SELECT 1 FROM application_field_values afv
+                                  WHERE afv.application_id = {$alias}.id
+                                    AND afv.field_name = 'application_code'
+                                    AND UPPER(TRIM(afv.field_value)) = UPPER(TRIM(oaca.application_code))
+                              )
+                          )
+                          AND oaca.is_active = 1
+                    )
                 )
-                OR EXISTS (
-                    SELECT 1
-                    FROM users u_op
-                    WHERE u_op.id = {$opId}
-                      AND u_op.assigned_district_id = {$alias}.district_id
-                      AND u_op.assigned_block_id = {$alias}.block_id
-                      AND u_op.status = 'ACTIVE'
-                )
-            )
-            AND EXISTS (
-                SELECT 1
-                FROM operator_application_code_assignments oaca
-                WHERE oaca.operator_user_id = {$opId}
-                  AND (
-                      (oaca.district_id = {$alias}.district_id AND oaca.block_id = {$alias}.block_id)
-                      OR (oaca.district_id = 0 AND oaca.block_id = 0)
-                  )
-                  AND (
-                      UPPER(TRIM(oaca.application_code)) = UPPER(TRIM(COALESCE({$alias}.application_code, '')))
-                      OR {$alias}.applicant_identifier LIKE CONCAT(UPPER(TRIM(oaca.application_code)), '/%')
-                      OR EXISTS (
-                          SELECT 1 FROM application_field_values afv
-                          WHERE afv.application_id = {$alias}.id
-                            AND afv.field_name = 'application_code'
-                            AND UPPER(TRIM(afv.field_value)) = UPPER(TRIM(oaca.application_code))
-                      )
-                  )
-                  AND oaca.is_active = 1
             )";
     }
 
@@ -89,42 +94,47 @@ class OperatorAuthorizationService
         $sql = "{$alias}.assigned_operator_id = {$p1}
             AND {$alias}.user_id != {$p2}
             AND (
-                EXISTS (
-                    SELECT 1
-                    FROM operator_block_assignments oba
-                    WHERE oba.operator_user_id = {$p3}
-                      AND oba.district_id = {$alias}.district_id
-                      AND oba.block_id = {$alias}.block_id
-                      AND oba.is_active = 1
+                UPPER(COALESCE({$alias}.assignment_method, '')) IN ('REASSIGN', 'MANUAL')
+                OR (
+                    (
+                        EXISTS (
+                            SELECT 1
+                            FROM operator_block_assignments oba
+                            WHERE oba.operator_user_id = {$p3}
+                              AND oba.district_id = {$alias}.district_id
+                              AND oba.block_id = {$alias}.block_id
+                              AND oba.is_active = 1
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM users u_op
+                            WHERE u_op.id = {$p4}
+                              AND u_op.assigned_district_id = {$alias}.district_id
+                              AND u_op.assigned_block_id = {$alias}.block_id
+                              AND u_op.status = 'ACTIVE'
+                        )
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM operator_application_code_assignments oaca
+                        WHERE oaca.operator_user_id = {$p5}
+                          AND (
+                              (oaca.district_id = {$alias}.district_id AND oaca.block_id = {$alias}.block_id)
+                              OR (oaca.district_id = 0 AND oaca.block_id = 0)
+                          )
+                          AND (
+                              UPPER(TRIM(oaca.application_code)) = UPPER(TRIM(COALESCE({$alias}.application_code, '')))
+                              OR {$alias}.applicant_identifier LIKE CONCAT(UPPER(TRIM(oaca.application_code)), '/%')
+                              OR EXISTS (
+                                  SELECT 1 FROM application_field_values afv
+                                  WHERE afv.application_id = {$alias}.id
+                                    AND afv.field_name = 'application_code'
+                                    AND UPPER(TRIM(afv.field_value)) = UPPER(TRIM(oaca.application_code))
+                              )
+                          )
+                          AND oaca.is_active = 1
+                    )
                 )
-                OR EXISTS (
-                    SELECT 1
-                    FROM users u_op
-                    WHERE u_op.id = {$p4}
-                      AND u_op.assigned_district_id = {$alias}.district_id
-                      AND u_op.assigned_block_id = {$alias}.block_id
-                      AND u_op.status = 'ACTIVE'
-                )
-            )
-            AND EXISTS (
-                SELECT 1
-                FROM operator_application_code_assignments oaca
-                WHERE oaca.operator_user_id = {$p5}
-                  AND (
-                      (oaca.district_id = {$alias}.district_id AND oaca.block_id = {$alias}.block_id)
-                      OR (oaca.district_id = 0 AND oaca.block_id = 0)
-                  )
-                  AND (
-                      UPPER(TRIM(oaca.application_code)) = UPPER(TRIM(COALESCE({$alias}.application_code, '')))
-                      OR {$alias}.applicant_identifier LIKE CONCAT(UPPER(TRIM(oaca.application_code)), '/%')
-                      OR EXISTS (
-                          SELECT 1 FROM application_field_values afv
-                          WHERE afv.application_id = {$alias}.id
-                            AND afv.field_name = 'application_code'
-                            AND UPPER(TRIM(afv.field_value)) = UPPER(TRIM(oaca.application_code))
-                      )
-                  )
-                  AND oaca.is_active = 1
             )";
 
         return [

@@ -25,8 +25,8 @@
                     <small class="text-muted">Must be an active OPERATOR assigned to the same District & Block.</small>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Reassignment Reason <span class="text-danger">*</span></label>
-                    <textarea name="reason" class="form-control" rows="2" placeholder="Explain reason for reassignment (e.g., Staff on leave, load balancing)..." required></textarea>
+                    <label class="form-label fw-semibold">Reassignment Reason <span class="text-muted small fw-normal">(Optional)</span></label>
+                    <textarea name="reason" id="reassign_reason" class="form-control" rows="2" placeholder="Optional reason (e.g., Staff on leave, load balancing)..."></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -43,11 +43,13 @@
 async function openReassignModal(appId, districtId, blockId, appRef, currentOpId) {
     document.getElementById('reassign_app_id').value = appId;
     document.getElementById('reassign_app_label').textContent = appRef;
+    const reasonEl = document.getElementById('reassign_reason');
+    if (reasonEl) reasonEl.value = '';
     const select = document.getElementById('reassign_operator_id');
     select.innerHTML = '<option value="">Loading eligible operators...</option>';
     select.disabled = true;
 
-    const modal = new bootstrap.Modal(document.getElementById('reassignModal'));
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('reassignModal'));
     modal.show();
 
     try {

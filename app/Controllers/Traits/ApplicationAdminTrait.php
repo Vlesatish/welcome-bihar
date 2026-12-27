@@ -272,11 +272,14 @@ public function reassignStaff(): void
         }
 
         $appId = (int)($_POST['application_id'] ?? 0);
-        $newOperatorId = !empty($_POST['operator_id']) ? (int)$_POST['operator_id'] : null;
+        $newOperatorId = (int)($_POST['operator_id'] ?? 0);
         $reason = trim((string)($_POST['reason'] ?? ''));
+        if ($reason === '') {
+            $reason = 'Admin manual reassignment';
+        }
 
-        if ($appId <= 0) {
-            $_SESSION['flash_error'] = 'Invalid application ID.';
+        if ($appId <= 0 || $newOperatorId <= 0) {
+            $_SESSION['flash_error'] = 'Please select a valid active operator.';
             header('Location: /admin/applications');
             exit;
         }

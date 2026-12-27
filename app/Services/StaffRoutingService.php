@@ -303,20 +303,7 @@ class StaffRoutingService
         }
 
         $appCode = !empty($app['application_code']) ? strtoupper(trim((string)$app['application_code'])) : 'WB-PASS';
-
-        // Verify operator has active permission for application code
-        $codeCheck = $db->prepare("
-            SELECT COUNT(*) FROM operator_application_code_assignments
-            WHERE operator_user_id = ? AND district_id = ? AND block_id = ? AND application_code = ? AND is_active = 1
-        ");
-        $codeCheck->execute([$newOperatorId, (int)$app['district_id'], (int)$app['block_id'], $appCode]);
-        $hasCode = (int)$codeCheck->fetchColumn();
-        if ($hasCode === 0) {
-            $anyCodes = (int)$db->query("SELECT COUNT(*) FROM operator_application_code_assignments WHERE operator_user_id = {$newOperatorId} AND district_id = " . (int)$app['district_id'] . " AND block_id = " . (int)$app['block_id'] . " AND is_active = 1")->fetchColumn();
-            if ($anyCodes > 0) {
-                throw new Exception("Operator '{$op['name']}' is not assigned to handle application code '{$appCode}'.");
-            }
-        }
+        $reason = trim($reason) !== '' ? trim($reason) : 'Admin manual reassignment';
 
         // Perform atomic update
         $managedTx = false;
