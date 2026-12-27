@@ -25,6 +25,38 @@ $currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?? '/';
 $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUTOR'], true))
     ? \App\Services\PartnerApiHelper::getUserPartnerKeys(\App\Config\Database::getConnection(), (int)$currentUser['id'])
     : ['pan_keys' => [], 'ration_keys' => [], 'has_any' => false, 'has_active' => false];
+
+// Resolve WhatsApp Help & Support URL once for header + floating button
+$ss24WaHelpEnabled = true;
+$ss24WaHelpUrl = '';
+try {
+    $hDb = \App\Config\Database::getConnection();
+    $hWaRows = $hDb->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('support_whatsapp_enabled','support_whatsapp_number','support_whatsapp_message','support_phone')")->fetchAll(\PDO::FETCH_KEY_PAIR);
+    if (isset($hWaRows['support_whatsapp_enabled'])) {
+        $ss24WaHelpEnabled = ((string)$hWaRows['support_whatsapp_enabled'] === '1');
+    }
+    $hWaNum = trim((string)($hWaRows['support_whatsapp_number'] ?? ''));
+    if ($hWaNum === '') {
+        $hWaNum = trim((string)($hWaRows['support_phone'] ?? ''));
+    }
+    if ($hWaNum === '') {
+        $adminMob = $hDb->query("SELECT mobile FROM users WHERE role = 'ADMIN' AND mobile IS NOT NULL AND mobile != '' ORDER BY id ASC LIMIT 1")->fetchColumn();
+        if ($adminMob !== false) {
+            $hWaNum = trim((string)$adminMob);
+        }
+    }
+    $hWaDigits = preg_replace('/\D+/', '', $hWaNum);
+    if (strlen($hWaDigits) === 10) {
+        $hWaDigits = '91' . $hWaDigits;
+    }
+    $hWaMsg = trim((string)($hWaRows['support_whatsapp_message'] ?? ''));
+    if ($hWaMsg === '') {
+        $hWaMsg = 'Hello SuperShop24 Support, mujhe portal help chahiye.';
+    }
+    if ($ss24WaHelpEnabled && strlen($hWaDigits) >= 10 && strlen($hWaDigits) <= 15) {
+        $ss24WaHelpUrl = 'https://wa.me/' . $hWaDigits . '?text=' . rawurlencode($hWaMsg);
+    }
+} catch (\Throwable $e) {}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -583,6 +615,12 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
                 <span class="fs-5 fw-bold text-white tracking-tight">SuperShop<span class="ss24-accent-24">24</span></span>
             </a>
             <div class="d-flex align-items-center gap-2">
+                <?php if ($ss24WaHelpUrl !== ''): ?>
+                    <a href="<?= e($ss24WaHelpUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm ss24-wa-nav-btn rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1" title="WhatsApp Help &amp; Support">
+                        <i class="bi bi-whatsapp"></i>
+                        <span class="d-none d-sm-inline">Help &amp; Support</span>
+                    </a>
+                <?php endif; ?>
                 <button type="button" class="btn btn-sm ss24-theme-btn rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" id="ss24ThemeToggle" title="Switch Neon Dark / Light Mode" aria-label="Toggle Theme">
                     <i class="bi bi-moon-stars-fill" id="ss24ThemeIcon"></i>
                 </button>

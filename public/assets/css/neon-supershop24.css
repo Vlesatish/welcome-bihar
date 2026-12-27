@@ -420,6 +420,23 @@ html.ss24-neon-dark .form-select:focus {
     box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.22), 0 0 18px rgba(0, 240, 255, 0.18) !important;
 }
 
+/* Prevent Chrome/Edge autofill from turning dark neon inputs white */
+html.ss24-neon-dark input:-webkit-autofill,
+html.ss24-neon-dark input:-webkit-autofill:hover,
+html.ss24-neon-dark input:-webkit-autofill:focus,
+html.ss24-neon-dark textarea:-webkit-autofill,
+html.ss24-neon-dark select:-webkit-autofill,
+.ss24-auth-card input:-webkit-autofill,
+.ss24-auth-card input:-webkit-autofill:hover,
+.ss24-auth-card input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #060b1a inset !important;
+    box-shadow: 0 0 0 1000px #060b1a inset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    caret-color: #00f0ff !important;
+    border-color: rgba(0, 240, 255, 0.48) !important;
+    transition: background-color 9999s ease-in-out 0s;
+}
+
 html.ss24-neon-dark .form-select option {
     background-color: #0b1226;
     color: #f8fafc;
@@ -561,11 +578,36 @@ html.ss24-neon-dark .req-badge-rejected {
     border: 1px solid rgba(251, 113, 133, 0.45) !important;
 }
 
-/* Dark Neon Footer */
-html.ss24-neon-dark footer.ss24-footer {
-    background: rgba(7, 12, 28, 0.94) !important;
-    border-top: 1px solid rgba(0, 240, 255, 0.2) !important;
+/* Dark Neon Footer (also always dark on Auth pages so no white strip appears below dark cyber canvas) */
+html.ss24-neon-dark footer.ss24-footer,
+.wb-main-wrapper.no-sidebar footer.ss24-footer {
+    background: rgba(6, 10, 24, 0.96) !important;
+    border-top: 1px solid rgba(0, 240, 255, 0.22) !important;
     color: #94a3b8 !important;
+}
+
+.wb-main-wrapper.no-sidebar footer.ss24-footer .text-dark,
+.wb-main-wrapper.no-sidebar footer.ss24-footer .ss24-footer-brand {
+    color: #f8fafc !important;
+}
+
+.wb-main-wrapper.no-sidebar footer.ss24-footer .text-muted {
+    color: #94a3b8 !important;
+}
+
+.ss24-wa-nav-btn {
+    background: linear-gradient(135deg, #16a34a 0%, #10b981 100%) !important;
+    border: 1px solid rgba(110, 231, 183, 0.65) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.42);
+    transition: all 0.2s ease;
+}
+
+.ss24-wa-nav-btn:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.65);
+    color: #ffffff !important;
 }
 
 /* Mobile Responsive Card Feed in Dark Neon */

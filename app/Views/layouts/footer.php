@@ -68,42 +68,16 @@
 <?php require __DIR__ . '/uti_crop_modal.php'; ?>
 <?php endif; ?>
 
-<?php
-    $waSupportEnabled = true;
-    $waSupportPhone = '';
-    $waSupportMsg = 'Hello SuperShop24 Support, mujhe portal help chahiye.';
-    try {
-        $fDb = \App\Config\Database::getConnection();
-        $fRows = $fDb->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('support_whatsapp_enabled','support_whatsapp_number','support_whatsapp_message','support_phone')")->fetchAll(\PDO::FETCH_KEY_PAIR);
-        if (isset($fRows['support_whatsapp_enabled'])) {
-            $waSupportEnabled = ((string)$fRows['support_whatsapp_enabled'] === '1');
-        }
-        $rawWaNum = trim((string)($fRows['support_whatsapp_number'] ?? ''));
-        if ($rawWaNum === '') {
-            $rawWaNum = trim((string)($fRows['support_phone'] ?? ''));
-        }
-        $waDigits = preg_replace('/\D+/', '', $rawWaNum);
-        if (strlen($waDigits) === 10) {
-            $waDigits = '91' . $waDigits;
-        }
-        if (strlen($waDigits) >= 10 && strlen($waDigits) <= 15) {
-            $waSupportPhone = $waDigits;
-        }
-        if (!empty(trim((string)($fRows['support_whatsapp_message'] ?? '')))) {
-            $waSupportMsg = trim((string)$fRows['support_whatsapp_message']);
-        }
-    } catch (\Throwable $e) {}
-?>
-<?php if ($waSupportEnabled && $waSupportPhone !== ''): ?>
-<a href="https://wa.me/<?= e($waSupportPhone) ?>?text=<?= rawurlencode($waSupportMsg) ?>"
+<?php if (!empty($ss24WaHelpUrl)): ?>
+<a href="<?= e($ss24WaHelpUrl) ?>"
    target="_blank"
    rel="noopener noreferrer"
    class="ss24-wa-float no-print"
-   title="WhatsApp Support - SuperShop24"
-   aria-label="WhatsApp Support">
+   title="Help &amp; Support on WhatsApp - SuperShop24"
+   aria-label="Help &amp; Support on WhatsApp">
     <span class="ss24-wa-pulse"></span>
     <i class="bi bi-whatsapp"></i>
-    <span class="ss24-wa-label">Helpdesk</span>
+    <span class="ss24-wa-label">Help &amp; Support</span>
 </a>
 <?php endif; ?>
 
