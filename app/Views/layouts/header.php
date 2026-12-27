@@ -547,13 +547,13 @@ try {
                 <?php endif; ?>
 
                 <!-- Wallet Balance Badge -->
-                <a href="/wallet/topup" class="btn btn-sm btn-light border d-flex align-items-center gap-1 rounded-pill px-3 py-1 text-decoration-none shadow-sm" title="Wallet Recharge">
-                    <i class="bi bi-wallet2 text-success fw-bold"></i>
-                    <span class="fw-bold text-dark topbar-balance-text" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
+                <a href="/wallet/topup" class="btn btn-sm ss24-wallet-pill d-flex align-items-center gap-1.5 px-3 py-1.5 text-decoration-none" title="Wallet Recharge">
+                    <i class="bi bi-wallet2"></i>
+                    <span class="fw-bold topbar-balance-text" data-wallet-balance>₹<?= number_format($walletBalance, 2) ?></span>
                 </a>
 
                 <?php if ($currentRole === 'USER' && $activeMode === 'RETAILER'): ?>
-                    <a href="/wallet/topup" class="btn btn-sm btn-warning rounded-pill px-2 py-1 fw-semibold d-none d-sm-inline-flex align-items-center gap-1">
+                    <a href="/wallet/topup" class="btn btn-sm ss24-neon-cta px-3 py-1.5 fw-bold d-none d-sm-inline-flex align-items-center gap-1">
                         <i class="bi bi-plus-lg"></i>
                         <span>Top-Up</span>
                     </a>
@@ -561,10 +561,10 @@ try {
 
                 <!-- Notification Bell Dropdown -->
                 <div class="dropdown">
-                    <button class="btn btn-sm btn-light border rounded-circle p-2 position-relative shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications" aria-label="Notifications">
-                        <i class="bi bi-bell-fill text-secondary fs-6"></i>
+                    <button class="btn btn-sm ss24-icon-pill position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications" aria-label="Notifications">
+                        <i class="bi bi-bell-fill fs-6"></i>
                         <?php if ($unreadNotifsCount > 0): ?>
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger ss24-notif-badge" style="font-size: 0.62rem;">
                                 <?= $unreadNotifsCount > 9 ? '9+' : $unreadNotifsCount ?>
                             </span>
                         <?php endif; ?>
@@ -596,10 +596,10 @@ try {
 
                 <!-- User Dropdown Menu -->
                 <div class="dropdown ms-1">
-                    <button class="btn btn-sm btn-light border rounded-pill px-2.5 py-1 fw-semibold d-flex align-items-center gap-1.5 shadow-sm" type="button" data-bs-toggle="dropdown">
-                        <i class="bi bi-person-fill text-primary"></i>
-                        <span class="d-none d-sm-inline"><?= e($currentUser['name']) ?></span>
-                        <span class="badge bg-secondary rounded-pill py-0.5 px-1.5" style="font-size: 0.65rem; font-weight: 600;"><?= e($profileBadge) ?></span>
+                    <button class="btn btn-sm ss24-user-pill px-2.5 py-1 fw-semibold d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown">
+                        <span class="ss24-user-mini-avatar"><?= e(mb_strtoupper(mb_substr(trim($currentUser['name']),0,1))) ?></span>
+                        <span class="d-none d-sm-inline text-dark"><?= e($currentUser['name']) ?></span>
+                        <span class="ss24-role-chip"><?= e($profileBadge) ?></span>
                         <i class="bi bi-chevron-down small text-muted"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2">
