@@ -18,7 +18,7 @@
                         <i class="bi bi-person-plus-fill fs-2"></i>
                     </div>
                 </div>
-                <h1 class="h4 fw-bold text-white mb-1"><?= e(__('register', 'Register Here')) ?></h1>
+                <h1 class="h4 fw-bold text-dark mb-1"><?= e(__('register', 'Register Here')) ?></h1>
                 <p class="text-muted small mb-0">Create your SuperShop24 CSC / Cyber Cafe Account</p>
             </div>
 
@@ -133,7 +133,7 @@
             <!-- Clean Footer Link -->
             <div class="text-center pt-2">
                 <span class="text-muted small">Already have an account?</span>
-                <a href="/login" class="fw-semibold text-info text-decoration-none small ms-1">
+                <a href="/login" class="fw-semibold text-primary text-decoration-none small ms-1">
                     Sign In
                 </a>
             </div>

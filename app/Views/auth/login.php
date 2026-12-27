@@ -18,7 +18,7 @@
                         <i class="bi bi-shield-lock-fill fs-2"></i>
                     </div>
                 </div>
-                <h1 class="h4 fw-bold text-white mb-1">Portal Login</h1>
+                <h1 class="h4 fw-bold text-dark mb-1">Portal Login</h1>
                 <p class="text-muted small mb-0">Digital Seva &amp; Citizen Services Portal</p>
             </div>
 
@@ -46,7 +46,7 @@
                         <label class="form-label small fw-semibold text-secondary mb-0" for="login_password">
                             Password
                         </label>
-                        <a href="/forgot-password" class="small text-info text-decoration-none fw-semibold">
+                        <a href="/forgot-password" class="small text-primary text-decoration-none fw-semibold">
                             Forgot Password?
                         </a>
                     </div>
@@ -57,7 +57,7 @@
                                name="password"
                                placeholder="••••••••" 
                                required>
-                        <button class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-info text-decoration-none pe-3" 
+                        <button class="btn btn-link position-absolute end-0 top-50 translate-middle-y text-secondary text-decoration-none pe-3" 
                                 type="button" 
                                 id="togglePasswordBtn" 
                                 onclick="togglePasswordVisibility()" 
@@ -76,7 +76,7 @@
             <!-- Clean Footer Link -->
             <div class="text-center pt-2">
                 <span class="text-muted small">Don't have an account?</span>
-                <a href="/register" class="fw-semibold text-info text-decoration-none small ms-1">
+                <a href="/register" class="fw-semibold text-primary text-decoration-none small ms-1">
                     Register Here
                 </a>
             </div>

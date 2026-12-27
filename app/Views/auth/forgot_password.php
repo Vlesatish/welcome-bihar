@@ -13,7 +13,7 @@
                         <i class="bi bi-key-fill fs-2"></i>
                     </div>
                 </div>
-                <h1 class="h4 fw-bold text-white mb-1">Forgot Password</h1>
+                <h1 class="h4 fw-bold text-dark mb-1">Forgot Password</h1>
                 <p class="text-muted small mb-0">
                     <?= ($step ?? 'request') === 'verify'
                         ? 'WhatsApp OTP verify karke naya password set karein'
@@ -89,7 +89,7 @@
             <?php endif; ?>
 
             <div class="text-center pt-2 border-top mt-2">
-                <a href="/login" class="fw-semibold text-info text-decoration-none small">
+                <a href="/login" class="fw-semibold text-primary text-decoration-none small">
                     <i class="bi bi-arrow-left me-1"></i>Back to Login
                 </a>
             </div>

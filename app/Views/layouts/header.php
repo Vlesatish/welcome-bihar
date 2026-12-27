@@ -59,7 +59,7 @@ try {
 } catch (\Throwable $e) {}
 ?>
 <!DOCTYPE html>
-<html lang="en" class="ss24-neon-dark" data-ss24-theme="dark">
+<html lang="en" class="ss24-neon">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
