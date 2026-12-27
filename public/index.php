@@ -219,9 +219,9 @@ try {
                 if ($role === 'ADMIN' || $role === 'OPERATOR' || $activeMode === 'OPERATOR') header('Location: /admin/dashboard');
                 elseif ($role === 'DISTRIBUTOR') header('Location: /distributor/dashboard');
                 else header('Location: /user/dashboard');
-            } else {
-                header('Location: /login');
+                exit;
             }
+            require dirname(__DIR__) . '/app/Views/public/home.php';
             exit;
 
         case '/login':

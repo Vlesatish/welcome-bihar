@@ -67,17 +67,19 @@ try {
     <?php
         $seoBaseUrl = rtrim(\App\Config\Config::baseUrl(), '/');
         $seoPath = $currentUri === '/' ? '' : $currentUri;
-        $seoCanonical = $seoBaseUrl . $seoPath;
-        $seoTitle = __('app_name') . ' - ' . __('app_tagline');
-        $seoDesc = 'SuperShop24 (supershop24.in) - Fast 24x7 Digital Seva & Citizen Services Portal for New PAN Card, PAN Correction, Bina OTP Ration Card, Aadhaar to PAN, Instant UPI Wallet & Partner API.';
+        $seoCanonical = $seoBaseUrl . ($seoPath === '' ? '/' : $seoPath);
+        $seoTitle = $currentUri === '/'
+            ? 'SuperShop24 (S24) - Digital Seva, PAN Card & Ration Card Portal'
+            : __('app_name') . ' (S24) - ' . __('app_tagline');
+        $seoDesc = 'SuperShop24 (S24 / supershop24.in) - Fast 24x7 Digital Seva & Citizen Services Portal for New PAN Card Apply, PAN Correction, Bina OTP Ration Card, Aadhaar to PAN, Instant UPI Wallet & Partner API.';
         $seoOgImg = $seoBaseUrl . '/assets/img/supershop24-og.png';
         $isPrivateRoute = $currentUser || preg_match('#^/(admin|user|distributor|wallet|applications|services|partner|api)/?#', $currentUri);
     ?>
     <title><?= e($seoTitle) ?></title>
     <meta name="description" content="<?= e($seoDesc) ?>">
-    <meta name="keywords" content="SuperShop24, supershop24.in, Digital Seva Portal, New PAN Card Apply, PAN Correction, Ration Card Apply, Aadhaar to PAN, CSC Portal, Retailer Portal">
+    <meta name="keywords" content="SuperShop24, S24, S24 Portal, SuperShop, SuperShop Login, supershop24.in, Digital Seva Portal, New PAN Card Apply, PAN Correction, Bina OTP Ration Card, Aadhaar to PAN, CSC Portal, Retailer Portal">
     <meta name="robots" content="<?= $isPrivateRoute ? 'noindex, nofollow' : 'index, follow' ?>">
-    <meta name="theme-color" content="#050816">
+    <meta name="theme-color" content="#06b6d4">
     <link rel="canonical" href="<?= e($seoCanonical) ?>">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/favicon.svg') ?: time() ?>">
     <link rel="shortcut icon" href="/favicon.svg?v=<?= @filemtime(dirname(__DIR__, 2) . '/public/favicon.svg') ?: time() ?>">
@@ -85,7 +87,7 @@ try {
 
     <!-- OpenGraph / WhatsApp / Social Share Card -->
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="SuperShop24">
+    <meta property="og:site_name" content="SuperShop24 (S24)">
     <meta property="og:title" content="<?= e($seoTitle) ?>">
     <meta property="og:description" content="<?= e($seoDesc) ?>">
     <meta property="og:url" content="<?= e($seoCanonical) ?>">
@@ -96,6 +98,29 @@ try {
     <meta name="twitter:title" content="<?= e($seoTitle) ?>">
     <meta name="twitter:description" content="<?= e($seoDesc) ?>">
     <meta name="twitter:image" content="<?= e($seoOgImg) ?>">
+    <?php if (!$isPrivateRoute): ?>
+    <script type="application/ld+json">
+    <?= json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'WebSite',
+                'name' => 'SuperShop24',
+                'alternateName' => ['S24', 'S24 Portal', 'SuperShop', 'SuperShop24 Portal', 'supershop24.in'],
+                'url' => $seoBaseUrl . '/',
+                'description' => $seoDesc,
+            ],
+            [
+                '@type' => 'Organization',
+                'name' => 'SuperShop24',
+                'alternateName' => ['S24', 'SuperShop'],
+                'url' => $seoBaseUrl,
+                'logo' => $seoBaseUrl . '/assets/img/supershop24-logo.svg',
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>
+    </script>
+    <?php endif; ?>
     <script>
         (function () {
             const origFetch = window.fetch;
@@ -606,7 +631,14 @@ try {
                         <span class="d-none d-sm-inline">Help &amp; Support</span>
                     </a>
                 <?php endif; ?>
-                <?php if ($currentUri === '/login'): ?>
+                <?php if ($currentUri === '/'): ?>
+                    <a href="/login" class="btn btn-sm ss24-neon-outline rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> <?= e(__('login')) ?>
+                    </a>
+                    <a href="/register" class="btn btn-sm ss24-neon-cta rounded-pill px-3 fw-bold shadow-sm">
+                        <i class="bi bi-person-plus-fill me-1"></i> Register
+                    </a>
+                <?php elseif ($currentUri === '/login'): ?>
                     <a href="/register" class="btn btn-sm ss24-neon-cta rounded-pill px-3 fw-bold shadow-sm">
                         <i class="bi bi-person-plus-fill me-1"></i> Register Here
                     </a>
@@ -618,7 +650,7 @@ try {
             </div>
         </header>
 
-        <main class="<?= in_array($currentUri, ['/login', '/register', '/forgot-password'], true) ? 'p-0 flex-grow-1 d-flex flex-column w-100' : 'container-fluid px-3 px-lg-4 py-4 flex-grow-1' ?>">
+        <main class="<?= in_array($currentUri, ['/', '/login', '/register', '/forgot-password'], true) ? 'p-0 flex-grow-1 d-flex flex-column w-100' : 'container-fluid px-3 px-lg-4 py-4 flex-grow-1' ?>">
 <?php endif; ?>
 
     <!-- Flash Alerts -->
