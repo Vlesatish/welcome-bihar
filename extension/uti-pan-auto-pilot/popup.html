@@ -138,6 +138,10 @@
   <div class="card" style="margin-bottom:0;">
     <label for="portalUrlInput">Welcome Bihar Portal URL:</label>
     <input type="text" id="portalUrlInput" placeholder="https://bihargo.xyz">
+    <div style="display:flex;gap:6px;margin-top:6px;">
+      <button type="button" class="btn btn-slate js-portal-preset" data-url="https://bihargo.xyz" style="flex:1;margin-top:0;padding:5px 6px;font-size:11px;">bihargo.xyz</button>
+      <button type="button" class="btn btn-slate js-portal-preset" data-url="https://supershop24.in" style="flex:1;margin-top:0;padding:5px 6px;font-size:11px;">supershop24.in</button>
+    </div>
     <label for="workerKeyInput" style="margin-top:8px;">Worker API Key (X-Worker-Key):</label>
     <input type="password" id="workerKeyInput" placeholder="Paste PAN_WORKER_API_KEY from server .env" style="width:100%;padding:7px 9px;background:#0f172a;border:1px solid #475569;border-radius:6px;color:#f8fafc;font-size:12px;outline:none;">
     <button type="button" id="btnSavePortal" class="btn btn-slate">Save Portal Settings</button>

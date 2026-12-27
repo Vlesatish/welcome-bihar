@@ -8,6 +8,28 @@
 
   if (window !== window.top) return;
 
+  const DEFAULT_PORTAL_URL = 'https://bihargo.xyz';
+  const PORTAL_HOST_RE = /^https?:\/\/(?:(?:www\.|welcome\.)?(?:bihargo\.xyz|supershop24\.in|welcomebihar\.in)|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)/i;
+  let activePortalBase = DEFAULT_PORTAL_URL;
+
+  function normalizePortalBase(val) {
+    const clean = String(val || '').trim().replace(/\/+$/, '');
+    return clean || DEFAULT_PORTAL_URL;
+  }
+
+  try {
+    chrome.storage.local.get(['portalUrl'], (res) => {
+      if (res && res.portalUrl) {
+        activePortalBase = normalizePortalBase(res.portalUrl);
+      }
+    });
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'local' && changes && changes.portalUrl) {
+        activePortalBase = normalizePortalBase(changes.portalUrl.newValue);
+      }
+    });
+  } catch (e) {}
+
   let currentCandidate = null;
   let currentUtiRefNo = '';
   let prePanSubmitted = false;
@@ -3408,11 +3430,11 @@
 
   function fixMediaUrl(url) {
     if (!url) return '';
+    const base = normalizePortalBase(activePortalBase);
     let u = String(url).trim();
-    u = u.replace(/^https?:\/\/(?:www\.|welcome\.)?bihargo\.xyz/i, 'https://bihargo.xyz');
-    u = u.replace(/^https?:\/\/localhost(:\d+)?/i, 'https://bihargo.xyz');
+    u = u.replace(PORTAL_HOST_RE, base);
     if (u.startsWith('/')) {
-      u = 'https://bihargo.xyz' + u;
+      u = base + u;
     }
     return u;
   }

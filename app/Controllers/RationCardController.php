@@ -606,14 +606,7 @@ class RationCardController
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if ($host !== '') {
-            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
-            $baseUrl = ($isHttps ? 'https://' : 'http://') . $host;
-        } else {
-            $baseUrl = rtrim(Config::baseUrl(), '/');
-        }
+        $baseUrl = Config::baseUrl();
         $toAbs = static function (?string $rel) use ($baseUrl): ?string {
             if (!$rel) return null;
             $u = trim($rel);

@@ -808,8 +808,10 @@ class PanCardController
     private function sendCorsHeaders(string $methods = 'GET, POST, OPTIONS'): void
     {
         $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
-        $portalOrigin = rtrim(\App\Config\Config::baseUrl(), '/');
-        $allowedOrigins = [$portalOrigin, 'https://www.myutiitsl.com', 'https://myutiitsl.com'];
+        $allowedOrigins = array_merge(
+            \App\Config\Config::allowedOrigins(),
+            ['https://www.myutiitsl.com', 'https://myutiitsl.com']
+        );
         $isAllowedOrigin = ($origin !== '' && (str_starts_with($origin, 'chrome-extension://') || in_array(strtolower($origin), array_map('strtolower', $allowedOrigins), true)));
         if ($isAllowedOrigin) {
             header('Access-Control-Allow-Origin: ' . $origin);

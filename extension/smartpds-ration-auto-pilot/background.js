@@ -48,12 +48,16 @@ async function fetchFileAsBase64(fileUrl) {
   if (!fileUrl) return { success: false, message: 'Empty URL' };
 
   try {
+    const portalBase = String(cfg.portalUrl || 'https://bihargo.xyz').trim().replace(/\/+$/, '');
     let targetUrl = String(fileUrl).trim();
     const uploadIdx = targetUrl.indexOf('/uploads/');
-    if (uploadIdx !== -1 && cfg.portalUrl) {
-      targetUrl = cfg.portalUrl + targetUrl.substring(uploadIdx);
-    } else if (targetUrl.startsWith('/') && cfg.portalUrl) {
-      targetUrl = cfg.portalUrl + targetUrl;
+    if (uploadIdx !== -1) {
+      targetUrl = portalBase + targetUrl.substring(uploadIdx);
+    } else {
+      targetUrl = targetUrl.replace(/^https?:\/\/(?:(?:www\.|welcome\.)?(?:bihargo\.xyz|supershop24\.in|welcomebihar\.in)|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)/i, portalBase);
+      if (targetUrl.startsWith('/')) {
+        targetUrl = portalBase + targetUrl;
+      }
     }
 
     if (cfg.workerKey && !targetUrl.includes('worker_key=')) {

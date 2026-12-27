@@ -129,8 +129,8 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label small fw-bold text-dark mb-1">Return / Redirect URL</label>
-                                <input type="text" name="allapi_redirect_url" class="form-control form-control-sm font-monospace" value="<?= e($settings['allapi_redirect_url'] ?? 'https://welcomebihar.in/wallet/passbook') ?>">
+                                <label class="form-label small fw-bold text-dark mb-1">Return / Redirect URL <span class="text-muted fw-normal">(Blank = Auto active domain)</span></label>
+                                <input type="text" name="allapi_redirect_url" class="form-control form-control-sm font-monospace" value="<?= e($settings['allapi_redirect_url'] ?? '') ?>" placeholder="<?= e(\App\Config\Config::baseUrl() . '/wallet/passbook') ?>">
                             </div>
 
                             <div class="col-md-6">

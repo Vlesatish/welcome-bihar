@@ -98,13 +98,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  btnSavePortal.addEventListener('click', () => {
+  const presetBtns = Array.from(document.querySelectorAll('.js-portal-preset'));
+
+  function syncPresetHighlight() {
+    const activeUrl = (portalUrlInput.value || '').trim().replace(/\/+$/, '');
+    presetBtns.forEach((btn) => {
+      const isMatch = btn.dataset.url === activeUrl;
+      btn.style.borderColor = isMatch ? '#38bdf8' : '#475569';
+      btn.style.color = isMatch ? '#38bdf8' : '#f8fafc';
+    });
+  }
+
+  function savePortalSettings(msg) {
     const url = (portalUrlInput.value || '').trim().replace(/\/+$/, '') || DEFAULT_PORTAL_URL;
     const key = workerKeyInput ? (workerKeyInput.value || '').trim() : '';
+    portalUrlInput.value = url;
+    syncPresetHighlight();
     chrome.storage.local.set({ portalUrl: url, workerApiKey: key }, () => {
-      setStatus('Portal URL & Worker Key saved ✅');
+      setStatus(msg || 'Portal URL & Worker Key saved ✅');
       chrome.runtime.sendMessage({ action: 'checkQueueNow', force: true });
     });
+  }
+
+  syncPresetHighlight();
+  portalUrlInput.addEventListener('input', syncPresetHighlight);
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      portalUrlInput.value = btn.dataset.url || DEFAULT_PORTAL_URL;
+      savePortalSettings(`Portal switched to ${portalUrlInput.value} ✅`);
+    });
+  });
+
+  btnSavePortal.addEventListener('click', () => {
+    savePortalSettings('Portal URL & Worker Key saved ✅');
   });
 
   btnCheckNow.addEventListener('click', () => {

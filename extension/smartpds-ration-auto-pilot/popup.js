@@ -9,6 +9,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   urlInp.value = stored.portalUrl || 'https://bihargo.xyz';
   keyInp.value = stored.workerKey || '';
 
+  const presetBtns = Array.from(document.querySelectorAll('.js-portal-preset'));
+  const syncPresetHighlight = () => {
+    const activeUrl = (urlInp.value || '').trim().replace(/\/+$/, '');
+    presetBtns.forEach((btn) => {
+      const isMatch = btn.dataset.url === activeUrl;
+      btn.style.borderColor = isMatch ? '#2563eb' : '#cbd5e1';
+      btn.style.color = isMatch ? '#1d4ed8' : '#0f172a';
+    });
+  };
+  syncPresetHighlight();
+  urlInp.addEventListener('input', syncPresetHighlight);
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      urlInp.value = btn.dataset.url || 'https://bihargo.xyz';
+      syncPresetHighlight();
+      saveBtn.click();
+    });
+  });
+
   function showStatus(ok, msg) {
     statusBox.className = 'status ' + (ok ? 'ok' : 'err');
     statusBox.textContent = msg;

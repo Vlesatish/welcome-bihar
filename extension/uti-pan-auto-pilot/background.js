@@ -1190,8 +1190,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           cleanUrl = chrome.runtime.getURL(cleanUrl);
           isAsset = true;
         } else {
-          cleanUrl = cleanUrl.replace(/^https?:\/\/(?:www\.|welcome\.)?bihargo\.xyz/i, portalBase);
-          cleanUrl = cleanUrl.replace(/^https?:\/\/localhost(:\d+)?/i, portalBase);
+          cleanUrl = cleanUrl.replace(/^https?:\/\/(?:(?:www\.|welcome\.)?(?:bihargo\.xyz|supershop24\.in|welcomebihar\.in)|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)/i, portalBase);
           if (!cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://')) {
             cleanUrl = `${portalBase}/${cleanUrl.replace(/^\/+/, '')}`;
           }

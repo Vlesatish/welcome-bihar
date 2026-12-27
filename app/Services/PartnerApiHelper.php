@@ -49,17 +49,11 @@ class PartnerApiHelper
     }
 
     /**
-     * Resolve current portal base URL cleanly from request headers or fallback config.
+     * Resolve current portal base URL cleanly from active request host or fallback config.
      */
     public static function currentBaseUrl(): string
     {
-        $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        if ($host === '') {
-            return rtrim(Config::baseUrl(), '/');
-        }
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
-        return ($isHttps ? 'https://' : 'http://') . $host;
+        return Config::baseUrl();
     }
 
     /**

@@ -63,8 +63,36 @@ class AllApiProvider implements PaymentProviderInterface
         } else {
             $this->mode = 'LIVE';
         }
-        $this->redirectUrl = !empty($settings['allapi_redirect_url']) ? $settings['allapi_redirect_url'] : ($_ENV['ALLAPI_REDIRECT_URL'] ?? 'https://welcomebihar.in/wallet/passbook');
+        $configuredRedirect = !empty($settings['allapi_redirect_url'])
+            ? (string)$settings['allapi_redirect_url']
+            : (string)($_ENV['ALLAPI_REDIRECT_URL'] ?? '');
+        $this->redirectUrl = $this->resolveDynamicRedirectUrl($configuredRedirect);
         $this->timeout = (int)($_ENV['ALLAPI_TIMEOUT_SECONDS'] ?? 15);
+    }
+
+    /**
+     * Resolve UPI payment return URL dynamically against active portal origin during multi-domain transitions.
+     */
+    private function resolveDynamicRedirectUrl(string $configured): string
+    {
+        $trimmed = trim($configured);
+        $activeBase = rtrim(\App\Config\Config::baseUrl(), '/');
+        if ($trimmed === '' || strtoupper($trimmed) === 'AUTO') {
+            return $activeBase . '/wallet/passbook';
+        }
+
+        $parts = parse_url($trimmed);
+        $host = strtolower((string)($parts['host'] ?? ''));
+        if ($host !== '' && \App\Config\Config::isTrustedPortalHost($host)) {
+            $path = (string)($parts['path'] ?? '/wallet/passbook');
+            if ($path === '' || $path[0] !== '/') {
+                $path = '/' . $path;
+            }
+            $query = !empty($parts['query']) ? ('?' . $parts['query']) : '';
+            return $activeBase . $path . $query;
+        }
+
+        return $trimmed;
     }
 
     public function getProviderInfo(): array
@@ -86,7 +114,11 @@ class AllApiProvider implements PaymentProviderInterface
             $cleanMobile = substr($cleanMobile, -10);
         }
         $customerName = preg_replace('/[^a-zA-Z0-9 ]/', '', $customer['name'] ?? 'Citizen Customer') ?: 'Customer';
-        $customerEmail = !empty($customer['email']) && strpos($customer['email'], '@') !== false ? $customer['email'] : 'support@welcomebihar.in';
+        $activeHost = (string)(parse_url(\App\Config\Config::baseUrl(), PHP_URL_HOST) ?? '');
+        $fallbackEmail = ($activeHost !== '' && !in_array($activeHost, ['localhost', '127.0.0.1'], true))
+            ? ('support@' . preg_replace('/^www\./i', '', $activeHost))
+            : 'support@supershop24.in';
+        $customerEmail = !empty($customer['email']) && strpos($customer['email'], '@') !== false ? $customer['email'] : $fallbackEmail;
 
         $cleanOrderId = preg_replace('/[^a-zA-Z0-9]/', '', $orderId);
 
