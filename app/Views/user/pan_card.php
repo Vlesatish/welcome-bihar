@@ -102,10 +102,10 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
     font-weight: 700;
     color: #0f172a;
     background-color: #ffffff;
-    border: 2px solid #475569;
+    border: 1.5px solid #94a3b8;
     border-radius: 9px;
     transition: all 0.2s ease;
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 .pan-input:focus, .pan-select:focus {
@@ -124,7 +124,7 @@ $csrfToken = \App\Services\AuthService::generateCsrfToken();
 
 /* Upload Dropzone Styles */
 .pan-upload-zone {
-    border: 2px dashed #475569;
+    border: 1.5px dashed #94a3b8;
     background: #f8fafc;
     border-radius: 12px;
     padding: 1.25rem 1rem;
