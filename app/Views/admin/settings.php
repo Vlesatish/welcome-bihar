@@ -580,6 +580,63 @@
                 </div>
             </div>
         </div>
+
+        <!-- 7. DEDICATED FORGOT PASSWORD OTP WHATSAPP GATEWAY -->
+        <?php
+            $otpWaEnabled = ((int)($settings['otp_whatsapp_enabled'] ?? 0) === 1);
+            $otpWaBase = trim((string)($settings['otp_whatsapp_base_url'] ?? 'https://wa.panmitra.in'));
+            $otpWaHasToken = !empty($settings['otp_whatsapp_token']);
+            $otpWaSession = trim((string)($settings['otp_whatsapp_session_id'] ?? ''));
+        ?>
+        <div class="col-12" id="otp-whatsapp-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-lock-fill text-primary"></i>
+                        <span>Forgot Password OTP WhatsApp (Dedicated Gateway)</span>
+                    </h2>
+                    <span class="badge <?= ($otpWaEnabled && $otpWaHasToken && $otpWaSession !== '') ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
+                        <?= ($otpWaEnabled && $otpWaHasToken && $otpWaSession !== '') ? 'Dedicated OTP Active' : 'Using Main WhatsApp' ?>
+                    </span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="small text-muted mb-3">
+                        Sirf <strong>Forgot Password OTP</strong> is alag WhatsApp gateway (<code>wa.panmitra.in</code> ya <code>wbapi.in</code>) se jaayega. Baaki sabhi application notifications aapke upar wale main WhatsApp gateway se hi jaati rahengi.
+                    </div>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-3">
+                            <div class="form-check form-switch p-2.5 bg-light rounded-3 border d-flex align-items-center justify-content-between m-0">
+                                <label class="form-check-label small fw-bold text-dark" for="otp_whatsapp_enabled">
+                                    Use Separate OTP Gateway
+                                </label>
+                                <input class="form-check-input ms-2" type="checkbox" role="switch" name="otp_whatsapp_enabled" id="otp_whatsapp_enabled" value="1"
+                                       <?= $otpWaEnabled ? 'checked' : '' ?>>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary mb-1">OTP API Base URL</label>
+                            <input type="url" name="otp_whatsapp_base_url" class="form-control form-control-sm font-monospace"
+                                   value="<?= e($otpWaBase) ?>" placeholder="https://wa.panmitra.in">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary mb-1">
+                                OTP API Token
+                                <?php if ($otpWaHasToken): ?>
+                                    <span class="badge bg-success-subtle text-success border border-success ms-1" style="font-size: 0.62rem;">Saved</span>
+                                <?php endif; ?>
+                            </label>
+                            <input type="password" name="otp_whatsapp_token" class="form-control form-control-sm font-monospace"
+                                   value="" placeholder="<?= $otpWaHasToken ? '•••••••••••• (Blank = keep saved)' : 'Paste x-api-key token' ?>" autocomplete="new-password">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold text-secondary mb-1">OTP Session ID</label>
+                            <input type="text" name="otp_whatsapp_session_id" class="form-control form-control-sm font-monospace"
+                                   value="<?= e($otpWaSession) ?>" placeholder="e.g. u439_JANTATRADEZONE">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">

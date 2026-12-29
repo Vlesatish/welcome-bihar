@@ -2091,10 +2091,54 @@ class WhatsAppNotificationService
     }
 
     /**
-     * Check whether WhatsApp messaging is enabled, unblocked, and has credentials configured for live OTPs.
+     * Load dedicated Forgot Password OTP WhatsApp gateway settings (optional override).
+     * When enabled with token + sessionId, ONLY Forgot Password OTPs use this gateway;
+     * all other portal notifications keep using the main WhatsApp settings unchanged.
+     */
+    public static function getOtpSettings(): array
+    {
+        $out = [
+            'enabled'    => false,
+            'base_url'   => 'https://wa.panmitra.in',
+            'api_token'  => '',
+            'session_id' => '',
+        ];
+        try {
+            $db = Database::getConnection();
+            $rows = $db->query("
+                SELECT setting_key, setting_value
+                FROM settings
+                WHERE setting_key IN ('otp_whatsapp_enabled', 'otp_whatsapp_base_url', 'otp_whatsapp_token', 'otp_whatsapp_session_id')
+            ")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+            if (is_array($rows)) {
+                $out['enabled'] = ((string)($rows['otp_whatsapp_enabled'] ?? '0') === '1');
+                if (!empty(trim((string)($rows['otp_whatsapp_base_url'] ?? '')))) {
+                    $out['base_url'] = rtrim(trim((string)$rows['otp_whatsapp_base_url']), '/');
+                }
+                $out['api_token'] = trim((string)($rows['otp_whatsapp_token'] ?? ''));
+                $out['session_id'] = trim((string)($rows['otp_whatsapp_session_id'] ?? ''));
+            }
+        } catch (\Throwable $e) {}
+        return $out;
+    }
+
+    /**
+     * Check whether Forgot Password OTP WhatsApp messaging is ready (dedicated OTP gateway OR main WhatsApp gateway).
      */
     public static function isOtpReady(?array $settings = null): bool
     {
+        $otpCfg = self::getOtpSettings();
+        if ($otpCfg['enabled'] && $otpCfg['api_token'] !== '' && $otpCfg['session_id'] !== '') {
+            $parsed = parse_url($otpCfg['base_url']);
+            $scheme = strtolower((string)($parsed['scheme'] ?? ''));
+            $host = strtolower((string)($parsed['host'] ?? ''));
+            $allowedOtpHosts = ['wa.panmitra.in', 'www.wa.panmitra.in', 'wbapi.in', 'www.wbapi.in'];
+            if ($scheme === 'https' && in_array($host, $allowedOtpHosts, true)) {
+                return true;
+            }
+        }
+
         if ($settings === null) {
             $settings = self::getSettings();
         }
@@ -2106,6 +2150,7 @@ class WhatsAppNotificationService
 
     /**
      * Send an immediate text WhatsApp message synchronously (used for Forgot Password OTPs).
+     * Uses dedicated OTP WhatsApp gateway if configured, otherwise falls back to main WhatsApp settings.
      * Records a redacted audit entry in audit_logs without persisting raw OTP secrets.
      *
      * @return array{success: bool, error: ?string, to?: string}
@@ -2118,12 +2163,51 @@ class WhatsAppNotificationService
         bool $redactBodyInLog = true
     ): array {
         $settings = self::getSettings();
-        $allowedCheck = self::isSendingAllowed($settings);
-        if (empty($allowedCheck['allowed'])) {
-            return [
-                'success' => false,
-                'error'   => (string)($allowedCheck['reason'] ?? 'WhatsApp service is disabled or not configured.'),
-            ];
+        $otpCfg = ($eventType === 'PASSWORD_RESET_OTP') ? self::getOtpSettings() : ['enabled' => false, 'api_token' => '', 'session_id' => '', 'base_url' => ''];
+        $useDedicatedOtp = ($otpCfg['enabled'] && $otpCfg['api_token'] !== '' && $otpCfg['session_id'] !== '');
+
+        if ($useDedicatedOtp) {
+            $baseUrl = rtrim($otpCfg['base_url'] ?: 'https://wa.panmitra.in', '/');
+            $parsedUrl = parse_url($baseUrl);
+            $host = strtolower((string)($parsedUrl['host'] ?? ''));
+            $scheme = strtolower((string)($parsedUrl['scheme'] ?? ''));
+            $allowedOtpHosts = ['wa.panmitra.in', 'www.wa.panmitra.in', 'wbapi.in', 'www.wbapi.in'];
+            if ($scheme !== 'https' || !in_array($host, $allowedOtpHosts, true)) {
+                return [
+                    'success' => false,
+                    'error'   => 'Dedicated OTP WhatsApp API host is invalid (allowed: wa.panmitra.in or wbapi.in).',
+                ];
+            }
+            $apiToken = $otpCfg['api_token'];
+            $sessionId = $otpCfg['session_id'];
+        } else {
+            $allowedCheck = self::isSendingAllowed($settings);
+            if (empty($allowedCheck['allowed'])) {
+                return [
+                    'success' => false,
+                    'error'   => (string)($allowedCheck['reason'] ?? 'WhatsApp service is disabled or not configured.'),
+                ];
+            }
+
+            $baseUrl = rtrim($settings['api_base_url'] ?: self::DEFAULT_BASE_URL, '/');
+            $parsedUrl = parse_url($baseUrl);
+            $host = strtolower((string)($parsedUrl['host'] ?? ''));
+            $scheme = strtolower((string)($parsedUrl['scheme'] ?? ''));
+            if ($scheme !== 'https' || $host !== self::ALLOWED_API_HOST) {
+                return [
+                    'success' => false,
+                    'error'   => 'WhatsApp API host configuration is invalid.',
+                ];
+            }
+
+            $apiToken = $settings['api_token'];
+            $sessionId = $settings['session_id'];
+            if ($apiToken === '' || $sessionId === '') {
+                return [
+                    'success' => false,
+                    'error'   => 'WhatsApp API token or Session ID is not configured.',
+                ];
+            }
         }
 
         $toMobile = self::normalizePhone($mobile, $settings['default_country_code']);
@@ -2131,26 +2215,6 @@ class WhatsAppNotificationService
             return [
                 'success' => false,
                 'error'   => 'Valid 10-digit WhatsApp mobile number is required.',
-            ];
-        }
-
-        $baseUrl = rtrim($settings['api_base_url'] ?: self::DEFAULT_BASE_URL, '/');
-        $parsedUrl = parse_url($baseUrl);
-        $host = strtolower($parsedUrl['host'] ?? '');
-        $scheme = strtolower($parsedUrl['scheme'] ?? '');
-        if ($scheme !== 'https' || $host !== self::ALLOWED_API_HOST) {
-            return [
-                'success' => false,
-                'error'   => 'WhatsApp API host configuration is invalid.',
-            ];
-        }
-
-        $apiToken = $settings['api_token'];
-        $sessionId = $settings['session_id'];
-        if ($apiToken === '' || $sessionId === '') {
-            return [
-                'success' => false,
-                'error'   => 'WhatsApp API token or Session ID is not configured.',
             ];
         }
 
@@ -2176,9 +2240,13 @@ class WhatsAppNotificationService
 
         $errorMsg = null;
         if (!$isSuccess) {
-            $errorMsg = is_array($json) && !empty($json['message'])
-                ? (string)$json['message']
-                : ($curlError !== '' ? $curlError : "WhatsApp API rejected OTP message (HTTP {$httpCode}).");
+            if (is_array($json) && !empty($json['message'])) {
+                $errorMsg = (string)$json['message'];
+            } elseif (is_array($json) && !empty($json['error'])) {
+                $errorMsg = (string)$json['error'];
+            } else {
+                $errorMsg = $curlError !== '' ? $curlError : "WhatsApp API rejected OTP message (HTTP {$httpCode}).";
+            }
         }
 
         try {
@@ -2186,6 +2254,7 @@ class WhatsAppNotificationService
             $providerId = is_array($json['data'] ?? null) ? (string)($json['data']['messageId'] ?? ($json['data']['id'] ?? '')) : '';
             AuditService::log($isSuccess ? 'WHATSAPP_DIRECT_SENT' : 'WHATSAPP_DIRECT_FAILED', 'USER', (string)($userId ?? 0), [
                 'event_type'  => $eventType,
+                'gateway'     => $useDedicatedOtp ? ('dedicated_otp:' . $host) : 'main_whatsapp',
                 'to'          => self::maskPhone($toMobile),
                 'http_code'   => $httpCode,
                 'provider_id' => $providerId !== '' ? $providerId : null,

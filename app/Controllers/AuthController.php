@@ -421,7 +421,7 @@ class AuthController
         $ins->execute([$uid, (string)$user['mobile'], $otpHash, $ip]);
         $otpRowId = (int)$db->lastInsertId();
 
-        $appName = (string)\App\Config\Config::get('APP_NAME', 'Welcome Bihar');
+        $appName = (string)\App\Config\Config::get('APP_NAME', 'SuperShop24');
         $msg = "🔐 *{$appName} Password Reset OTP*\n\n"
              . "Namaste {$user['name']},\n"
              . "Aapka password reset OTP hai: *{$otp}*\n\n"

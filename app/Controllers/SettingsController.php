@@ -55,6 +55,7 @@ class SettingsController
             'allapi_mode', 'allapi_base_url', 'allapi_create_endpoint', 'allapi_status_endpoint',
             'allapi_redirect_url', 'allapi_callback_url', 'allapi_token',
             'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code',
+            'otp_whatsapp_enabled', 'otp_whatsapp_base_url', 'otp_whatsapp_token', 'otp_whatsapp_session_id',
             'pan_worker_api_key',
             'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee',
             'ration_card_enabled', 'ration_card_fee'
@@ -96,6 +97,21 @@ class SettingsController
                 exit;
             }
             $_POST['aadhaar_pan_fee'] = number_format(max(0.0, (float)$_POST['aadhaar_pan_fee']), 2, '.', '');
+        }
+
+        // Security check for Dedicated Forgot Password OTP WhatsApp Base URL
+        if (isset($_POST['otp_whatsapp_base_url']) && trim((string)$_POST['otp_whatsapp_base_url']) !== '') {
+            $oUrl = trim((string)$_POST['otp_whatsapp_base_url']);
+            $oParsed = parse_url($oUrl);
+            $oScheme = strtolower($oParsed['scheme'] ?? '');
+            $oHost = strtolower($oParsed['host'] ?? '');
+            $allowedOtpHosts = ['wa.panmitra.in', 'www.wa.panmitra.in', 'wbapi.in', 'www.wbapi.in'];
+            if ($oScheme !== 'https' || !in_array($oHost, $allowedOtpHosts, true)) {
+                $_SESSION['flash_error'] = 'Security Error: OTP WhatsApp Base URL must use HTTPS and host wa.panmitra.in or wbapi.in';
+                header('Location: /admin/settings#otp-whatsapp-settings');
+                exit;
+            }
+            $_POST['otp_whatsapp_base_url'] = rtrim($oUrl, '/');
         }
 
         // Security check for WhatsApp API Base URL: restrict strictly to wbapi.in and HTTPS
@@ -175,6 +191,9 @@ class SettingsController
                 if ($key === 'whatsapp_api_token' && $val === '') {
                     continue;
                 }
+                if ($key === 'otp_whatsapp_token' && $val === '') {
+                    continue;
+                }
                 if ($key === 'aadhaar_pan_api_key' && $val === '') {
                     continue;
                 }
@@ -208,6 +227,9 @@ class SettingsController
         }
         if (!isset($_POST['support_whatsapp_enabled'])) {
             $stmt->execute(['support_whatsapp_enabled', '0']);
+        }
+        if (!isset($_POST['otp_whatsapp_enabled'])) {
+            $stmt->execute(['otp_whatsapp_enabled', '0']);
         }
 
         AuditService::log('SETTINGS_UPDATED', 'SETTINGS', 'SYSTEM', ['updated_keys' => $updatedCount]);
