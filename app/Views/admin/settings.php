@@ -637,6 +637,62 @@
                 </div>
             </div>
         </div>
+
+        <!-- 8. LIVE NEON NOTICE / ANNOUNCEMENT BAR -->
+        <?php
+            $noticeEnabled = ((int)($settings['portal_notice_enabled'] ?? 0) === 1);
+            $noticeBadge = trim((string)($settings['portal_notice_badge'] ?? 'LIVE UPDATE')) ?: 'LIVE UPDATE';
+            $noticeStyle = trim((string)($settings['portal_notice_style'] ?? 'cyan'));
+            if (!in_array($noticeStyle, ['cyan', 'amber', 'emerald', 'rose'], true)) {
+                $noticeStyle = 'cyan';
+            }
+            $noticeText = trim((string)($settings['portal_notice_text'] ?? ''));
+        ?>
+        <div class="col-12" id="portal-notice-settings">
+            <div class="card border bg-white">
+                <div class="card-header bg-white py-2.5 px-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 class="h6 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-megaphone-fill text-primary"></i>
+                        <span>Live Neon Notice / Announcement Bar (Dashboard Top)</span>
+                    </h2>
+                    <span class="badge <?= ($noticeEnabled && $noticeText !== '') ? 'bg-success-subtle text-success border border-success' : 'bg-secondary-subtle text-secondary border' ?>">
+                        <?= ($noticeEnabled && $noticeText !== '') ? 'Live on Dashboard' : 'Hidden' ?>
+                    </span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <div class="form-check form-switch p-2.5 bg-light rounded-3 border d-flex align-items-center justify-content-between m-0">
+                                <label class="form-check-label small fw-bold text-dark" for="portal_notice_enabled">
+                                    Show Live Notice Ticker
+                                </label>
+                                <input class="form-check-input ms-2" type="checkbox" role="switch" name="portal_notice_enabled" id="portal_notice_enabled" value="1"
+                                       <?= $noticeEnabled ? 'checked' : '' ?>>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Badge Label</label>
+                            <input type="text" name="portal_notice_badge" class="form-control form-control-sm" maxlength="24"
+                                   value="<?= e($noticeBadge) ?>" placeholder="LIVE UPDATE / OFFER / NOTICE">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Neon Color Style</label>
+                            <select name="portal_notice_style" class="form-select form-select-sm">
+                                <option value="cyan" <?= $noticeStyle === 'cyan' ? 'selected' : '' ?>>Neon Cyan-Indigo (Default)</option>
+                                <option value="amber" <?= $noticeStyle === 'amber' ? 'selected' : '' ?>>Neon Gold (Offer / Promo)</option>
+                                <option value="emerald" <?= $noticeStyle === 'emerald' ? 'selected' : '' ?>>Neon Emerald (Service Active)</option>
+                                <option value="rose" <?= $noticeStyle === 'rose' ? 'selected' : '' ?>>Neon Rose (Urgent Alert)</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold text-secondary mb-1">Announcement Message (Hindi / English)</label>
+                            <input type="text" name="portal_notice_text" class="form-control form-control-sm" maxlength="400"
+                                   value="<?= e($noticeText) ?>" placeholder="e.g. SuperShop24 par New PAN Card &amp; Bina OTP Ration Card fast processing 24x7 live hai!">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3 mb-4">

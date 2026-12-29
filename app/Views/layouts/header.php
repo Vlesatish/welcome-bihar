@@ -26,14 +26,27 @@ $headerPartnerKeys = ($currentUser && in_array($currentRole, ['USER', 'DISTRIBUT
     ? \App\Services\PartnerApiHelper::getUserPartnerKeys(\App\Config\Database::getConnection(), (int)$currentUser['id'])
     : ['pan_keys' => [], 'ration_keys' => [], 'has_any' => false, 'has_active' => false];
 
-// Resolve WhatsApp Help & Support URL once for header + floating button
+// Resolve WhatsApp Help & Support URL + Live Notice Ticker once for header + footer
 $ss24WaHelpEnabled = true;
 $ss24WaHelpUrl = '';
+$ss24Notice = ['enabled' => false, 'badge' => 'LIVE UPDATE', 'style' => 'cyan', 'text' => ''];
 try {
     $hDb = \App\Config\Database::getConnection();
-    $hWaRows = $hDb->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('support_whatsapp_enabled','support_whatsapp_number','support_whatsapp_message','support_phone')")->fetchAll(\PDO::FETCH_KEY_PAIR);
+    $hWaRows = $hDb->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('support_whatsapp_enabled','support_whatsapp_number','support_whatsapp_message','support_phone','portal_notice_enabled','portal_notice_badge','portal_notice_style','portal_notice_text')")->fetchAll(\PDO::FETCH_KEY_PAIR);
     if (isset($hWaRows['support_whatsapp_enabled'])) {
         $ss24WaHelpEnabled = ((string)$hWaRows['support_whatsapp_enabled'] === '1');
+    }
+    if (((string)($hWaRows['portal_notice_enabled'] ?? '0')) === '1' && trim((string)($hWaRows['portal_notice_text'] ?? '')) !== '') {
+        $nStyle = trim((string)($hWaRows['portal_notice_style'] ?? 'cyan'));
+        if (!in_array($nStyle, ['cyan', 'amber', 'emerald', 'rose'], true)) {
+            $nStyle = 'cyan';
+        }
+        $ss24Notice = [
+            'enabled' => true,
+            'badge'   => trim((string)($hWaRows['portal_notice_badge'] ?? 'LIVE UPDATE')) ?: 'LIVE UPDATE',
+            'style'   => $nStyle,
+            'text'    => trim((string)$hWaRows['portal_notice_text']),
+        ];
     }
     $hWaNum = trim((string)($hWaRows['support_whatsapp_number'] ?? ''));
     if ($hWaNum === '') {
@@ -615,6 +628,31 @@ try {
 
         <!-- Main Body Content -->
         <main class="container-fluid px-3 px-lg-4 py-3 flex-grow-1">
+            <?php if (!empty($ss24Notice['enabled']) && $ss24Notice['text'] !== ''): ?>
+                <?php $noticeHash = substr(md5($ss24Notice['badge'] . '|' . $ss24Notice['text']), 0, 12); ?>
+                <div class="ss24-notice-bar ss24-notice-<?= e($ss24Notice['style']) ?> no-print mb-3" id="ss24NoticeBar" data-notice-hash="<?= e($noticeHash) ?>">
+                    <span class="ss24-notice-badge">
+                        <span class="ss24-notice-dot"></span>
+                        <?= e($ss24Notice['badge']) ?>
+                    </span>
+                    <div class="ss24-notice-viewport">
+                        <div class="ss24-notice-track">
+                            <span><?= e($ss24Notice['text']) ?></span>
+                        </div>
+                    </div>
+                    <button type="button" class="ss24-notice-close" aria-label="Hide notice" title="Hide notice" onclick="(function(){const el=document.getElementById('ss24NoticeBar');if(el){try{sessionStorage.setItem('ss24_hide_notice',el.dataset.noticeHash||'1');}catch(e){}el.remove();}})()">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+                <script>
+                    try {
+                        const nb = document.getElementById('ss24NoticeBar');
+                        if (nb && sessionStorage.getItem('ss24_hide_notice') === nb.dataset.noticeHash) {
+                            nb.remove();
+                        }
+                    } catch (e) {}
+                </script>
+            <?php endif; ?>
 
 <?php else: ?>
     <!-- Non-authenticated Layout (Login / Register) -->

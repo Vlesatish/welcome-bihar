@@ -56,6 +56,7 @@ class SettingsController
             'allapi_redirect_url', 'allapi_callback_url', 'allapi_token',
             'whatsapp_enabled', 'whatsapp_api_base_url', 'whatsapp_api_token', 'whatsapp_session_id', 'whatsapp_default_country_code',
             'otp_whatsapp_enabled', 'otp_whatsapp_base_url', 'otp_whatsapp_token', 'otp_whatsapp_session_id',
+            'portal_notice_enabled', 'portal_notice_badge', 'portal_notice_style', 'portal_notice_text',
             'pan_worker_api_key',
             'aadhaar_pan_enabled', 'aadhaar_pan_api_url', 'aadhaar_pan_api_key', 'aadhaar_pan_fee',
             'ration_card_enabled', 'ration_card_fee'
@@ -230,6 +231,9 @@ class SettingsController
         }
         if (!isset($_POST['otp_whatsapp_enabled'])) {
             $stmt->execute(['otp_whatsapp_enabled', '0']);
+        }
+        if (!isset($_POST['portal_notice_enabled'])) {
+            $stmt->execute(['portal_notice_enabled', '0']);
         }
 
         AuditService::log('SETTINGS_UPDATED', 'SETTINGS', 'SYSTEM', ['updated_keys' => $updatedCount]);
